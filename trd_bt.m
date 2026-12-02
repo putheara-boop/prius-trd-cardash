@@ -42,10 +42,21 @@ static void hardenDaemonPID(pid_t pid){
  memorystatus_control(MEMORYSTATUS_CMD_SET_JETSAM_HIGH_WATER_MARK, pid, 64, NULL, 0);
 }
 static void ensureAVRCPDaemonsAliveAndPinned(void){
- pid_t p = 0;
- char *argv[] = {(char *)"/bin/sh", (char *)"-c", (char *)"/bin/launchctl kickstart -k system/com.apple.BTServer.avrcp >/dev/null 2>&1 || /bin/launchctl start com.apple.BTServer.avrcp >/dev/null 2>&1 || true", NULL};
- posix_spawn(&p, "/bin/sh", NULL, NULL, argv, environ);
- spin(0.35);
+ BOOL avrcpAlive = NO;
+ FILE *chk = popen("/bin/ps -eo pid,comm | /bin/grep 'BTAvrcp' | /bin/grep -v grep", "r");
+ if(chk){
+  char buf[256];
+  while(fgets(buf, sizeof(buf), chk)){
+   if(atoi(buf) > 1){ avrcpAlive = YES; break; }
+  }
+  pclose(chk);
+ }
+ if(!avrcpAlive){
+  pid_t p = 0;
+  char *argv[] = {(char *)"/bin/sh", (char *)"-c", (char *)"/bin/launchctl kickstart system/com.apple.BTServer.avrcp >/dev/null 2>&1 || /bin/launchctl start com.apple.BTServer.avrcp >/dev/null 2>&1 || true", NULL};
+  posix_spawn(&p, "/bin/sh", NULL, NULL, argv, environ);
+  spin(0.35);
+ }
  FILE *fp = popen("/bin/ps -eo pid,comm | /bin/grep -E 'BTAvrcp|mediaremoted|bluetoothd|LegacyMusic|YTNine|CarDash' | /bin/grep -v grep", "r");
  if(fp){
   char line[256];

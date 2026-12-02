@@ -305,39 +305,118 @@ static void TRDCarRefreshMetadata(NSString *reason);
 
 static TRDRoadAudio *roadAudio;
 
+static BOOL TRDRoadSkipInFlight = NO;
+
+static NSArray *TRDBuildFullNinjaFallbackList(id currentTrack, NSUInteger *outCurrentIdx){
+ if(outCurrentIdx) *outCurrentIdx = 0;
+ Class sc = NSClassFromString(@"LTPlaylistStore");
+ id store = [sc respondsToSelector:@selector(sharedStore)] ? [sc sharedStore] : nil;
+ NSMutableArray *all = [NSMutableArray array];
+ NSMutableSet *seenIds = [NSMutableSet set];
+ void (^appendList)(NSArray *) = ^(NSArray *arr){
+  if(![arr isKindOfClass:[NSArray class]]) return;
+  for(id t in arr){
+   NSString *vid = ([t respondsToSelector:@selector(videoId)] && [[t videoId] isKindOfClass:[NSString class]]) ? [t videoId] : @"";
+   if(vid.length > 0){
+    if([seenIds containsObject:vid]) continue;
+    [seenIds addObject:vid];
+   }
+   [all addObject:t];
+  }
+ };
+ if(currentTrack) appendList(@[currentTrack]);
+ if(store){
+  if([store respondsToSelector:@selector(downloadedTracks)]) appendList([store downloadedTracks]);
+  if([store respondsToSelector:@selector(recentTracks)]) appendList([store recentTracks]);
+  if([store respondsToSelector:@selector(libraryTracks)]) appendList([store libraryTracks]);
+  if([store respondsToSelector:@selector(playlists)]){
+   for(id pl in [store playlists]){
+    if([pl respondsToSelector:@selector(tracks)]) appendList([pl tracks]);
+   }
+  }
+ }
+ if(currentTrack && outCurrentIdx){
+  NSString *curVid = ([currentTrack respondsToSelector:@selector(videoId)] && [[currentTrack videoId] isKindOfClass:[NSString class]]) ? [currentTrack videoId] : @"";
+  for(NSUInteger i = 0; i < all.count; i++){
+   id t = all[i];
+   NSString *vid = ([t respondsToSelector:@selector(videoId)] && [[t videoId] isKindOfClass:[NSString class]]) ? [t videoId] : @"";
+   if(t == currentTrack || (curVid.length > 0 && [vid isEqualToString:curVid])){
+    *outCurrentIdx = i;
+    break;
+   }
+  }
+ }
+ return all;
+}
+
 @implementation TRDRoadAudio
 
--(MPRemoteCommandHandlerStatus)move:(BOOL)next{__block BOOL delivered=NO;void(^action)(void)=^{double now=[NSDate timeIntervalSinceReferenceDate];NSInteger direction=next?1:-1;if(self.lastDirection==direction&&now-self.lastCommand<.4){delivered=YES;return;}self.lastCommand=now;self.lastDirection=direction;
+-(MPRemoteCommandHandlerStatus)move:(BOOL)next{__block BOOL delivered=NO;void(^action)(void)=^{double now=[NSDate timeIntervalSinceReferenceDate];NSInteger direction=next?1:-1;if(self.lastDirection==direction&&now-self.lastCommand<.35){delivered=YES;return;}self.lastCommand=now;self.lastDirection=direction;
 Class pc=NSClassFromString(@"LTPlayerController");
 id player=[pc respondsToSelector:@selector(sharedController)]?[pc sharedController]:nil;
 if(player){
+ @try {
+  AVAudioSession *audSess=[AVAudioSession sharedInstance];
+  [audSess setCategory:AVAudioSessionCategoryPlayback error:nil];
+  [audSess setActive:YES error:nil];
+ } @catch(NSException *e){}
  NSArray *q=[player respondsToSelector:@selector(queue)]?[player queue]:nil;
- if(!q||q.count==0||([player respondsToSelector:@selector(hasActivePlayer)] && ![player hasActivePlayer])){
-  Class sc=NSClassFromString(@"LTPlaylistStore");
-  id store=[sc respondsToSelector:@selector(sharedStore)]?[sc sharedStore]:nil;
-  NSArray *dl=[store respondsToSelector:@selector(downloadedTracks)]?[store downloadedTracks]:nil;
-  if(dl&&dl.count>0&&[player respondsToSelector:@selector(playQueue:atIndex:)]){
-   [player playQueue:dl atIndex:0];
-   delivered=YES;
-   [@{@"command":@"auto-start-downloaded",@"count":@(dl.count),@"target":@"audioNINJA",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/ninja-remote.plist" atomically:YES];
+ NSInteger curIdx=[player respondsToSelector:@selector(currentIndex)]?[player currentIndex]:0;
+ if(curIdx < 0 || (q.count > 0 && curIdx >= (NSInteger)q.count)) curIdx = 0;
+
+ // If queue has <= 1 track (e.g. single-song search or resumed 1-track state), expand automatically into full library/downloaded/recent list!
+ if(!q || q.count <= 1 || ([player respondsToSelector:@selector(hasActivePlayer)] && ![player hasActivePlayer])){
+  id curTrack = (q.count > 0) ? q[curIdx] : nil;
+  NSUInteger expIdx = 0;
+  NSArray *expanded = (q.count == 1) ? TRDExpandQueue(player, q, &expIdx) : nil;
+  if(!expanded || expanded.count <= 1){
+   expanded = TRDBuildFullNinjaFallbackList(curTrack, &expIdx);
+  }
+  if(expanded.count > 0 && [player respondsToSelector:@selector(playQueue:atIndex:)]){
+   NSUInteger targetIdx = 0;
+   if(expanded.count > 1){
+    targetIdx = next
+     ? ((expIdx + 1) % expanded.count)
+     : ((expIdx + expanded.count - 1) % expanded.count);
+   }
+   TRDRoadSkipInFlight = YES;
+   [player playQueue:expanded atIndex:targetIdx];
+   TRDRoadSkipInFlight = NO;
+   delivered = YES;
+   [@{@"command":next?@"next-expanded":@"prev-expanded",@"count":@(expanded.count),@"index":@(targetIdx),@"target":@"audioNINJA",@"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-remote.plist" atomically:YES];
    return;
   }
  }
- if([player respondsToSelector:next?@selector(nextTrack):@selector(previousTrack)]){
-  @try {
-   AVAudioSession *audSess=[AVAudioSession sharedInstance];
-   [audSess setCategory:AVAudioSessionCategoryPlayback error:nil];
-   [audSess setActive:YES error:nil];
-  } @catch(NSException *e){}
-  if(next)[player nextTrack];else [player previousTrack];
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.18*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-   if([player respondsToSelector:@selector(isPlaying)] && ![player isPlaying]){
-    if([player respondsToSelector:@selector(play)])[(id)player performSelector:@selector(play)];
-   }
-  });
-  delivered=YES;
-  [@{@"command":next?@"next":@"previous",@"delivered":@YES,@"target":@"audioNINJA",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/ninja-remote.plist" atomically:YES];
-  return;
+
+ // Multi-track queue: wrap cleanly at ends and force index advance if nextTrack/previousTrack rewinds or stalls!
+ if(q.count > 1){
+  NSUInteger targetIdx = next
+   ? (NSUInteger)((curIdx + 1) % (NSInteger)q.count)
+   : (NSUInteger)((curIdx + (NSInteger)q.count - 1) % (NSInteger)q.count);
+  BOOL atBoundary = (next && curIdx + 1 >= (NSInteger)q.count) || (!next && curIdx <= 0);
+  if(!atBoundary && next && [player respondsToSelector:@selector(nextTrack)]){
+   [player nextTrack];
+   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.16*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+    NSInteger afterIdx = [player respondsToSelector:@selector(currentIndex)] ? [player currentIndex] : curIdx;
+    if(afterIdx == curIdx && [player respondsToSelector:@selector(playQueue:atIndex:)]){
+     TRDRoadSkipInFlight = YES;
+     [player playQueue:q atIndex:targetIdx];
+     TRDRoadSkipInFlight = NO;
+    } else if([player respondsToSelector:@selector(isPlaying)] && ![player isPlaying] && [player respondsToSelector:@selector(play)]){
+     [(id)player performSelector:@selector(play)];
+    }
+   });
+   delivered = YES;
+  } else if([player respondsToSelector:@selector(playQueue:atIndex:)]){
+   TRDRoadSkipInFlight = YES;
+   [player playQueue:q atIndex:targetIdx];
+   TRDRoadSkipInFlight = NO;
+   delivered = YES;
+  }
+  if(delivered){
+   [@{@"command":next?@"next":@"previous",@"fromIdx":@(curIdx),@"toIdx":@(targetIdx),@"count":@(q.count),@"delivered":@YES,@"target":@"audioNINJA",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/ninja-remote.plist" atomically:YES];
+   return;
+  }
  }
 }
 id vc=TRDFindController(@"YTPlayerViewController");if(vc&&[vc respondsToSelector:next?@selector(playNextVideo):@selector(playPreviousVideo)]){if(next)[vc playNextVideo];else [vc playPreviousVideo];delivered=YES;}else{Class cls=NSClassFromString(@"YTQueue");id q=[cls respondsToSelector:@selector(shared)]?[cls shared]:nil;if(q&&((next&&[q hasNext])||(!next&&[q hasPrevious]))){if(next)[q playNext];else [q playPrevious];delivered=YES;}}

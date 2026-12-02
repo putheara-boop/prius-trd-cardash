@@ -9,6 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <notify.h>
+
+@interface UIApplication (TRDiOS10OpenURL)
+- (void)openURL:(NSURL *)url options:(NSDictionary *)options completionHandler:(void (^)(BOOL success))completion;
+@end
 static NSString *const Arm=@"/var/mobile/codex-car/browse-return.plist";
 static NSString *const Log=@"/var/mobile/codex-car/browse-return-state.plist";
 static NSString *const VoiceSearchPlist=@"/var/mobile/codex-car/voice-search.plist";
@@ -29,7 +33,10 @@ static NSString *const VoiceSearchLog=@"/var/mobile/codex-car/voice-search-state
 +(void)installIfNeeded;
 +(void)goHome;
 +(void)onGesture:(UIGestureRecognizer *)g;
++(void)openYTAudioMenu;
 @end
+static void TRDPresentYTAudioTrackSelector(void);
+static void TRDInstallYTAudioPillOnWindow(UIWindow *window, CGRect homeFrame);
 
 @implementation TRDFloatingHome
 static CFAbsoluteTime gTRDLastGoHomeAt = 0;
@@ -211,7 +218,11 @@ static const void *kTRDGesturesInstalledKey = &kTRDGesturesInstalledKey;
   if(btn.superview!=window)[window addSubview:btn];
   CGRect frame=btn.frame;frame.origin.x=MAX(12,MIN(frame.origin.x,window.bounds.size.width-frame.size.width-12));frame.origin.y=MAX(24,MIN(frame.origin.y,window.bounds.size.height-frame.size.height-58));btn.frame=frame;
   [window bringSubviewToFront:btn];
- });
+   TRDInstallYTAudioPillOnWindow(window, btn.frame);
+  });
+ }
++(void)openYTAudioMenu{
+ TRDPresentYTAudioTrackSelector();
 }
 -(void)dragged:(UILongPressGestureRecognizer *)p{
  if(!self.superview)return;
@@ -246,6 +257,499 @@ static const void *kTRDGesturesInstalledKey = &kTRDGesturesInstalledKey;
 -(NSInteger)currentIndex;
 -(NSArray *)queue;
 @end
+
+@interface NSObject(TRDYTAudioProto)
+-(NSInteger)itag;
+-(NSInteger)height;
+-(BOOL)progressive;
+-(NSString *)videoId;
+-(NSString *)mimeType;
+-(NSString *)codec;
+-(NSString *)audioTrackId;
+-(NSString *)audioTrackName;
+-(BOOL)audioIsDefault;
+-(void)setAudioIsDefault:(BOOL)v;
+-(BOOL)audioIsAutoDubbed;
+-(void)setAudioIsAutoDubbed:(BOOL)v;
+-(NSArray *)formats;
+-(void)setFormats:(NSArray *)f;
+-(id)watch;
+-(id)currentFormat;
++(id)shared;
++(NSArray *)playableFormatsForWatch:(id)w;
+-(void)purgeCache;
+-(void)purgeQualityCache;
+-(void)selectQualityFormat:(id)fmt;
++(id)itemWithTitle:(NSString *)title icon:(NSInteger)icon action:(void (^)(void))action;
+-(void)setDetail:(NSString *)d;
+-(NSString *)detail;
+@end
+
+static NSString *const kTRDYTAudioPrefPath = @"/var/mobile/codex-car/yt-audio-lang.plist";
+static NSString *const kTRDYTAudioLivePath = @"/var/mobile/codex-car/yt-audio-tracks-live.plist";
+static const void *kTRDRawFormatsKey = &kTRDRawFormatsKey;
+static const void *kTRDOrigDefKey = &kTRDOrigDefKey;
+static const void *kTRDOrigDubKey = &kTRDOrigDubKey;
+static const void *kTRDAutoSwitchedVidKey = &kTRDAutoSwitchedVidKey;
+static const void *kTRDMenuInjectedKey = &kTRDMenuInjectedKey;
+static void (*orig_YTWatch_setFormats)(id, SEL, NSArray *) = NULL;
+static void (*orig_YTMenuSheet_setItems)(id, SEL, NSArray *) = NULL;
+static UIButton *gTRDYTAudioPill = nil;
+
+static BOOL TRDIsCompatibleAudioFormat(id f){
+ if(!f || ![f respondsToSelector:@selector(itag)]) return NO;
+ if([f respondsToSelector:@selector(progressive)] && [f progressive]) return NO;
+ NSInteger w = 0;
+ @try { w = [[f valueForKey:@"width"] integerValue]; } @catch(NSException *e){}
+ NSInteger h = [f respondsToSelector:@selector(height)] ? [f height] : 0;
+ if(w > 0 || h > 0) return NO;
+ NSInteger itag = [f itag];
+ NSString *codec = ([f respondsToSelector:@selector(codec)] && [[f codec] isKindOfClass:[NSString class]]) ? [f codec] : @"";
+ NSString *mime = ([f respondsToSelector:@selector(mimeType)] && [[f mimeType] isKindOfClass:[NSString class]]) ? [f mimeType] : @"";
+ return (itag == 140 || itag == 139 || [codec.lowercaseString hasPrefix:@"mp4a"] || [mime.lowercaseString containsString:@"audio/mp4"]);
+}
+
+static void TRDSnapshotOrigAudioFlags(NSArray *formats){
+ for(id f in formats){
+  if(!TRDIsCompatibleAudioFormat(f)) continue;
+  if(!objc_getAssociatedObject(f, kTRDOrigDefKey)){
+   BOOL def = [f respondsToSelector:@selector(audioIsDefault)] ? [f audioIsDefault] : NO;
+   BOOL dub = [f respondsToSelector:@selector(audioIsAutoDubbed)] ? [f audioIsAutoDubbed] : NO;
+   objc_setAssociatedObject(f, kTRDOrigDefKey, @(def), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+   objc_setAssociatedObject(f, kTRDOrigDubKey, @(dub), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+ }
+}
+
+static NSString *TRDTrackKeyForFormat(id f){
+ NSString *tid = ([f respondsToSelector:@selector(audioTrackId)] && [[f audioTrackId] isKindOfClass:[NSString class]]) ? [f audioTrackId] : @"";
+ NSString *tnm = ([f respondsToSelector:@selector(audioTrackName)] && [[f audioTrackName] isKindOfClass:[NSString class]]) ? [f audioTrackName] : @"";
+ if(tid.length > 0) return tid;
+ if(tnm.length > 0) return tnm;
+ return @"default";
+}
+
+static NSArray<NSDictionary *> *TRDAudioTracksForWatch(id watch){
+ if(!watch) return @[];
+ NSArray *raw = objc_getAssociatedObject(watch, kTRDRawFormatsKey);
+ if(!raw && [watch respondsToSelector:@selector(formats)]){
+  raw = [[watch formats] copy];
+  if(raw.count > 0){
+   TRDSnapshotOrigAudioFlags(raw);
+   objc_setAssociatedObject(watch, kTRDRawFormatsKey, raw, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+ }
+ if(!raw.count) return @[];
+ NSMutableOrderedSet *keys = [NSMutableOrderedSet orderedSet];
+ NSMutableDictionary *meta = [NSMutableDictionary dictionary];
+ for(id f in raw){
+  if(!TRDIsCompatibleAudioFormat(f)) continue;
+  NSString *k = TRDTrackKeyForFormat(f);
+  NSString *tid = ([f respondsToSelector:@selector(audioTrackId)] && [[f audioTrackId] isKindOfClass:[NSString class]]) ? [f audioTrackId] : @"";
+  NSString *tnm = ([f respondsToSelector:@selector(audioTrackName)] && [[f audioTrackName] isKindOfClass:[NSString class]]) ? [f audioTrackName] : @"";
+  BOOL origDef = [objc_getAssociatedObject(f, kTRDOrigDefKey) boolValue];
+  BOOL origDub = [objc_getAssociatedObject(f, kTRDOrigDubKey) boolValue];
+  if(![keys containsObject:k]){
+   [keys addObject:k];
+   NSString *disp = tnm.length ? tnm : (tid.length ? tid : @"เสียงต้นฉบับ (Original)");
+   meta[k] = @{@"key": k, @"id": tid, @"name": disp, @"origDefault": @(origDef), @"autoDub": @(origDub)};
+  }
+ }
+ NSMutableArray *sorted = [NSMutableArray array];
+ BOOL anyExplicitOriginal = NO;
+ for(NSString *k in keys){
+  NSDictionary *m = meta[k];
+  NSString *nmLow = [m[@"name"] lowercaseString] ?: @"";
+  if([nmLow containsString:@"original"] || [m[@"name"] containsString:@"ต้นฉบับ"]) anyExplicitOriginal = YES;
+ }
+ for(NSString *k in keys){
+  NSMutableDictionary *m = [meta[k] mutableCopy];
+  NSString *nmLow = [m[@"name"] lowercaseString] ?: @"";
+  BOOL isTrueOrig = anyExplicitOriginal
+   ? ([nmLow containsString:@"original"] || [m[@"name"] containsString:@"ต้นฉบับ"])
+   : ([m[@"origDefault"] boolValue] && ![m[@"autoDub"] boolValue]);
+  m[@"isOrig"] = @(isTrueOrig);
+  [sorted addObject:m];
+ }
+ [sorted sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b){
+  BOOL aOrig = [a[@"isOrig"] boolValue];
+  BOOL bOrig = [b[@"isOrig"] boolValue];
+  if(aOrig != bOrig) return aOrig ? NSOrderedAscending : NSOrderedDescending;
+  BOOL aTh = [[a[@"id"] lowercaseString] hasPrefix:@"th"] || [[a[@"name"] lowercaseString] containsString:@"thai"] || [a[@"name"] containsString:@"ไทย"];
+  BOOL bTh = [[b[@"id"] lowercaseString] hasPrefix:@"th"] || [[b[@"name"] lowercaseString] containsString:@"thai"] || [b[@"name"] containsString:@"ไทย"];
+  if(aTh != bTh) return aTh ? NSOrderedAscending : NSOrderedDescending;
+  return [a[@"name"] localizedCaseInsensitiveCompare:b[@"name"]];
+ }];
+ return sorted;
+}
+
+static BOOL TRDTrackMatchesLang(NSDictionary *tr, NSString *lang){
+ if(!lang.length || [lang isEqualToString:@"orig"]){
+  return [tr[@"isOrig"] boolValue];
+ }
+ NSString *tid = [tr[@"id"] lowercaseString] ?: @"";
+ NSString *nm = [tr[@"name"] lowercaseString] ?: @"";
+ if([lang isEqualToString:@"th"]){
+  return [tid hasPrefix:@"th"] || [nm containsString:@"thai"] || [tr[@"name"] containsString:@"ไทย"];
+ }
+ if([lang isEqualToString:@"en"]){
+  return [tid hasPrefix:@"en"] || [nm containsString:@"english"] || [tr[@"name"] containsString:@"อังกฤษ"];
+ }
+ return [tid hasPrefix:lang.lowercaseString] || [nm containsString:lang.lowercaseString];
+}
+
+static UIViewController *TRDFindVCOfClass(UIViewController *vc, Class targetCls){
+ if(!vc) return nil;
+ if([vc isKindOfClass:targetCls]) return vc;
+ if(vc.presentedViewController){
+  UIViewController *found = TRDFindVCOfClass(vc.presentedViewController, targetCls);
+  if(found) return found;
+ }
+ if([vc isKindOfClass:[UINavigationController class]]){
+  for(UIViewController *c in ((UINavigationController *)vc).viewControllers.reverseObjectEnumerator){
+   UIViewController *found = TRDFindVCOfClass(c, targetCls);
+   if(found) return found;
+  }
+ }
+ if([vc isKindOfClass:[UITabBarController class]]){
+  UIViewController *sel = ((UITabBarController *)vc).selectedViewController;
+  UIViewController *found = TRDFindVCOfClass(sel, targetCls);
+  if(found) return found;
+ }
+ for(UIViewController *child in vc.childViewControllers){
+  UIViewController *found = TRDFindVCOfClass(child, targetCls);
+  if(found) return found;
+ }
+ return nil;
+}
+
+static UIViewController *TRDFindViewResponderVC(UIView *v, Class targetCls){
+ for(UIResponder *r = v; r; r = [r nextResponder]){
+  if([r isKindOfClass:targetCls]) return (UIViewController *)r;
+ }
+ for(UIView *sub in v.subviews){
+  UIViewController *f = TRDFindViewResponderVC(sub, targetCls);
+  if(f) return f;
+ }
+ return nil;
+}
+
+static UIViewController *TRDFindActiveYTPlayerVC(void){
+ Class pvcCls = NSClassFromString(@"YTPlayerViewController");
+ if(!pvcCls) return nil;
+ for(UIWindow *w in [UIApplication sharedApplication].windows){
+  UIViewController *f = TRDFindVCOfClass(w.rootViewController, pvcCls);
+  if(f) return f;
+  f = TRDFindViewResponderVC(w, pvcCls);
+  if(f) return f;
+ }
+ return nil;
+}
+
+static void TRDShowYTToast(NSString *msg){
+ dispatch_async(dispatch_get_main_queue(), ^{
+  UIWindow *w = [UIApplication sharedApplication].keyWindow;
+  if(!w) return;
+  UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake((w.bounds.size.width - 420)/2.0, 52, 420, 38)];
+  lbl.backgroundColor = [UIColor colorWithRed:0.04 green:0.12 blue:0.20 alpha:0.94];
+  lbl.textColor = [UIColor colorWithRed:0.45 green:1.0 blue:0.75 alpha:1.0];
+  lbl.font = [UIFont boldSystemFontOfSize:13.5];
+  lbl.textAlignment = NSTextAlignmentCenter;
+  lbl.layer.cornerRadius = 19;
+  lbl.layer.masksToBounds = YES;
+  lbl.layer.borderWidth = 1.2;
+  lbl.layer.borderColor = [UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.75].CGColor;
+  lbl.text = msg;
+  lbl.layer.zPosition = 100005;
+  [w addSubview:lbl];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   [UIView animateWithDuration:0.25 animations:^{ lbl.alpha = 0; } completion:^(BOOL fin){ [lbl removeFromSuperview]; }];
+  });
+ });
+}
+
+static void TRDUpdateYTAudioPillTitle(void){
+ if(!gTRDYTAudioPill) return;
+ NSDictionary *pref = [NSDictionary dictionaryWithContentsOfFile:kTRDYTAudioPrefPath];
+ NSString *lang = [pref[@"lang"] isKindOfClass:[NSString class]] ? pref[@"lang"] : @"orig";
+ NSString *title = @"🗣️ เสียงพากย์";
+ if([lang isEqualToString:@"th"]) title = @"🇹🇭 พากย์ไทย";
+ else if([lang isEqualToString:@"en"]) title = @"🇬🇧 เสียง EN";
+ [gTRDYTAudioPill setTitle:title forState:UIControlStateNormal];
+}
+
+static void TRDInstallYTAudioPillOnWindow(UIWindow *window, CGRect homeFrame){
+ if(![NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.himais0giiiin.ytnine"] || !window) return;
+ if(!gTRDYTAudioPill){
+  gTRDYTAudioPill = [UIButton buttonWithType:UIButtonTypeCustom];
+  gTRDYTAudioPill.backgroundColor = [UIColor colorWithRed:0.03 green:0.12 blue:0.20 alpha:0.94];
+  gTRDYTAudioPill.layer.cornerRadius = 21;
+  gTRDYTAudioPill.layer.borderWidth = 1.5;
+  gTRDYTAudioPill.layer.borderColor = [UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.92].CGColor;
+  gTRDYTAudioPill.layer.shadowColor = [UIColor blackColor].CGColor;
+  gTRDYTAudioPill.layer.shadowOpacity = 0.65;
+  gTRDYTAudioPill.layer.shadowRadius = 6;
+  gTRDYTAudioPill.layer.shadowOffset = CGSizeMake(0,2);
+  gTRDYTAudioPill.layer.zPosition = 99999;
+  [gTRDYTAudioPill setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+  gTRDYTAudioPill.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+  [gTRDYTAudioPill addTarget:[TRDFloatingHome class] action:@selector(openYTAudioMenu) forControlEvents:UIControlEventTouchUpInside];
+ }
+ TRDUpdateYTAudioPillTitle();
+ CGFloat px = MAX(12.0, homeFrame.origin.x - 120.0);
+ gTRDYTAudioPill.frame = CGRectMake(px, homeFrame.origin.y, 112.0, 42.0);
+ gTRDYTAudioPill.hidden = NO;
+ if(gTRDYTAudioPill.superview != window) [window addSubview:gTRDYTAudioPill];
+ [window bringSubviewToFront:gTRDYTAudioPill];
+}
+
+static NSDictionary *TRDApplyAudioPrefToWatch(id watch, BOOL *outMatchedNonOrig){
+ if(outMatchedNonOrig) *outMatchedNonOrig = NO;
+ if(!watch || !orig_YTWatch_setFormats) return nil;
+ NSArray *raw = objc_getAssociatedObject(watch, kTRDRawFormatsKey);
+ if(!raw.count) return nil;
+ for(id f in raw){
+  if(!TRDIsCompatibleAudioFormat(f)) continue;
+  BOOL oDef = [objc_getAssociatedObject(f, kTRDOrigDefKey) boolValue];
+  BOOL oDub = [objc_getAssociatedObject(f, kTRDOrigDubKey) boolValue];
+  if([f respondsToSelector:@selector(setAudioIsDefault:)]) [f setAudioIsDefault:oDef];
+  if([f respondsToSelector:@selector(setAudioIsAutoDubbed:)]) [f setAudioIsAutoDubbed:oDub];
+ }
+ NSArray<NSDictionary *> *tracks = TRDAudioTracksForWatch(watch);
+ NSDictionary *pref = [NSDictionary dictionaryWithContentsOfFile:kTRDYTAudioPrefPath] ?: @{};
+ NSString *lang = [pref[@"lang"] isKindOfClass:[NSString class]] && [pref[@"lang"] length] ? pref[@"lang"] : @"orig";
+ NSString *prefVid = [pref[@"videoId"] isKindOfClass:[NSString class]] ? pref[@"videoId"] : @"";
+ NSString *prefKey = [pref[@"trackId"] isKindOfClass:[NSString class]] ? pref[@"trackId"] : @"";
+ NSString *curVid = ([watch respondsToSelector:@selector(videoId)] && [[watch videoId] isKindOfClass:[NSString class]]) ? [watch videoId] : @"";
+
+ NSDictionary *chosen = nil;
+ if(prefKey.length > 0 && [prefVid isEqualToString:curVid]){
+  for(NSDictionary *tr in tracks){ if([tr[@"key"] isEqualToString:prefKey]){ chosen = tr; break; } }
+ }
+ if(!chosen && ![lang isEqualToString:@"orig"]){
+  for(NSDictionary *tr in tracks){ if(TRDTrackMatchesLang(tr, lang)){ chosen = tr; break; } }
+ }
+ if(!chosen && [lang isEqualToString:@"orig"] && tracks.count > 1){
+  for(NSDictionary *tr in tracks){ if(TRDTrackMatchesLang(tr, @"orig")){ chosen = tr; break; } }
+ }
+
+ [@{@"videoId": curVid, @"tracks": tracks, @"prefLang": lang, @"matched": chosen ?: @{}, @"at": [NSDate date]} writeToFile:kTRDYTAudioLivePath atomically:YES];
+
+ if(!chosen || tracks.count <= 1){
+  orig_YTWatch_setFormats(watch, @selector(setFormats:), raw);
+  return chosen;
+ }
+
+ BOOL isOrig = [chosen[@"isOrig"] boolValue];
+ if(outMatchedNonOrig) *outMatchedNonOrig = !isOrig;
+
+ NSString *targetKey = chosen[@"key"];
+ NSMutableArray *filtered = [NSMutableArray arrayWithCapacity:raw.count];
+ for(id f in raw){
+  if(!TRDIsCompatibleAudioFormat(f)){
+   [filtered addObject:f];
+   continue;
+  }
+  if([TRDTrackKeyForFormat(f) isEqualToString:targetKey]){
+   if([f respondsToSelector:@selector(setAudioIsDefault:)]) [f setAudioIsDefault:YES];
+   if([f respondsToSelector:@selector(setAudioIsAutoDubbed:)]) [f setAudioIsAutoDubbed:NO];
+   [filtered addObject:f];
+  }
+ }
+ orig_YTWatch_setFormats(watch, @selector(setFormats:), filtered.count ? filtered : raw);
+ return chosen;
+}
+
+static void TRDSwitchLiveYTAudioNow(BOOL userInitiated){
+ dispatch_async(dispatch_get_main_queue(), ^{
+  TRDUpdateYTAudioPillTitle();
+  UIViewController *pvc = TRDFindActiveYTPlayerVC();
+  id pb = [NSClassFromString(@"YTPlayback") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTPlayback") shared] : nil;
+  id watch = nil;
+  if(pvc){ @try { watch = [pvc valueForKey:@"_watch"]; } @catch(NSException *e){} }
+  if(!watch && pb && [pb respondsToSelector:@selector(watch)]) watch = [pb watch];
+  if(!watch) return;
+
+  BOOL matchedNonOrig = NO;
+  NSDictionary *chosen = TRDApplyAudioPrefToWatch(watch, &matchedNonOrig);
+  NSArray *tracks = TRDAudioTracksForWatch(watch);
+  NSDictionary *pref = [NSDictionary dictionaryWithContentsOfFile:kTRDYTAudioPrefPath] ?: @{};
+  NSString *lang = [pref[@"lang"] isKindOfClass:[NSString class]] ? pref[@"lang"] : @"orig";
+
+  if(tracks.count <= 1){
+   if(userInitiated) TRDShowYTToast(@"ℹ️ คลิปนี้มีเฉพาะแทร็กเสียงต้นฉบับภาษาเดียวครับ");
+   return;
+  }
+  if(!chosen && ![lang isEqualToString:@"orig"]){
+   if(userInitiated) TRDShowYTToast([NSString stringWithFormat:@"ℹ️ คลิปนี้ไม่มีเสียงพากย์ %@ (มี %lu ภาษาให้เลือกในปุ่มเสียงพากย์)", [lang uppercaseString], (unsigned long)tracks.count]);
+   return;
+  }
+  if(!userInitiated && !matchedNonOrig) return;
+
+  id se = [NSClassFromString(@"YTStreamingEngine") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTStreamingEngine") shared] : nil;
+  if(se && [se respondsToSelector:@selector(purgeCache)]) [se purgeCache];
+  id qm = [NSClassFromString(@"YTQualityManager") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTQualityManager") shared] : nil;
+  if(qm && [qm respondsToSelector:@selector(purgeQualityCache)]) [qm purgeQualityCache];
+
+  Class qmCls = NSClassFromString(@"YTQualityManager");
+  NSArray *playable = (qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:watch] : nil;
+  id targetVideoFmt = nil;
+  id sameHeightFmt = nil;
+  NSInteger curH = 0;
+  NSInteger curItag = 0;
+  id curFmt = (pb && [pb respondsToSelector:@selector(currentFormat)]) ? [pb currentFormat] : nil;
+  if(curFmt && [curFmt respondsToSelector:@selector(progressive)] && ![curFmt progressive] && [curFmt respondsToSelector:@selector(height)]){
+   curH = [curFmt height];
+   curItag = [curFmt respondsToSelector:@selector(itag)] ? [curFmt itag] : 0;
+  }
+  // Prefer a DIFFERENT H.264 adaptive format first so YTNine reloads audio cleanly and never picks VP9/AV1 on iPad mini 1
+  for(NSNumber *prefH in @[@480, @360, @720, @240]){
+   for(id vf in playable){
+    if([vf respondsToSelector:@selector(progressive)] && [vf progressive]) continue;
+    NSString *codec = ([vf respondsToSelector:@selector(codec)] && [[vf codec] isKindOfClass:[NSString class]]) ? [[vf codec] lowercaseString] : @"";
+    NSString *mime = ([vf respondsToSelector:@selector(mimeType)] && [[vf mimeType] isKindOfClass:[NSString class]]) ? [[vf mimeType] lowercaseString] : @"";
+    if(codec.length > 0 && ![codec hasPrefix:@"avc1"] && ![mime containsString:@"video/mp4"]) continue;
+    NSInteger h = [vf respondsToSelector:@selector(height)] ? [vf height] : 0;
+    NSInteger itag = [vf respondsToSelector:@selector(itag)] ? [vf itag] : 0;
+    if(h != prefH.integerValue) continue;
+    if(curH > 0 && h == curH && (curItag == 0 || itag == curItag)){
+     if(!sameHeightFmt) sameHeightFmt = vf;
+    } else {
+     targetVideoFmt = vf;
+     break;
+    }
+   }
+   if(targetVideoFmt) break;
+  }
+  if(!targetVideoFmt) targetVideoFmt = sameHeightFmt;
+  if(!targetVideoFmt){
+   for(id vf in playable){
+    if(![vf respondsToSelector:@selector(progressive)] || ![vf progressive]){ targetVideoFmt = vf; break; }
+   }
+  }
+  if(pvc && targetVideoFmt && [pvc respondsToSelector:@selector(selectQualityFormat:)]){
+   [pvc selectQualityFormat:targetVideoFmt];
+   if(chosen[@"name"]){
+    TRDShowYTToast([NSString stringWithFormat:@"🗣️ สลับแทร็กเสียงเป็น: %@", chosen[@"name"]]);
+   }
+  }
+  NSString *dbg = [NSString stringWithFormat:@"at=%@ pvc=%d playable=%lu target=%@ cur=%@ chosen=%@\n",
+                   [NSDate date], pvc != nil, (unsigned long)playable.count, targetVideoFmt, curFmt, chosen[@"key"]];
+  [dbg writeToFile:@"/var/mobile/codex-car/yt-audio-debug.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+ });
+}
+
+static void Hook_YTWatch_setFormats(id self, SEL _cmd, NSArray *formats){
+ if(formats.count > 0){
+  TRDSnapshotOrigAudioFlags(formats);
+  objc_setAssociatedObject(self, kTRDRawFormatsKey, [formats copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  BOOL matchedNonOrig = NO;
+  TRDApplyAudioPrefToWatch(self, &matchedNonOrig);
+  if(matchedNonOrig){
+   NSString *vid = ([self respondsToSelector:@selector(videoId)] && [[self videoId] isKindOfClass:[NSString class]]) ? [self videoId] : @"";
+   NSString *already = objc_getAssociatedObject(self, kTRDAutoSwitchedVidKey);
+   if(![already isEqualToString:vid]){
+    objc_setAssociatedObject(self, kTRDAutoSwitchedVidKey, vid ?: @"1", OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+     TRDSwitchLiveYTAudioNow(NO);
+    });
+   }
+  }
+  return;
+ }
+ orig_YTWatch_setFormats(self, _cmd, formats);
+}
+
+static void TRDPresentYTAudioTrackSelector(void){
+ dispatch_async(dispatch_get_main_queue(), ^{
+  UIViewController *pvc = TRDFindActiveYTPlayerVC();
+  id pb = [NSClassFromString(@"YTPlayback") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTPlayback") shared] : nil;
+  id watch = nil;
+  if(pvc){ @try { watch = [pvc valueForKey:@"_watch"]; } @catch(NSException *e){} }
+  if(!watch && pb && [pb respondsToSelector:@selector(watch)]) watch = [pb watch];
+
+  NSArray<NSDictionary *> *tracks = TRDAudioTracksForWatch(watch);
+  NSString *curVid = (watch && [watch respondsToSelector:@selector(videoId)]) ? ([watch videoId] ?: @"") : @"";
+  NSDictionary *pref = [NSDictionary dictionaryWithContentsOfFile:kTRDYTAudioPrefPath] ?: @{};
+  NSString *curLang = [pref[@"lang"] isKindOfClass:[NSString class]] ? pref[@"lang"] : @"orig";
+  NSString *curKey = ([pref[@"videoId"] isEqualToString:curVid] && [pref[@"trackId"] isKindOfClass:[NSString class]]) ? pref[@"trackId"] : @"";
+
+  NSString *subMsg = tracks.count > 1
+   ? [NSString stringWithFormat:@"วิดีโอนี้มีแทร็กเสียง %lu ภาษา เลือกสลับเสียงพากย์ได้ทันทีครับ", (unsigned long)tracks.count]
+   : @"วิดีโอนี้ผู้สร้างอัปโหลดไว้เฉพาะเสียงต้นฉบับ 1 ภาษาครับ (ตั้งค่าพากย์ไทยอัตโนมัติไว้สำหรับคลิปที่มีหลายภาษาได้ด้านล่าง)";
+
+  UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"🗣️ แทร็กเสียงพากย์ (YouTube Audio Track)" message:subMsg preferredStyle:UIAlertControllerStyleAlert];
+
+  if(tracks.count > 1){
+   for(NSDictionary *tr in tracks){
+    BOOL isSelected = curKey.length ? [tr[@"key"] isEqualToString:curKey] : TRDTrackMatchesLang(tr, curLang);
+    NSString *tag = [tr[@"isOrig"] boolValue] ? @" (ต้นฉบับ)" : ([tr[@"autoDub"] boolValue] ? @" (พากย์อัตโนมัติ)" : @" (เสียงพากย์)");
+    NSString *rowTitle = [NSString stringWithFormat:@"%@%@%@", isSelected ? @"✅ " : @"🔊 ", tr[@"name"], tag];
+    [ac addAction:[UIAlertAction actionWithTitle:rowTitle style:UIAlertActionStyleDefault handler:^(UIAlertAction *act){
+     NSString *autoLang = curLang;
+     if(TRDTrackMatchesLang(tr, @"th")) autoLang = @"th";
+     else if([tr[@"isOrig"] boolValue]) autoLang = @"orig";
+     [@{@"lang": autoLang, @"videoId": curVid, @"trackId": tr[@"key"], @"at": [NSDate date]} writeToFile:kTRDYTAudioPrefPath atomically:YES];
+     TRDSwitchLiveYTAudioNow(YES);
+    }]];
+   }
+  }
+
+  [ac addAction:[UIAlertAction actionWithTitle:([curLang isEqualToString:@"th"] ? @"✅ โหมดอัตโนมัติ: พากย์ไทยทุกคลิปที่มี" : @"🇹🇭 ตั้งเป็น: พากย์ไทยอัตโนมัติทุกคลิปที่มี") style:UIAlertActionStyleDefault handler:^(UIAlertAction *act){
+   [@{@"lang": @"th", @"videoId": @"", @"trackId": @"", @"at": [NSDate date]} writeToFile:kTRDYTAudioPrefPath atomically:YES];
+   TRDSwitchLiveYTAudioNow(YES);
+  }]];
+  [ac addAction:[UIAlertAction actionWithTitle:([curLang isEqualToString:@"orig"] ? @"✅ โหมดอัตโนมัติ: เสียงต้นฉบับเสมอ" : @"🎬 ตั้งเป็น: เสียงต้นฉบับเสมอ") style:UIAlertActionStyleDefault handler:^(UIAlertAction *act){
+   [@{@"lang": @"orig", @"videoId": @"", @"trackId": @"", @"at": [NSDate date]} writeToFile:kTRDYTAudioPrefPath atomically:YES];
+   TRDSwitchLiveYTAudioNow(YES);
+  }]];
+  [ac addAction:[UIAlertAction actionWithTitle:@"ปิดหน้าต่าง" style:UIAlertActionStyleCancel handler:nil]];
+
+  UIViewController *top = [UIApplication sharedApplication].keyWindow.rootViewController;
+  while(top.presentedViewController) top = top.presentedViewController;
+  if(top) [top presentViewController:ac animated:YES completion:nil];
+ });
+}
+
+static void Hook_YTMenuSheet_setItems(id self, SEL _cmd, NSArray *items){
+ if(items.count >= 3 && items.count <= 7 && ![objc_getAssociatedObject(items, kTRDMenuInjectedKey) boolValue]){
+  UIViewController *pvc = TRDFindActiveYTPlayerVC();
+  id watch = nil;
+  if(pvc){ @try { watch = [pvc valueForKey:@"_watch"]; } @catch(NSException *e){} }
+  Class miCls = NSClassFromString(@"YTMenuItem");
+  if(pvc && watch && miCls && [miCls respondsToSelector:@selector(itemWithTitle:icon:action:)]){
+   BOOL looksLikePlayerMenu = NO;
+   for(id it in items){
+    NSString *t = ([it respondsToSelector:@selector(title)] && [[it title] isKindOfClass:[NSString class]]) ? [[it title] lowercaseString] : @"";
+    if([t containsString:@"quality"] || [t containsString:@"speed"] || [t containsString:@"caption"] || [t containsString:@"subtitle"] || [t containsString:@"sleep"] || [t containsString:@"ความชัด"] || [t containsString:@"ความเร็ว"] || [t containsString:@"คำบรรยาย"]){
+     looksLikePlayerMenu = YES;
+     break;
+    }
+   }
+   if(looksLikePlayerMenu){
+    NSArray<NSDictionary *> *tracks = TRDAudioTracksForWatch(watch);
+    NSDictionary *pref = [NSDictionary dictionaryWithContentsOfFile:kTRDYTAudioPrefPath] ?: @{};
+    NSString *lang = [pref[@"lang"] isKindOfClass:[NSString class]] ? pref[@"lang"] : @"orig";
+    NSString *det = (tracks.count > 1)
+     ? [NSString stringWithFormat:@"%lu ภาษา (%@)", (unsigned long)tracks.count, [lang isEqualToString:@"th"] ? @"พากย์ไทย" : @"เลือกได้"]
+     : @"ต้นฉบับ (1 ภาษา)";
+    id audioItem = [miCls itemWithTitle:@"🗣️ แทร็กเสียงพากย์ (Audio Track)" icon:0 action:^{
+     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.22 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      TRDPresentYTAudioTrackSelector();
+     });
+    }];
+    if([audioItem respondsToSelector:@selector(setDetail:)]) [audioItem setDetail:det];
+    NSMutableArray *aug = [NSMutableArray arrayWithCapacity:items.count + 1];
+    [aug addObject:audioItem];
+    [aug addObjectsFromArray:items];
+    objc_setAssociatedObject(aug, kTRDMenuInjectedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    orig_YTMenuSheet_setItems(self, _cmd, aug);
+    return;
+   }
+  }
+ }
+ orig_YTMenuSheet_setItems(self, _cmd, items);
+}
 @interface NSObject(TRDBrowseTrack)
 -(NSString *)videoId;
 @end
@@ -327,7 +831,7 @@ static id networkRouteObserver;
 #import "TRDNinjaAutoplay.h"
 static BOOL TRDVoiceSearchInFlight = NO;
 static void(*oldMusic)(id,SEL,id,NSUInteger);
-static void Music(id obj,SEL sel,id queue,NSUInteger index){if(!TRDAutoStarting)TRDManualPlaybackOverride(@"manual-selection");if(!TRDAutoStarting && !TRDVoiceSearchInFlight)queue=TRDExpandQueue(obj,queue,&index);oldMusic(obj,sel,queue,index);if(!TRDAutoStarting && !TRDVoiceSearchInFlight){TRDSaveQueue();[TRDBrowseReturn selected:obj];}[TRDRoadAudio install];}
+static void Music(id obj,SEL sel,id queue,NSUInteger index){if(!TRDAutoStarting && !TRDRoadSkipInFlight)TRDManualPlaybackOverride(@"manual-selection");if(!TRDRoadSkipInFlight && (!TRDAutoStarting || ([queue isKindOfClass:[NSArray class]] && [(NSArray *)queue count] <= 1)) && !TRDVoiceSearchInFlight)queue=TRDExpandQueue(obj,queue,&index);oldMusic(obj,sel,queue,index);if(!TRDAutoStarting && !TRDVoiceSearchInFlight && !TRDRoadSkipInFlight){TRDSaveQueue();[TRDBrowseReturn selected:obj];}else if(TRDRoadSkipInFlight){TRDSaveQueue();}[TRDRoadAudio install];}
 static void(*oldPause)(id,SEL);
 static BOOL TRDReversePaused = NO;
 static void AutoPause(id obj,SEL sel){if(!TRDAutoStarting && !TRDReversePaused)TRDManualPlaybackOverride(@"manual-pause");oldPause(obj,sel);TRDSaveQueue();}
@@ -935,6 +1439,18 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   notify_register_dispatch("com.codex.trd.youtube.previous",&ytPrevTok,dispatch_get_main_queue(),^(int t){ stepYTQueue(NO, NO); });
   notify_register_dispatch("com.codex.trd.youtube.next.hw",&ytNextHwTok,dispatch_get_main_queue(),^(int t){ stepYTQueue(YES, YES); });
   notify_register_dispatch("com.codex.trd.youtube.previous.hw",&ytPrevHwTok,dispatch_get_main_queue(),^(int t){ stepYTQueue(NO, YES); });
+  static int ytAudioLangTok = 0;
+  notify_register_dispatch("com.codex.trd.youtube.audiolang",&ytAudioLangTok,dispatch_get_main_queue(),^(int t){
+   TRDSwitchLiveYTAudioNow(YES);
+  });
+  Method mWatchFmt = class_getInstanceMethod(NSClassFromString(@"YTWatch"), @selector(setFormats:));
+  if(mWatchFmt){
+   orig_YTWatch_setFormats = (void (*)(id, SEL, NSArray *))method_setImplementation(mWatchFmt, (IMP)Hook_YTWatch_setFormats);
+  }
+  Method mMenuItems = class_getInstanceMethod(NSClassFromString(@"YTMenuSheetController"), @selector(setItems:));
+  if(mMenuItems){
+   orig_YTMenuSheet_setItems = (void (*)(id, SEL, NSArray *))method_setImplementation(mMenuItems, (IMP)Hook_YTMenuSheet_setItems);
+  }
   dispatch_async(dispatch_get_main_queue(),^{[TRDRoadAudio install];});
   name=@"YTPlayback";selector=@"loadWatch:startAt:";replacement=(IMP)YouTube;original=(IMP *)&oldYT;a="@";b="d";
  }

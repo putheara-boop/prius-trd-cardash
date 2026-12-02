@@ -280,6 +280,11 @@ static NSString *const kHUDHTML =
 "        <button class=\"rbtn primary\" onclick=\"playFullQueue('yt',0)\">📺 เล่นคิวบน YouTube</button>\n"
 "      </div>\n"
 "    </div>\n"
+"    <div class=\"chips\" style=\"margin-top:8px;\">\n"
+"      <span class=\"chip\" id=\"ytLang_orig\" onclick=\"setYTAudioLang('orig','🎬 เสียงต้นฉบับ')\" style=\"border-color:#00e5ff;color:#fff;background:rgba(0,180,255,0.24);\">🎬 เสียงต้นฉบับ YT</span>\n"
+"      <span class=\"chip\" id=\"ytLang_th\" onclick=\"setYTAudioLang('th','🇹🇭 พากย์ไทย')\">🇹🇭 พากย์ไทย YT (ถ้าคลิปมี)</span>\n"
+"      <span class=\"chip\" id=\"ytLang_en\" onclick=\"setYTAudioLang('en','🇬🇧 เสียงอังกฤษ')\">🇬🇧 เสียงอังกฤษ YT</span>\n"
+"    </div>\n"
 "    <div class=\"chips\" style=\"margin-top:6px;\">\n"
 "      <span class=\"chip\" onclick=\"sendCmd('eq','Flat')\">🎚️ Flat</span>\n"
 "      <span class=\"chip\" onclick=\"sendCmd('eq','Rock')\">🎸 Rock</span>\n"
@@ -898,6 +903,16 @@ static NSString *const kHUDHTML =
 "  sendCmd('music_search', s, 1);\n"
 "  showMediaToast('🎵 ส่งไปเล่นเพลงบน audioNINJA แล้ว: ' + s);\n"
 "  document.getElementById('songInput').value = '';\n"
+"}\n"
+"function setYTAudioLang(lang, label){\n"
+"  ['orig','th','en'].forEach(function(k){\n"
+"    var el = document.getElementById('ytLang_' + k);\n"
+"    if(!el) return;\n"
+"    if(k === lang){ el.style.borderColor = '#00e5ff'; el.style.color = '#fff'; el.style.background = 'rgba(0,180,255,0.28)'; }\n"
+"    else { el.style.borderColor = 'rgba(255,255,255,0.18)'; el.style.color = '#d8ecff'; el.style.background = 'rgba(255,255,255,0.07)'; }\n"
+"  });\n"
+"  sendCmd('yt_lang', lang, 1);\n"
+"  showMediaToast('🗣️ ตั้งแทร็กเสียง YouTube เป็น ' + label + ' แล้วครับ (สลับอัตโนมัติในคลิปที่มีหลายภาษา)');\n"
 "}\n"
 "function sendYouTubeSearch(){\n"
 "  var s = (document.getElementById('songInput').value || '').trim();\n"
@@ -1545,7 +1560,10 @@ static void handleClientSocket(int clientFd) {
       BOOL autoStart = [params[@"auto"] isEqualToString:@"1"];
       BOOL needStopCam = NO;
       if (action.length > 0) {
-        if (([action isEqualToString:@"youtube_search"] || [action isEqualToString:@"youtube_queue"]) && value.length > 0) {
+        if ([action isEqualToString:@"yt_lang"] && value.length > 0) {
+          [@{@"lang": value, @"trackId": @"", @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-audio-lang.plist" atomically:YES];
+          notify_post("com.codex.trd.youtube.audiolang");
+        } else if (([action isEqualToString:@"youtube_search"] || [action isEqualToString:@"youtube_queue"]) && value.length > 0) {
           needStopCam = YES;
           notify_post("com.codex.trd.network.internet.force");
           notify_post("com.codex.trd.music.pause");
