@@ -33,6 +33,45 @@ static inline double TRDCurrentRAMMegabytes(void){
  }
  return 0.0;
 }
+static inline double TRDCurrentIPadBatteryTempC(void){
+ static double sCachedTempC = 0.0;
+ static CFAbsoluteTime sLastTempAt = 0.0;
+ CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+ if((now - sLastTempAt) < 5.0) return sCachedTempC;
+ sLastTempAt = now;
+ typedef CFMutableDictionaryRef (*IOServiceMatchingFn)(const char *);
+ typedef mach_port_t (*IOServiceGetMatchingServiceFn)(mach_port_t, CFDictionaryRef);
+ typedef kern_return_t (*IORegistryEntryCreateCFPropertiesFn)(mach_port_t, CFMutableDictionaryRef *, CFAllocatorRef, uint32_t);
+ typedef kern_return_t (*IOObjectReleaseFn)(mach_port_t);
+ static IOServiceMatchingFn fnMatch = NULL;
+ static IOServiceGetMatchingServiceFn fnGet = NULL;
+ static IORegistryEntryCreateCFPropertiesFn fnProps = NULL;
+ static IOObjectReleaseFn fnRel = NULL;
+ static dispatch_once_t once;
+ dispatch_once(&once, ^{
+  void *iokit = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY);
+  if(iokit){
+   fnMatch = (IOServiceMatchingFn)dlsym(iokit, "IOServiceMatching");
+   fnGet = (IOServiceGetMatchingServiceFn)dlsym(iokit, "IOServiceGetMatchingService");
+   fnProps = (IORegistryEntryCreateCFPropertiesFn)dlsym(iokit, "IORegistryEntryCreateCFProperties");
+   fnRel = (IOObjectReleaseFn)dlsym(iokit, "IOObjectRelease");
+  }
+ });
+ if(fnMatch && fnGet && fnProps && fnRel){
+  mach_port_t entry = fnGet(0, fnMatch("AppleARMPMUCharger"));
+  if(!entry) entry = fnGet(0, fnMatch("IOPMPowerSource"));
+  if(entry){
+   CFMutableDictionaryRef cfProps = NULL;
+   if(fnProps(entry, &cfProps, kCFAllocatorDefault, 0) == KERN_SUCCESS && cfProps){
+    NSDictionary *p = CFBridgingRelease(cfProps);
+    double raw = [p[@"Temperature"] doubleValue];
+    if(raw > 100.0) sCachedTempC = raw / 100.0;
+   }
+   fnRel(entry);
+  }
+ }
+ return sCachedTempC;
+}
 extern char **environ;
 static inline void trd_run_bg(const char *cmd){
  if(!cmd)return;
@@ -4078,9 +4117,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackProgress.hidden = YES;
     self.controls.hidden = YES;
 
-    // Left Dock (Width: 76)
+    // Right-Hand Drive (RHD) Ergonomic Right Dock (Width: 76, closest to Prius driver!)
+    CGFloat dockW = 76.0;
+    CGFloat dockX = w - dockW;
     self.carplayDock.hidden = NO;
-    self.carplayDock.frame = CGRectMake(0, 0, 76, fullH);
+    self.carplayDock.frame = CGRectMake(dockX, 0, dockW, fullH);
     self.carplayHomeBtn.frame = CGRectMake(13, 14, 50, 50);
     for (int i = 0; i < self.carplayDockButtons.count; i++) {
       UIView *db = self.carplayDockButtons[i];
@@ -4095,10 +4136,10 @@ static NSUInteger gTRDUpdateTicks=0;
       self.carplayMediaWidget.hidden = YES;
       self.carplayTelemetryWidget.hidden = YES;
       self.carplayAppGrid.hidden = NO;
-      self.carplayAppGrid.frame = CGRectMake(76, 0, w - 76, fullH);
+      self.carplayAppGrid.frame = CGRectMake(0, 0, w - dockW, fullH);
 
       CGFloat colW = 180, rowH = 170, gapX = 36, gapY = 40;
-      CGFloat startX = (w - 76 - (4 * colW + 3 * gapX)) / 2.0;
+      CGFloat startX = (w - dockW - (4 * colW + 3 * gapX)) / 2.0;
       CGFloat startY = (fullH - (2 * rowH + gapY)) / 2.0;
       for (int i = 0; i < self.carplayGridButtons.count; i++) {
         UIView *gb = self.carplayGridButtons[i];
@@ -4116,10 +4157,10 @@ static NSUInteger gTRDUpdateTicks=0;
     } else {
       self.carplayAppGrid.hidden = YES;
 
-      // Section A: Interactive Map (Width: 546, X: 86, Y: 10, Height: 748)
+      // Section A: Interactive Map on Left (Width: 546, X: 12, Y: 10)
       CGFloat mapW = 546;
       self.mapContainer.hidden = NO;
-      self.mapContainer.frame = CGRectMake(86, 10, mapW, fullH - 20);
+      self.mapContainer.frame = CGRectMake(12, 10, mapW, fullH - 20);
       self.mapContainer.layer.cornerRadius = 14;
       self.mapContainer.layer.borderWidth = 1.2;
       self.mapContainer.layer.borderColor = [UIColor colorWithWhite:0.2 alpha:1].CGColor;
@@ -4132,8 +4173,9 @@ static NSUInteger gTRDUpdateTicks=0;
       }
       self.carplayTurnBanner.frame = CGRectMake(12, 12, mapW - 24, 54);
 
-      // Section B: Right Stack (Width: 376, X: 642, Y: 10)
-      CGFloat rx = 642, rw = w - rx - 12; // 370px
+      // Section B: Driver-Side Stack next to Right Dock (Width: ~370, X: 568, Y: 10)
+      CGFloat rx = 12 + mapW + 10;
+      CGFloat rw = dockX - rx - 10;
       CGFloat cardH = (fullH - 30) / 2.0;  // ~369px
 
       // Top Widget: Media Player Card
@@ -4151,10 +4193,18 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.carplayDock];
     if (self.voicePill) {
       self.voicePill.hidden = NO;
-      self.voicePill.frame = CGRectMake(13, 374, 50, 50);
+      self.voicePill.frame = CGRectMake(dockX + 13, 374, 50, 50);
       self.voicePill.layer.cornerRadius = 25.0;
       self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
       [self.view bringSubviewToFront:self.voicePill];
+    }
+    UIView *parkedInCp = [self.view viewWithTag:9702];
+    if (parkedInCp) parkedInCp.hidden = YES;
+    UIButton *warnInCp = (UIButton *)[self.view viewWithTag:9701];
+    if (warnInCp) {
+      CGFloat ww = MIN(530.0, w - dockW - 36.0);
+      warnInCp.frame = CGRectMake(18.0, 14.0, ww, 36.0);
+      [self.view bringSubviewToFront:warnInCp];
     }
     if (self.settingsSheet) {
       self.settingsSheet.frame = self.view.bounds;
@@ -4188,8 +4238,16 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.tripView.hidden = NO;
     self.tripView.frame = CGRectMake(18, 18, w - 36, fullH - 108);
+    UIView *parkedInTrip = [self.view viewWithTag:9702];
+    if (parkedInTrip) parkedInTrip.hidden = YES;
     [self.view bringSubviewToFront:self.tripView];
     [self.view bringSubviewToFront:self.navigation];
+    UIButton *warnInTrip = (UIButton *)[self.view viewWithTag:9701];
+    if (warnInTrip) {
+      CGFloat ww = MIN(560.0, w - 40.0);
+      warnInTrip.frame = CGRectMake((w - ww) * 0.5, 48.0, ww, 36.0);
+      [self.view bringSubviewToFront:warnInTrip];
+    }
     if (self.settingsSheet) {
       self.settingsSheet.frame = self.view.bounds;
       [self.view bringSubviewToFront:self.settingsSheet];
@@ -4332,8 +4390,16 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.thaiVoicePill];
     [self.view bringSubviewToFront:self.voicePill];
     [self.view bringSubviewToFront:self.settingsPill];
+    UIView *parkedInMap = [self.view viewWithTag:9702];
+    if (parkedInMap) parkedInMap.hidden = YES;
     [self.view bringSubviewToFront:self.mapContainer];
     [self.view bringSubviewToFront:self.navigation];
+    UIButton *warnInMap = (UIButton *)[self.view viewWithTag:9701];
+    if (warnInMap) {
+      CGFloat ww = MIN(560.0, w - 40.0);
+      warnInMap.frame = CGRectMake((w - ww) * 0.5, 58.0, ww, 36.0);
+      [self.view bringSubviewToFront:warnInMap];
+    }
     if (self.settingsSheet) {
       self.settingsSheet.frame = self.view.bounds;
       [self.view bringSubviewToFront:self.settingsSheet];
@@ -5572,11 +5638,29 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.tripSummaryCard];
   }
 
-  if (self.obdAlertBanner) {
-    CGFloat bw = MIN(380, self.view.bounds.size.width - 40);
-    self.obdAlertBanner.frame = CGRectMake((self.view.bounds.size.width - bw) * 0.5, 14, bw, 34);
-    [self.view bringSubviewToFront:self.obdAlertBanner];
-  }
+    if (self.obdAlertBanner) {
+      CGFloat bw = MIN(380, self.view.bounds.size.width - 40);
+      self.obdAlertBanner.frame = CGRectMake((self.view.bounds.size.width - bw) * 0.5, 14, bw, 34);
+      [self.view bringSubviewToFront:self.obdAlertBanner];
+    }
+
+    UILabel *parkedStrip = (UILabel *)[self.view viewWithTag:9702];
+    if (parkedStrip) {
+      if (self.driveMode || self.focused) {
+        parkedStrip.hidden = YES;
+      } else {
+        CGFloat pw = MIN(760.0, w - 36.0);
+        parkedStrip.frame = CGRectMake((w - pw) * 0.5, fullH - 78.0 - 25.0, pw, 22.0);
+        [self.view bringSubviewToFront:parkedStrip];
+      }
+    }
+
+    UIButton *smartWarnPill = (UIButton *)[self.view viewWithTag:9701];
+    if (smartWarnPill) {
+      CGFloat ww = MIN(560.0, w - 40.0);
+      smartWarnPill.frame = CGRectMake((w - ww) * 0.5, 48.0, ww, 36.0);
+      [self.view bringSubviewToFront:smartWarnPill];
+    }
 
   if (self.welcome) {
     self.welcome.frame = self.view.bounds;
@@ -5798,6 +5882,100 @@ static NSUInteger gTRDUpdateTicks=0;
   NSInteger ipadBatPct=(rawBatLvl>=0.0f)?(NSInteger)llround(rawBatLvl*100.0):0;
   UIDeviceBatteryState ipadBst=[UIDevice currentDevice].batteryState;
   NSString *ipadBatState=(ipadBst==UIDeviceBatteryStateCharging)?@"ชาร์จไฟ ⚡":((ipadBst==UIDeviceBatteryStateFull)?@"เต็ม 100% ⚡":@"แบตในตัว");
+  double ipadTempC = TRDCurrentIPadBatteryTempC();
+
+  // Smart Auto-Warning Pill (Hidden during normal conditions; 1-Tap Action on warning)
+  UIButton *smartWarn = (UIButton *)[self.view viewWithTag:9701];
+  if (!smartWarn) {
+   smartWarn = [UIButton buttonWithType:UIButtonTypeCustom];
+   smartWarn.tag = 9701;
+   smartWarn.hidden = YES;
+   smartWarn.layer.cornerRadius = 18.0;
+   smartWarn.layer.borderWidth = 1.3;
+   smartWarn.layer.zPosition = 9600;
+   smartWarn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+   smartWarn.titleLabel.adjustsFontSizeToFitWidth = YES;
+   smartWarn.titleLabel.minimumScaleFactor = 0.78;
+   smartWarn.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+   [smartWarn addTarget:self action:@selector(smartWarnPillTapped:) forControlEvents:UIControlEventTouchUpInside];
+   [self.view addSubview:smartWarn];
+  }
+  NSString *warnTxt = nil;
+  NSInteger warnKind = 0;
+  BOOL isRedWarn = NO;
+  if (hObd.isConnected && hObd.hvBatteryTempC >= 42.0) {
+   warnKind = 1;
+   isRedWarn = (hObd.hvBatteryTempC >= 45.0);
+   if (hObd.activeHVFanCommanded >= 6) {
+    warnTxt = [NSString stringWithFormat:@"🔥 แบตไฮบริดร้อน %.1f°C • พัดลมเร่งระดับ 6 เต็มกำลังแล้ว", hObd.hvBatteryTempC];
+   } else {
+    warnTxt = [NSString stringWithFormat:@"🔥 แบตไฮบริดร้อน %.1f°C • แตะเร่งพัดลมแบตระดับ 6 ทันที", hObd.hvBatteryTempC];
+   }
+  } else if (hObd.isConnected && hObd.coolantTempC >= 96.0) {
+   warnKind = 2;
+   isRedWarn = (hObd.coolantTempC >= 100.0);
+   warnTxt = [NSString stringWithFormat:@"🌡️ น้ำหล่อเย็นเครื่องสูง %.0f°C • โปรดสังเกตความร้อนเครื่องยนต์", hObd.coolantTempC];
+  } else if (hObd.isConnected && hObd.auxBatteryVoltage >= 8.0 && hObd.auxBatteryVoltage < 11.7) {
+   warnKind = 3;
+   isRedWarn = (hObd.auxBatteryVoltage < 11.3);
+   warnTxt = [NSString stringWithFormat:@"⚠️ แบต 12V แรงดันต่ำ (%.1fV) • แตะตรวจเช็กระบบไฟชาร์จ", hObd.auxBatteryVoltage];
+  } else if (ipadTempC >= 45.0) {
+   warnKind = 4;
+   isRedWarn = (ipadTempC >= 48.0);
+   if ([UIScreen mainScreen].brightness > 0.65f) {
+    [UIScreen mainScreen].brightness = 0.65f;
+   }
+   warnTxt = [NSString stringWithFormat:@"☀️ จอ iPad ร้อน %.1f°C • ลดแสงจอถนอมแบตอัตโนมัติ (แตะสลับโหมดมืด)", ipadTempC];
+  }
+  if (warnTxt.length > 0) {
+   smartWarn.accessibilityHint = [NSString stringWithFormat:@"%ld", (long)warnKind];
+   if (![smartWarn.currentTitle isEqualToString:warnTxt]) {
+    [smartWarn setTitle:warnTxt forState:UIControlStateNormal];
+   }
+   smartWarn.backgroundColor = isRedWarn
+    ? [UIColor colorWithRed:0.38 green:0.05 blue:0.08 alpha:0.96]
+    : [UIColor colorWithRed:0.28 green:0.14 blue:0.03 alpha:0.96];
+   smartWarn.layer.borderColor = (isRedWarn
+    ? [UIColor colorWithRed:1.0 green:0.32 blue:0.38 alpha:0.95]
+    : [UIColor colorWithRed:1.0 green:0.75 blue:0.22 alpha:0.95]).CGColor;
+   [smartWarn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+   if (smartWarn.hidden) {
+    smartWarn.hidden = NO;
+    [self.view setNeedsLayout];
+   }
+  } else if (!smartWarn.hidden) {
+   smartWarn.hidden = YES;
+  }
+
+  // Parked Gear-P Comfort Telemetry Strip (Home Dashboard only when OBD2 live & Gear P)
+  UILabel *parkedStrip = (UILabel *)[self.view viewWithTag:9702];
+  if (!parkedStrip) {
+   parkedStrip = [[UILabel alloc] init];
+   parkedStrip.tag = 9702;
+   parkedStrip.hidden = YES;
+   parkedStrip.layer.cornerRadius = 11.0;
+   parkedStrip.layer.masksToBounds = YES;
+   parkedStrip.layer.borderWidth = 1.0;
+   parkedStrip.layer.borderColor = [UIColor colorWithRed:0.22 green:0.92 blue:0.58 alpha:0.50].CGColor;
+   parkedStrip.backgroundColor = [UIColor colorWithRed:0.03 green:0.09 blue:0.13 alpha:0.94];
+   parkedStrip.textColor = [UIColor colorWithRed:0.86 green:0.98 blue:0.92 alpha:1.0];
+   parkedStrip.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightBold];
+   parkedStrip.textAlignment = NSTextAlignmentCenter;
+   parkedStrip.adjustsFontSizeToFitWidth = YES;
+   parkedStrip.minimumScaleFactor = 0.80;
+   [self.view addSubview:parkedStrip];
+  }
+  BOOL showParkedStrip = (!self.carplayMode && !self.mapMode && !self.tripMode && !self.driveMode && !self.focused && hObd.isConnected && [hGear isEqualToString:@"P"] && hSpd < 1.0);
+  if (showParkedStrip) {
+   NSString *pTxt = [NSString stringWithFormat:@"🅿️ โหมดจอดรอ (GEAR P)  •  แบต HV %.0f%% (%.1f°C • พัดลม %@)  •  ไฟ 12V %.1fV  •  จอ iPad %ld%%", hSoc, hObd.hvBatteryTempC, hFanStr, hAux, (long)ipadBatPct];
+   if (![parkedStrip.text isEqualToString:pTxt]) parkedStrip.text = pTxt;
+   if (parkedStrip.hidden) {
+    parkedStrip.hidden = NO;
+    [self.view setNeedsLayout];
+   }
+  } else if (!parkedStrip.hidden) {
+   parkedStrip.hidden = YES;
+  }
   NSDictionary *hudLive=@{
    @"speed":@(hSpd),
    @"gear":hGear,
@@ -10927,6 +11105,21 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  }
 
  [self navigateByPlaceQueryFromMobile:trimmed fallbackName:sharedTitle autoStart:autoStart];
+}
+
+-(void)smartWarnPillTapped:(UIButton *)sender{
+ NSInteger kind = [sender.accessibilityHint integerValue];
+ if(kind == 1){
+  [[TRDOBDClient sharedClient] setManualHVFanSpeed:6];
+  [self showVoiceToast:@"🚀 สั่งเร่งพัดลมแบตไฮบริดระดับ 6 เต็มกำลังทันที!" color:[UIColor colorWithRed:0.25 green:0.98 blue:0.65 alpha:1.0] autoHide:3.5];
+ } else if(kind == 2){
+  [self showVoiceToast:@"🌡️ อุณหภูมิน้ำหล่อเย็นสูง แนะนำลดภาระเครื่องยนต์และสังเกตพัดลมหม้อน้ำครับ" color:[UIColor colorWithRed:1.0 green:0.75 blue:0.25 alpha:1.0] autoHide:4.0];
+ } else if(kind == 3){
+  [self showVoiceToast:@"🔋 แรงดันแบตลูกเล็ก 12V ต่ำ แนะนำเข้า READY เพื่อชาร์จไฟจาก Inverter ครับ" color:[UIColor colorWithRed:1.0 green:0.78 blue:0.28 alpha:1.0] autoHide:4.0];
+ } else if(kind == 4){
+  if(!self.nightMode) [self toggleNight];
+  [self showVoiceToast:@"🌙 ลดภาระความร้อนจอ iPad และเปิดโหมดถนอมหน้าจอเรียบร้อยครับ" color:[UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1.0] autoHide:3.5];
+ }
 }
 
 -(void)handleMobileCommandPlist{

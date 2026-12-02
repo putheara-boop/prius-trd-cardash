@@ -237,6 +237,9 @@ static NSString *const kHUDHTML =
 "      <button class=\"rbtn\" id=\"gpsBoostBtn\" onclick=\"togglePhoneGPS()\">🛰️ ส่ง GPS มือถือช่วย: OFF</button>\n"
 "    </div>\n"
 "    <div class=\"chips\" id=\"quickMapChips\">\n"
+"      <span class=\"chip\" id=\"pinHomeChip\" style=\"border-color:rgba(34,255,136,0.55);color:#aef9ce;background:rgba(0,184,98,0.20);\" onclick=\"goSavedPlace('home','🏠 บ้าน')\">🏠 กลับบ้าน</span>\n"
+"      <span class=\"chip\" id=\"pinWorkChip\" style=\"border-color:rgba(0,229,255,0.55);color:#bfeaff;background:rgba(0,180,255,0.20);\" onclick=\"goSavedPlace('work','🏢 ที่ทำงาน')\">🏢 ไปที่ทำงาน</span>\n"
+"      <span class=\"chip\" onclick=\"configSavedPlaces()\">📌 ตั้งหมุดบ้าน/งาน</span>\n"
 "      <span class=\"chip\" onclick=\"quickDest('ปั๊มน้ำมัน')\">⛽ ปั๊มน้ำมันใกล้ฉัน</span>\n"
 "      <span class=\"chip\" onclick=\"quickDest('7-Eleven')\">🏪 7-Eleven</span>\n"
 "      <span class=\"chip\" onclick=\"quickDest('Cafe Amazon')\">☕ คาเฟ่ / จุดพักรถ</span>\n"
@@ -708,6 +711,48 @@ static NSString *const kHUDHTML =
 "  document.getElementById('mapInput').value = q;\n"
 "  sendMap(1, 'carplay');\n"
 "}\n"
+"var savedPlaces = {home:'', work:''};\n"
+"try { var spLoc = JSON.parse(localStorage.getItem('trd_saved_places_v1') || '{}'); if(spLoc && typeof spLoc === 'object'){ savedPlaces.home = spLoc.home || ''; savedPlaces.work = spLoc.work || ''; } } catch(e){}\n"
+"function updateSavedPinUI(){\n"
+"  var h = document.getElementById('pinHomeChip');\n"
+"  var w = document.getElementById('pinWorkChip');\n"
+"  if(h) h.innerText = savedPlaces.home ? '🏠 กลับบ้าน ✓' : '🏠 กลับบ้าน (แตะตั้ง)';\n"
+"  if(w) w.innerText = savedPlaces.work ? '🏢 ไปที่ทำงาน ✓' : '🏢 ไปที่ทำงาน (แตะตั้ง)';\n"
+"}\n"
+"function savePlaceSlot(slot, val, cb){\n"
+"  savedPlaces[slot] = val || '';\n"
+"  try { localStorage.setItem('trd_saved_places_v1', JSON.stringify(savedPlaces)); } catch(e){}\n"
+"  updateSavedPinUI();\n"
+"  var x = new XMLHttpRequest();\n"
+"  x.open('GET', '/api/places?op=set&slot=' + encodeURIComponent(slot) + '&val=' + encodeURIComponent(val || '') + '&t=' + Date.now(), true);\n"
+"  x.onload = function(){ if(cb) cb(true); };\n"
+"  x.onerror = function(){ if(cb) cb(false); };\n"
+"  x.send();\n"
+"}\n"
+"function goSavedPlace(slot, label){\n"
+"  var cur = (savedPlaces[slot] || '').trim();\n"
+"  if(cur){\n"
+"    document.getElementById('mapInput').value = cur;\n"
+"    sendMap(1, 'carplay');\n"
+"    return;\n"
+"  }\n"
+"  var typed = (document.getElementById('mapInput').value || '').trim();\n"
+"  var nv = prompt('📌 ตั้งหมุด ' + label + ' ครั้งแรก (วางลิงก์ Google Maps หรือพิมพ์ชื่อสถานที่):', typed);\n"
+"  if(nv !== null && nv.trim().length > 0){\n"
+"    var clean = nv.trim();\n"
+"    savePlaceSlot(slot, clean);\n"
+"    document.getElementById('mapInput').value = clean;\n"
+"    sendMap(1, 'carplay');\n"
+"  }\n"
+"}\n"
+"function configSavedPlaces(){\n"
+"  var nh = prompt('🏠 ลิงก์ Google Maps หรือชื่อพิกัด \"บ้าน\" (เว้นว่างหากต้องการลบหมุด):', savedPlaces.home || '');\n"
+"  if(nh !== null) savePlaceSlot('home', nh.trim());\n"
+"  var nw = prompt('🏢 ลิงก์ Google Maps หรือชื่อพิกัด \"ที่ทำงาน\" (เว้นว่างหากต้องการลบหมุด):', savedPlaces.work || '');\n"
+"  if(nw !== null) savePlaceSlot('work', nw.trim());\n"
+"  if(nh !== null || nw !== null) showToast('✅ บันทึกหมุดด่วน บ้าน / ที่ทำงาน ลงกล่องรถเรียบร้อยครับ!');\n"
+"}\n"
+"updateSavedPinUI();\n"
 "function pasteAndSendMap(mode){\n"
 "  if(navigator.clipboard && navigator.clipboard.readText){\n"
 "    navigator.clipboard.readText().then(function(txt){\n"
@@ -1015,6 +1060,17 @@ static NSString *const kHUDHTML =
 "        var songStr = d.song ? ('🎵 ' + d.song) : '🎵 พร้อมเล่นเพลง (audioNINJA / YouTube)';\n"
 "        document.getElementById('remoteSongTxt').innerText = songStr;\n"
 "        document.getElementById('songTxt').innerText = songStr;\n"
+"        if(d.savedPlaces && typeof d.savedPlaces === 'object'){\n"
+"          var sh = d.savedPlaces.home || '', sw = d.savedPlaces.work || '';\n"
+"          if(!sh && savedPlaces.home) savePlaceSlot('home', savedPlaces.home);\n"
+"          if(!sw && savedPlaces.work) savePlaceSlot('work', savedPlaces.work);\n"
+"          if(sh !== savedPlaces.home || sw !== savedPlaces.work){\n"
+"            if(sh) savedPlaces.home = sh;\n"
+"            if(sw) savedPlaces.work = sw;\n"
+"            try { localStorage.setItem('trd_saved_places_v1', JSON.stringify(savedPlaces)); } catch(e){}\n"
+"            updateSavedPinUI();\n"
+"          }\n"
+"        }\n"
 "        if(Array.isArray(d.queue)){\n"
 "          if(!importedLocalOnce && d.queue.length === 0 && songQueue.length > 0){\n"
 "            importedLocalOnce = true;\n"
@@ -1248,6 +1304,39 @@ static NSString *mutateSharedQueueJSON(NSDictionary *params) {
 static NSString *const kMaintStatePath = @"/var/mobile/codex-car/maintenance-state.plist";
 static NSString *const kFuelRefillPath = @"/var/mobile/codex-car/fuel-refills.plist";
 static NSString *const kTelegramCfgPath = @"/var/mobile/codex-car/telegram-config.plist";
+static NSString *const kSavedPlacesPath = @"/var/mobile/codex-car/saved-places.plist";
+static NSObject *sPlacesLock = nil;
+
+static NSDictionary *readSavedPlacesDict(void) {
+  if (!sPlacesLock) sPlacesLock = [NSObject new];
+  @synchronized(sPlacesLock) {
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:kSavedPlacesPath];
+    NSString *home = [d[@"home"] isKindOfClass:[NSString class]] ? d[@"home"] : @"";
+    NSString *work = [d[@"work"] isKindOfClass:[NSString class]] ? d[@"work"] : @"";
+    return @{@"home": home, @"work": work};
+  }
+}
+
+static NSString *mutateSavedPlacesJSON(NSDictionary *params) {
+  if (!sPlacesLock) sPlacesLock = [NSObject new];
+  @synchronized(sPlacesLock) {
+    NSMutableDictionary *mut = [[NSDictionary dictionaryWithContentsOfFile:kSavedPlacesPath] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSString *op = params[@"op"] ?: @"get";
+    if ([op isEqualToString:@"set"]) {
+      NSString *slot = params[@"slot"] ?: @"";
+      NSString *val = [params[@"val"] ?: @"" stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      if ([slot isEqualToString:@"home"] || [slot isEqualToString:@"work"]) {
+        mut[slot] = val ?: @"";
+        [mut writeToFile:kSavedPlacesPath atomically:YES];
+      }
+    }
+    NSString *home = [mut[@"home"] isKindOfClass:[NSString class]] ? mut[@"home"] : @"";
+    NSString *work = [mut[@"work"] isKindOfClass:[NSString class]] ? mut[@"work"] : @"";
+    NSDictionary *resp = @{@"ok": @YES, @"home": home, @"work": work};
+    NSData *jd = [NSJSONSerialization dataWithJSONObject:resp options:0 error:nil];
+    return jd ? ([[NSString alloc] initWithData:jd encoding:NSUTF8StringEncoding] ?: @"{}") : @"{}";
+  }
+}
 static BOOL sendTelegramSummaryPush(NSString *kind);
 static BOOL getCurrentEn0IPv4(struct in_addr *outAddr);
 
@@ -1494,6 +1583,7 @@ static NSString *buildLiveHUDJSON(void) {
       @"ipadState": ipadState,
       @"hybridMode": live[@"hybridMode"] ?: @"EV READY",
       @"song": fullSong,
+      @"savedPlaces": readSavedPlacesDict(),
       @"queue": qState[@"items"] ?: @[],
       @"queueIdx": qState[@"activeIdx"] ?: @(-1),
       @"queueRev": qState[@"rev"] ?: @0
@@ -1547,6 +1637,10 @@ static void handleClientSocket(int clientFd) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
       bodyData = [mutateSharedQueueJSON(params) dataUsingEncoding:NSUTF8StringEncoding];
+    } else if ([path isEqualToString:@"/api/places"]) {
+      contentType = @"application/json; charset=utf-8";
+      NSDictionary *params = parseQueryParams(query);
+      bodyData = [mutateSavedPlacesJSON(params) dataUsingEncoding:NSUTF8StringEncoding];
     } else if ([path isEqualToString:@"/api/carhealth"]) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
