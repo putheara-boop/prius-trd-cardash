@@ -628,6 +628,8 @@ static void TRDSwitchLiveYTAudioNow(BOOL userInitiated){
    }
   }
   if(pvc && targetVideoFmt && [pvc respondsToSelector:@selector(selectQualityFormat:)]){
+   NSString *swVid = ([watch respondsToSelector:@selector(videoId)] && [[watch videoId] isKindOfClass:[NSString class]]) ? [watch videoId] : @"1";
+   objc_setAssociatedObject(watch, kTRDAutoSwitchedVidKey, swVid, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
    [pvc selectQualityFormat:targetVideoFmt];
    if(chosen[@"name"]){
     TRDShowYTToast([NSString stringWithFormat:@"🗣️ สลับแทร็กเสียงเป็น: %@", chosen[@"name"]]);
@@ -649,9 +651,11 @@ static void Hook_YTWatch_setFormats(id self, SEL _cmd, NSArray *formats){
    NSString *vid = ([self respondsToSelector:@selector(videoId)] && [[self videoId] isKindOfClass:[NSString class]]) ? [self videoId] : @"";
    NSString *already = objc_getAssociatedObject(self, kTRDAutoSwitchedVidKey);
    if(![already isEqualToString:vid]){
-    objc_setAssociatedObject(self, kTRDAutoSwitchedVidKey, vid ?: @"1", OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-     TRDSwitchLiveYTAudioNow(NO);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+     NSString *doneNow = objc_getAssociatedObject(self, kTRDAutoSwitchedVidKey);
+     if(![doneNow isEqualToString:vid]){
+      TRDSwitchLiveYTAudioNow(NO);
+     }
     });
    }
   }

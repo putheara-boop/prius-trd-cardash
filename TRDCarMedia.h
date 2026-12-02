@@ -131,8 +131,45 @@ static NSInteger TRDLastTransportKind=-1;
 -(MPRemoteCommandHandlerStatus)carTransport:(NSInteger)kind{
  __block BOOL delivered=NO;
  void (^action)(void)=^{id p=TRDCarPlayer();
-  if(![p respondsToSelector:@selector(hasActivePlayer)]||![p hasActivePlayer]||
-     ![p respondsToSelector:@selector(playerIsPlaying)])return;
+  if(!p) return;
+  if(kind != 1){
+   TRDHoldMediaAppAwakeInBackground(28.0);
+  }
+  BOOL hasActive = [p respondsToSelector:@selector(hasActivePlayer)] && [p hasActivePlayer];
+  NSArray *curQ = [p respondsToSelector:@selector(queue)] ? [p queue] : nil;
+  if((!hasActive || !curQ.count) && (kind == 0 || kind == 2)){
+   NSUInteger startIdx = 0;
+   NSArray *fallbackQ = TRDBuildFullNinjaFallbackList(nil, &startIdx);
+   NSDictionary *savedQ = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/last-queue.plist"];
+   NSArray *savedIds = [savedQ[@"ids"] isKindOfClass:[NSArray class]] ? savedQ[@"ids"] : nil;
+   NSInteger savedIdx = [savedQ[@"index"] integerValue];
+   if(savedIds.count > 0 && savedIdx >= 0 && savedIdx < (NSInteger)savedIds.count && fallbackQ.count > 0){
+    NSString *wantVid = [savedIds[(NSUInteger)savedIdx] isKindOfClass:[NSString class]] ? savedIds[(NSUInteger)savedIdx] : @"";
+    if(wantVid.length > 0){
+     for(NSUInteger i = 0; i < fallbackQ.count; i++){
+      id tr = fallbackQ[i];
+      NSString *vid = ([tr respondsToSelector:@selector(videoId)] && [[tr videoId] isKindOfClass:[NSString class]]) ? [tr videoId] : @"";
+      if([vid isEqualToString:wantVid]){ startIdx = i; break; }
+     }
+    }
+   }
+   if(fallbackQ.count > 0 && [p respondsToSelector:@selector(playQueue:atIndex:)]){
+    @try {
+     AVAudioSession *audSess = [AVAudioSession sharedInstance];
+     [audSess setCategory:AVAudioSessionCategoryPlayback error:nil];
+     [audSess setActive:YES error:nil];
+    } @catch(NSException *e){}
+    if([p respondsToSelector:@selector(setVolume:)]) [(id)p setVolume:1.0f];
+    TRDRoadSkipInFlight = YES;
+    [p playQueue:fallbackQ atIndex:startIdx];
+    TRDRoadSkipInFlight = NO;
+    TRDEnsureNinjaPlaybackResumedRetries(p, 8);
+    delivered = YES;
+    TRDCarRefreshMetadata(@"cold-play-resumed");
+    return;
+   }
+  }
+  if(!hasActive || ![p respondsToSelector:@selector(playerIsPlaying)]) return;
   BOOL playing=[p playerIsPlaying];
   // iOS / Prius head unit can send AVRCP Pause immediately alongside Next/Prev skip; ignore spurious pause within 0.85s of skip!
   CFAbsoluteTime now=CFAbsoluteTimeGetCurrent();
