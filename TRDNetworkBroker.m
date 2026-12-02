@@ -149,8 +149,8 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  if(devices)CFRelease(devices);
  sActiveDevice=_device;
  if(_device!=NULL){
-  self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:6.0 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
-  self.watchdogTimer.tolerance=1.0;
+  self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:2.8 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
+  self.watchdogTimer.tolerance=0.4;
  }
  return _device!=NULL;
 }
@@ -213,11 +213,17 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
 
 -(void)triggerScanIfNeeded{
  if(!ScanAsync||!_device)return;
- NSTimeInterval minWait=[self.mode isEqual:@"camera"]?1.2:3.5;
+ NSTimeInterval minWait=[self.mode isEqual:@"camera"]?1.2:1.6;
  if(self.scanInFlight&&self.scanStartedAt&&-[self.scanStartedAt timeIntervalSinceNow]<minWait)return;
  self.scanInFlight=YES;
  self.scanStartedAt=[NSDate date];
- NSDictionary *scanArgs=([self.mode isEqual:@"camera"]&&self.target.length&&self.attempt<=2)?@{@"SSID_STR":self.target}:@{};
+ NSDictionary *scanArgs=@{};
+ if([self.mode isEqual:@"camera"]&&self.target.length&&self.attempt<=2){
+  scanArgs=@{@"SSID_STR":self.target};
+ }else if([self.mode isEqual:@"internet"]&&self.target.length&&self.attempt<=2){
+  // Directed unicast probe wakes asleep iPhone Personal Hotspot in ~0.35s instead of passive 3.5s sweep!
+  scanArgs=@{@"SSID_STR":self.target};
+ }
  ScanAsync(_device,(__bridge CFDictionaryRef)scanArgs,ScanReturned,NULL);
 }
 
@@ -291,7 +297,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   self.lastMissingInternetAt=nil;
  }else if(currentIsCamera){
   self.lastMissingInternetAt=nil;
- }else if(!current.length && self.lastMissingInternetAt && -[self.lastMissingInternetAt timeIntervalSinceNow]<15.0){
+ }else if(!current.length && self.lastMissingInternetAt && -[self.lastMissingInternetAt timeIntervalSinceNow]<4.0){
   return;
  }
 
@@ -408,6 +414,13 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   selectedNetwork=_cachedCameraNetwork;
   selectedName=self.target;
  }
+ if(!freshScan && [self.mode isEqual:@"internet"] && self.attempt==1){
+  // Immediately fire a directed probe for Personal Hotspot so we only join live networks in range!
+  [self triggerScanIfNeeded];
+  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:0.38];
+  [self writePhase:@"scanning" error:nil];
+  return;
+ }
  if(!selectedNetwork){
   CFArrayRef networks=CopyNetworks(_manager);
   if(networks){
@@ -443,7 +456,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   return;
  }
  
- self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?5.5:6.0];
+ self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?5.0:3.2];
  [self writePhase:@"joining" error:nil];
  
  int result=Associate(_device,_network,AssociationReturned,NULL);
