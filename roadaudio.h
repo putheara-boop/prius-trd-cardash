@@ -306,6 +306,54 @@ static void TRDCarRefreshMetadata(NSString *reason);
 static TRDRoadAudio *roadAudio;
 
 static BOOL TRDRoadSkipInFlight = NO;
+static UIBackgroundTaskIdentifier gTRDRoadBgTask = 0;
+
+static void TRDHoldMediaAppAwakeInBackground(double seconds){
+ dispatch_async(dispatch_get_main_queue(), ^{
+  UIApplication *app = [UIApplication sharedApplication];
+  if(!app) return;
+  UIBackgroundTaskIdentifier oldTask = gTRDRoadBgTask;
+  __block UIBackgroundTaskIdentifier newTask = UIBackgroundTaskInvalid;
+  newTask = [app beginBackgroundTaskWithName:@"TRDRoadTrackTransition" expirationHandler:^{
+   if(newTask != UIBackgroundTaskInvalid){
+    if(gTRDRoadBgTask == newTask) gTRDRoadBgTask = UIBackgroundTaskInvalid;
+    [app endBackgroundTask:newTask];
+    newTask = UIBackgroundTaskInvalid;
+   }
+  }];
+  if(newTask != UIBackgroundTaskInvalid){
+   gTRDRoadBgTask = newTask;
+   if(oldTask != UIBackgroundTaskInvalid && oldTask != 0){
+    [app endBackgroundTask:oldTask];
+   }
+   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if(newTask != UIBackgroundTaskInvalid){
+     if(gTRDRoadBgTask == newTask) gTRDRoadBgTask = UIBackgroundTaskInvalid;
+     [app endBackgroundTask:newTask];
+     newTask = UIBackgroundTaskInvalid;
+    }
+   });
+  }
+ });
+}
+
+static void TRDEnsureNinjaPlaybackResumedRetries(id player, int retriesLeft){
+ if(!player || retriesLeft <= 0) return;
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+  @try {
+   AVAudioSession *audSess = [AVAudioSession sharedInstance];
+   [audSess setCategory:AVAudioSessionCategoryPlayback error:nil];
+   [audSess setActive:YES error:nil];
+  } @catch(NSException *e){}
+  BOOL playing = [player respondsToSelector:@selector(isPlaying)] && [player isPlaying];
+  if(!playing){
+   if([player respondsToSelector:@selector(play)]) [(id)player performSelector:@selector(play)];
+   TRDEnsureNinjaPlaybackResumedRetries(player, retriesLeft - 1);
+  } else {
+   TRDCarRefreshMetadata(@"skip-playing-confirmed");
+  }
+ });
+}
 
 static NSArray *TRDBuildFullNinjaFallbackList(id currentTrack, NSUInteger *outCurrentIdx){
  if(outCurrentIdx) *outCurrentIdx = 0;
@@ -352,6 +400,7 @@ static NSArray *TRDBuildFullNinjaFallbackList(id currentTrack, NSUInteger *outCu
 @implementation TRDRoadAudio
 
 -(MPRemoteCommandHandlerStatus)move:(BOOL)next{__block BOOL delivered=NO;void(^action)(void)=^{double now=[NSDate timeIntervalSinceReferenceDate];NSInteger direction=next?1:-1;if(self.lastDirection==direction&&now-self.lastCommand<.35){delivered=YES;return;}self.lastCommand=now;self.lastDirection=direction;
+TRDHoldMediaAppAwakeInBackground(28.0);
 Class pc=NSClassFromString(@"LTPlayerController");
 id player=[pc respondsToSelector:@selector(sharedController)]?[pc sharedController]:nil;
 if(player){
@@ -368,9 +417,9 @@ if(player){
  if(!q || q.count <= 1 || ([player respondsToSelector:@selector(hasActivePlayer)] && ![player hasActivePlayer])){
   id curTrack = (q.count > 0) ? q[curIdx] : nil;
   NSUInteger expIdx = 0;
-  NSArray *expanded = (q.count == 1) ? TRDExpandQueue(player, q, &expIdx) : nil;
-  if(!expanded || expanded.count <= 1){
-   expanded = TRDBuildFullNinjaFallbackList(curTrack, &expIdx);
+  NSArray *expanded = TRDBuildFullNinjaFallbackList(curTrack, &expIdx);
+  if((!expanded || expanded.count <= 1) && q.count == 1){
+   expanded = TRDExpandQueue(player, q, &expIdx);
   }
   if(expanded.count > 0 && [player respondsToSelector:@selector(playQueue:atIndex:)]){
    NSUInteger targetIdx = 0;
@@ -382,6 +431,7 @@ if(player){
    TRDRoadSkipInFlight = YES;
    [player playQueue:expanded atIndex:targetIdx];
    TRDRoadSkipInFlight = NO;
+   TRDEnsureNinjaPlaybackResumedRetries(player, 8);
    delivered = YES;
    [@{@"command":next?@"next-expanded":@"prev-expanded",@"count":@(expanded.count),@"index":@(targetIdx),@"target":@"audioNINJA",@"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-remote.plist" atomically:YES];
    return;
@@ -393,24 +443,15 @@ if(player){
   NSUInteger targetIdx = next
    ? (NSUInteger)((curIdx + 1) % (NSInteger)q.count)
    : (NSUInteger)((curIdx + (NSInteger)q.count - 1) % (NSInteger)q.count);
-  BOOL atBoundary = (next && curIdx + 1 >= (NSInteger)q.count) || (!next && curIdx <= 0);
-  if(!atBoundary && next && [player respondsToSelector:@selector(nextTrack)]){
-   [player nextTrack];
-   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.16*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-    NSInteger afterIdx = [player respondsToSelector:@selector(currentIndex)] ? [player currentIndex] : curIdx;
-    if(afterIdx == curIdx && [player respondsToSelector:@selector(playQueue:atIndex:)]){
-     TRDRoadSkipInFlight = YES;
-     [player playQueue:q atIndex:targetIdx];
-     TRDRoadSkipInFlight = NO;
-    } else if([player respondsToSelector:@selector(isPlaying)] && ![player isPlaying] && [player respondsToSelector:@selector(play)]){
-     [(id)player performSelector:@selector(play)];
-    }
-   });
-   delivered = YES;
-  } else if([player respondsToSelector:@selector(playQueue:atIndex:)]){
+  if([player respondsToSelector:@selector(playQueue:atIndex:)]){
    TRDRoadSkipInFlight = YES;
    [player playQueue:q atIndex:targetIdx];
    TRDRoadSkipInFlight = NO;
+   TRDEnsureNinjaPlaybackResumedRetries(player, 8);
+   delivered = YES;
+  } else if([player respondsToSelector:next?@selector(nextTrack):@selector(previousTrack)]){
+   if(next)[player nextTrack];else [player previousTrack];
+   TRDEnsureNinjaPlaybackResumedRetries(player, 8);
    delivered = YES;
   }
   if(delivered){
@@ -430,7 +471,20 @@ if(!delivered && [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.himais0giii
 
 -(MPRemoteCommandHandlerStatus)previous:(id)event{MPRemoteCommandHandlerStatus result=[self move:NO];if([NSBundle.mainBundle.bundleIdentifier isEqual:@"com.legacymusic.app"]){dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(),^{TRDCarRefreshMetadata(@"previous");});dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(1.15*NSEC_PER_SEC)),dispatch_get_main_queue(),^{TRDCarRefreshMetadata(@"previous-settled");});}return result;}
 
-+(void)install{if(!roadAudio)roadAudio=[TRDRoadAudio new];MPRemoteCommandCenter *center=[MPRemoteCommandCenter sharedCommandCenter];[center.nextTrackCommand removeTarget:nil];[center.previousTrackCommand removeTarget:nil];[center.nextTrackCommand addTarget:roadAudio action:@selector(next:)];[center.previousTrackCommand addTarget:roadAudio action:@selector(previous:)];center.nextTrackCommand.enabled=YES;center.previousTrackCommand.enabled=YES;[[UIApplication sharedApplication]beginReceivingRemoteControlEvents];TRDInstallCarControls();}
++(void)install{if(!roadAudio)roadAudio=[TRDRoadAudio new];MPRemoteCommandCenter *center=[MPRemoteCommandCenter sharedCommandCenter];[center.nextTrackCommand removeTarget:nil];[center.previousTrackCommand removeTarget:nil];[center.nextTrackCommand addTarget:roadAudio action:@selector(next:)];[center.previousTrackCommand addTarget:roadAudio action:@selector(previous:)];center.nextTrackCommand.enabled=YES;center.previousTrackCommand.enabled=YES;[[UIApplication sharedApplication]beginReceivingRemoteControlEvents];TRDInstallCarControls();
+ if([NSBundle.mainBundle.bundleIdentifier isEqualToString:@"com.legacymusic.app"]){
+  static BOOL sEndObsInstalled = NO;
+  if(!sEndObsInstalled){
+   sEndObsInstalled = YES;
+   [[NSNotificationCenter defaultCenter] addObserverForName:AVPlayerItemDidPlayToEndTimeNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *n){
+    TRDHoldMediaAppAwakeInBackground(28.0);
+    Class pc = NSClassFromString(@"LTPlayerController");
+    id pl = [pc respondsToSelector:@selector(sharedController)] ? [pc sharedController] : nil;
+    if(pl) TRDEnsureNinjaPlaybackResumedRetries(pl, 8);
+   }];
+  }
+ }
+}
 
 +(void)captureYT{MPRemoteCommandCenter *c=[MPRemoteCommandCenter sharedCommandCenter];id vc=TRDFindController(@"YTPlayerViewController");NSDictionary *info=[MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo;[@{@"nextEnabled":@(c.nextTrackCommand.enabled),@"previousEnabled":@(c.previousTrackCommand.enabled),@"controller":@(vc!=nil),@"nextModel":@([vc respondsToSelector:@selector(nextVideo)]&&[vc nextVideo]!=nil),@"title":info[MPMediaItemPropertyTitle]?:@"",@"rate":info[MPNowPlayingInfoPropertyPlaybackRate]?:@0}writeToFile:@"/var/mobile/h109-build/yt-road-state.plist" atomically:YES];}
 
