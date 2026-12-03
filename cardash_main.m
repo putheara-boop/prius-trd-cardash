@@ -10821,7 +10821,47 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   if(bS){
    NSString *fanDrv = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"🌀FAN L%ld", (long)obd.activeHVFanCommanded] : @"🌀AUTO";
    NSString *t = [NSString stringWithFormat:@"%.1f%% • 🌡️%.1f°C • %@\n⚡%.1fV %+.1fA • 🔋%.2fV", obd.hybridBatterySOC, obd.hvBatteryTempC, fanDrv, obd.hvPackVoltage, obd.hvPackCurrent, obd.auxBatteryVoltage];
-   if(![bS.text isEqualToString:t]) bS.text = t;
+   bS.text = nil;
+   bS.accessibilityLabel = t;
+   UIView *socBar = [self.driveBatteryCard viewWithTag:813];
+   UILabel *socText = (UILabel *)[socBar viewWithTag:819];
+   if(!socText){
+    socText = [[UILabel alloc] init];
+    socText.tag = 819;
+    socText.textAlignment = NSTextAlignmentCenter;
+    socText.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightBold];
+    socText.textColor = [UIColor whiteColor];
+    socText.shadowColor = [UIColor colorWithWhite:0 alpha:0.85];
+    socText.shadowOffset = CGSizeMake(0, 1);
+    socText.adjustsFontSizeToFitWidth = YES;
+    socText.minimumScaleFactor = 0.85;
+    [socBar addSubview:socText];
+   }
+   socText.frame = socBar.bounds;
+   NSString *socSummary = [NSString stringWithFormat:@"SOC %.1f%% • 12V %.2fV", obd.hybridBatterySOC, obd.auxBatteryVoltage];
+   if(![socText.text isEqualToString:socSummary]) socText.text = socSummary;
+   NSString *fanValue = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"L%ld", (long)obd.activeHVFanCommanded] : @"AUTO";
+   NSArray *readouts = @[
+    [NSString stringWithFormat:@"แบต %.1f°C", obd.hvBatteryTempC],
+    [NSString stringWithFormat:@"พัดลม %@", fanValue],
+    [NSString stringWithFormat:@"HV %.1f V", obd.hvPackVoltage],
+    [NSString stringWithFormat:@"กระแส %+.1f A", obd.hvPackCurrent]
+   ];
+   CGFloat cellW = (bS.bounds.size.width - 10.0) / 2.0;
+   for(NSInteger i=0; i<4; i++){
+    UILabel *cell = (UILabel *)[bS viewWithTag:815+i];
+    if(!cell){
+     cell = [[UILabel alloc] init];
+     cell.tag = 815+i;
+     cell.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
+     cell.textColor = [UIColor colorWithRed:.35 green:.98 blue:.55 alpha:1];
+     cell.adjustsFontSizeToFitWidth = YES;
+     cell.minimumScaleFactor = 0.85;
+     [bS addSubview:cell];
+    }
+    cell.frame = CGRectMake((i%2)*(cellW+10.0), (i/2)*24.0, cellW, 22.0);
+    if(![cell.text isEqualToString:readouts[i]]) cell.text = readouts[i];
+   }
   }
  }
  [self refreshCarPlayTelemetryWidget:obd];
