@@ -28,6 +28,11 @@ static NSString * const kTRDOBDDebugLogPath = @"/var/mobile/codex-car/obd-debug.
 static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/obd-debug.prev.log";
 
 @interface TRDOBDClient ()
+@property NSTimeInterval timingWindowUntil, timingSentAt, timingFirstRXAt, timingLastRXAt;
+@property NSTimeInterval timingLastPollAt, timingPollGap, timingDispatchLag;
+@property NSUInteger timingSequence, timingLogBudget, timingRXBytes;
+@property (nonatomic, copy) NSString *timingCommand;
+@property BOOL timingAwaitingRecovery;
 @property (nonatomic, strong) CBCentralManager *centralManager;
 @property (nonatomic, strong) CBPeripheral *activePeripheral;
 @property (nonatomic, strong) CBCharacteristic *writeCharacteristic;
@@ -344,6 +349,11 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 }
 
 - (void)resetConnectionStateWithStatus:(NSString *)status {
+    [self logOBDTiming:@"CONNECTION_RESET" force:NO];
+    self.timingAwaitingRecovery = NO;
+    self.timingCommand = nil;
+    self.timingSentAt = self.timingFirstRXAt = self.timingLastRXAt = self.timingLastPollAt = 0;
+    self.timingRXBytes = 0;
     self.obdInitInProgress = NO;
     self.obdInitCommandIndex = 0;
     self.lastCAN620At = nil;
@@ -1093,8 +1103,39 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 
 #pragma mark - OBD Protocol Communication
 
+// Observational diagnostics only: no command, deadline, queue or polling decisions.
+- (void)noteOBDAppTransition:(NSString *)destination {
+    NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+    if (now >= self.timingWindowUntil) self.timingLogBudget = 60;
+    self.timingWindowUntil = now + 8.0;
+    [self logOBDTiming:[@"APP " stringByAppendingString:destination] force:YES];
+}
+- (void)noteOBDLifecycle:(NSString *)state {
+    if ([NSProcessInfo processInfo].systemUptime < self.timingWindowUntil)
+        [self logOBDTiming:[@"LIFECYCLE " stringByAppendingString:state] force:YES];
+}
+- (void)logOBDTiming:(NSString *)event force:(BOOL)force {
+    NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+    if (!force && (now >= self.timingWindowUntil || self.timingLogBudget == 0)) return;
+    if (!force) self.timingLogBudget--;
+    [self obdLog:@"OBD_TIMING %@ up=%.3f seq=%lu currentCmd=%@ hdr=%@ phase=%ld wait=%d ageMs=%.0f firstRxMs=%.0f lastRxMs=%.0f bytes=%lu pollGapMs=%.0f dispatchLagMs=%.0f app=%ld",
+     event, now, (unsigned long)self.timingSequence, self.timingCommand ?: @"none",
+     self.activeCANHeader ?: @"none", (long)self.canMonitorPhase, self.waitingForResponse,
+     self.timingSentAt > 0 ? (now-self.timingSentAt)*1000.0 : -1.0,
+     self.timingFirstRXAt > 0 ? (self.timingFirstRXAt-self.timingSentAt)*1000.0 : -1.0,
+     self.timingLastRXAt > 0 ? (self.timingLastRXAt-self.timingSentAt)*1000.0 : -1.0,
+     (unsigned long)self.timingRXBytes, self.timingPollGap*1000.0, self.timingDispatchLag*1000.0,
+     (long)[UIApplication sharedApplication].applicationState];
+}
+
 - (void)sendCommand:(NSString *)cmd {
     if (!self.writeCharacteristic || !self.activePeripheral || !self.isConnected) return;
+    self.timingSequence++;
+    self.timingCommand = cmd;
+    self.timingSentAt = [NSProcessInfo processInfo].systemUptime;
+    self.timingFirstRXAt = self.timingLastRXAt = 0;
+    self.timingRXBytes = 0;
+    [self logOBDTiming:@"TX" force:NO];
     NSString *fullCmd = [cmd stringByAppendingString:@"\r"];
     NSData *data = [fullCmd dataUsingEncoding:NSASCIIStringEncoding];
     CBCharacteristicWriteType writeType = (self.writeCharacteristic.properties & CBCharacteristicPropertyWriteWithoutResponse) ? CBCharacteristicWriteWithoutResponse : CBCharacteristicWriteWithResponse;
@@ -1108,6 +1149,7 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 
 - (void)sendRawMonitorAbort {
     if (!self.writeCharacteristic || !self.activePeripheral || !self.isConnected || self.can127AbortSent) return;
+    [self logOBDTiming:@"MONITOR_ABORT" force:NO];
     self.can127AbortSent = YES;
     self.lastCmdSentAt = [NSDate date];
     NSData *data = [@"\r" dataUsingEncoding:NSASCIIStringEncoding];
@@ -1119,8 +1161,10 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     if (self.pollDispatchPending || !self.isConnected || !self.obdInitialized) return;
     self.pollDispatchPending = YES;
     NSUInteger connGen = self.connectGeneration;
+    NSTimeInterval timingDue = [NSProcessInfo processInfo].systemUptime + 0.045;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(45 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
         if (connGen != self.connectGeneration) return;
+        self.timingDispatchLag = MAX(0.0, [NSProcessInfo processInfo].systemUptime-timingDue);
         self.pollDispatchPending = NO;
         if (self.isConnected && self.obdInitialized && !self.waitingForResponse) {
             [self pollNextOBD];
@@ -1294,6 +1338,9 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 
 // Prius ZVW30 CAN-Bus poll sequence grouped by ECU header (7DF -> 7E2 -> 7C0) + live CAN 0x127 gear
 - (void)pollNextOBD {
+    NSTimeInterval timingNow = [NSProcessInfo processInfo].systemUptime;
+    self.timingPollGap = self.timingLastPollAt > 0 ? timingNow-self.timingLastPollAt : 0;
+    self.timingLastPollAt = timingNow;
     [self expireDoorDataIfNeeded];
     if (!self.isConnected || !self.writeCharacteristic) return;
 
@@ -1317,6 +1364,8 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
                 return;
             }
             if (elapsed < timeoutAfter) return;
+            [self logOBDTiming:@"MONITOR_TIMEOUT" force:YES];
+            self.timingAwaitingRecovery = YES;
             [self obdLog:@"CAN 0x%@ monitor timeout; restoring normal ELM state", monID];
             [self finishCANMonitorSnapshot];
             [self.rxBuffer setString:@""];
@@ -1324,6 +1373,8 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             self.canMonitorPhase = 5;
         } else {
             if (elapsed < 0.95) return;
+            [self logOBDTiming:@"TIMEOUT" force:YES];
+            self.timingAwaitingRecovery = YES;
             self.consecutiveTimeouts++;
             [self obdLog:@"OBD timeout #%lu (phase=%ld hdr=%@); recovering",
              (unsigned long)self.consecutiveTimeouts, (long)self.canMonitorPhase, self.activeCANHeader ?: @"?"];
@@ -1694,6 +1745,10 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     NSString *chunk = [[NSString alloc] initWithData:characteristic.value encoding:NSASCIIStringEncoding];
     if (!chunk.length) return;
 
+    NSTimeInterval timingRXNow = [NSProcessInfo processInfo].systemUptime;
+    if (self.timingFirstRXAt == 0) self.timingFirstRXAt = timingRXNow;
+    self.timingLastRXAt = timingRXNow;
+    self.timingRXBytes += characteristic.value.length;
     [self.rxBuffer appendString:chunk];
     if (self.rxBuffer.length > 2048) {
         [self obdLog:@"OBD RX buffer overflow; reconnecting to restore command synchronization"];
@@ -1729,6 +1784,9 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     while (promptRange.location != NSNotFound) {
         NSString *frame = [self.rxBuffer substringToIndex:promptRange.location];
         [self.rxBuffer deleteCharactersInRange:NSMakeRange(0, promptRange.location + 1)];
+        // A late prompt may belong to an older command; currentCmd is context, not correlation proof.
+        [self logOBDTiming:self.timingAwaitingRecovery ? @"PROMPT_AFTER_TIMEOUT" : @"PROMPT" force:self.timingAwaitingRecovery];
+        self.timingAwaitingRecovery = NO;
         BOOL wasWaiting = self.waitingForResponse;
         self.waitingForResponse = NO;
         self.consecutiveTimeouts = 0;

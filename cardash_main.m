@@ -8053,6 +8053,8 @@ static NSData *TRDBuildLoudBeepWAVData(void){
 -(void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error{self.gpsError=error.description;self.fix=nil;[self.trip breakSegment];[self saveTrip];[self refreshSpeed];[self refreshTrip];}
 -(BOOL)launchBundleApp:(NSString *)identifier{
  if(!identifier.length || [identifier isEqualToString:@"com.apple.camera"])return NO;
+ if([@[@"com.codex.h109viewer",@"com.codex.cardash",@"com.legacymusic.app",@"com.himais0giiiin.ytnine"] containsObject:identifier])
+  [[TRDOBDClient sharedClient] noteOBDAppTransition:identifier];
  static uint64_t trdLaunchGeneration=0;
  uint64_t gen=++trdLaunchGeneration;
  [self logNavigation:[NSString stringWithFormat:@"launchBundleApp: %@",identifier]];
@@ -11407,7 +11409,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  return YES;
 }
 -(BOOL)application:(UIApplication *)app openURL:(NSURL *)url sourceApplication:(NSString *)source annotation:(id)annotation{return [self application:app openURL:url options:@{}];}
--(void)applicationDidEnterBackground:(UIApplication *)app{
+-(void)applicationDidEnterBackground:(UIApplication *)app{[[TRDOBDClient sharedClient] noteOBDLifecycle:@"applicationDidEnterBackground"];
  Dashboard *guardDashboard=(Dashboard *)self.window.rootViewController;
  [guardDashboard cancelNavigationTouch:nil forEvent:nil];
  guardDashboard.mapConfirmationGeneration++;
@@ -11452,12 +11454,12 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  [v syncTripSlotsDelta:YES];
  [[NSUserDefaults standardUserDefaults] synchronize];
 }
--(void)applicationWillEnterForeground:(UIApplication *)app{
+-(void)applicationWillEnterForeground:(UIApplication *)app{[[TRDOBDClient sharedClient] noteOBDLifecycle:@"applicationWillEnterForeground"];
  Dashboard *v=(Dashboard *)self.window.rootViewController;
  [v ensureActiveRunLoopHealth];
  [v restoreDisplayBrightness];
 }
--(void)applicationDidBecomeActive:(UIApplication *)app{Dashboard *v=(Dashboard *)self.window.rootViewController;if(!v.radioPlayer && !v.voiceListening && !v.ownsSpeechAudioSession){@try{AVAudioSession *as=[AVAudioSession sharedInstance];[as setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];[as setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];}@catch(NSException *e){}notify_post("com.codex.trd.music.refresh");}if(!v.isReverseActive && ![TRDOBDClient sharedClient].isReverseGear){notify_post("com.codex.trd.network.internet");}[[TRDOBDClient sharedClient] fetchLiveOilPrices];[[TRDOBDClient sharedClient] ensureConnectedOrScan];[v ensureActiveRunLoopHealth];[v cancelNavigationTouch:nil forEvent:nil];v.navGuardUntil=[NSProcessInfo processInfo].systemUptime+0.10;v.mapConfirmationGeneration++;v.mapNavigationAuthorized=NO;if(v.settingsSheet.requiresIntentionalTouch)[v.settingsSheet dismiss];[v cancelBrowseReturn];[v applyDisplaySchedule];[v restoreDisplayBrightness];BOOL welcomePending=[[NSFileManager defaultManager]fileExistsAtPath:@"/var/mobile/codex-car/welcome-pending"];if(welcomePending){[[NSFileManager defaultManager]removeItemAtPath:@"/var/mobile/codex-car/welcome-pending" error:nil];[v showWelcome];}[v.view setNeedsLayout];[v refreshNowPlaying];[v performSelector:@selector(restoreDisplayBrightness) withObject:nil afterDelay:.6];[v.audioBars start];if(!v.isReverseActive)[[TRDFrontGestureEngine sharedEngine] startIfEnabled];[v ensureActiveRunLoopHealth];[v startGPS];[v update];[v captureLifecycle];}
+-(void)applicationDidBecomeActive:(UIApplication *)app{[[TRDOBDClient sharedClient] noteOBDLifecycle:@"applicationDidBecomeActive"];Dashboard *v=(Dashboard *)self.window.rootViewController;if(!v.radioPlayer && !v.voiceListening && !v.ownsSpeechAudioSession){@try{AVAudioSession *as=[AVAudioSession sharedInstance];[as setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];[as setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];}@catch(NSException *e){}notify_post("com.codex.trd.music.refresh");}if(!v.isReverseActive && ![TRDOBDClient sharedClient].isReverseGear){notify_post("com.codex.trd.network.internet");}[[TRDOBDClient sharedClient] fetchLiveOilPrices];[[TRDOBDClient sharedClient] ensureConnectedOrScan];[v ensureActiveRunLoopHealth];[v cancelNavigationTouch:nil forEvent:nil];v.navGuardUntil=[NSProcessInfo processInfo].systemUptime+0.10;v.mapConfirmationGeneration++;v.mapNavigationAuthorized=NO;if(v.settingsSheet.requiresIntentionalTouch)[v.settingsSheet dismiss];[v cancelBrowseReturn];[v applyDisplaySchedule];[v restoreDisplayBrightness];BOOL welcomePending=[[NSFileManager defaultManager]fileExistsAtPath:@"/var/mobile/codex-car/welcome-pending"];if(welcomePending){[[NSFileManager defaultManager]removeItemAtPath:@"/var/mobile/codex-car/welcome-pending" error:nil];[v showWelcome];}[v.view setNeedsLayout];[v refreshNowPlaying];[v performSelector:@selector(restoreDisplayBrightness) withObject:nil afterDelay:.6];[v.audioBars start];if(!v.isReverseActive)[[TRDFrontGestureEngine sharedEngine] startIfEnabled];[v ensureActiveRunLoopHealth];[v startGPS];[v update];[v captureLifecycle];}
 
 @end
 static void TRDCrashHandler(NSException *exception) {

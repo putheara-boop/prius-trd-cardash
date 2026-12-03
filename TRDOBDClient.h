@@ -129,6 +129,9 @@ extern NSString * const TRDOBDGearChangedNotification;
 - (NSArray<NSDictionary *> *)savedDTCHistory;
 - (NSArray<NSDictionary *> *)savedHVThermalHealthLogs;
 - (void)obdLog:(NSString *)fmt, ...;
+// Bounded timing diagnostics; do not change connection or polling behavior.
+- (void)noteOBDAppTransition:(NSString *)destination;
+- (void)noteOBDLifecycle:(NSString *)state;
 - (void)integrateFallbackFuelForDistanceKm:(double)distanceKm speedKmh:(double)kmh dtSeconds:(double)dt;
 - (void)updateRealConsumptionWithDistanceKm:(double)distanceKm;
 
