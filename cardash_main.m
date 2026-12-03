@@ -1605,7 +1605,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 
   // 2. Prius 2026 Remaining Driving Range Showcase (~398 km)
   [@"EST. RANGE" drawInRect:CGRectMake(cx, 48, card.size.width - 24, 14)
-            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.0], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.58 alpha:1.0]}];
+            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.0], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.76 alpha:1.0]}];
 
   NSString *rngVal = [NSString stringWithFormat:@"%.0f", MAX(0.0, self.rangeKm)];
   NSDictionary *rngAttr = @{NSFontAttributeName:([UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44]),
@@ -1617,7 +1617,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 
   NSString *fuelSub = [NSString stringWithFormat:@"⛽ %.1f L left • %.1f km/L", self.fuelLiters, self.avgKmL];
   [fuelSub drawInRect:CGRectMake(cx, 114, card.size.width - 24, 16)
-       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0]}];
+       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0]}];
 
   // Hairline divider 2
   [[UIColor colorWithWhite:0.16 alpha:1.0] setFill];
@@ -1635,7 +1635,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   for (NSInteger i = 0; i < 3; i++) {
     CGFloat x0 = cx + i * colW;
     [titles[i] drawInRect:CGRectMake(x0, 148, colW - 2, 14)
-           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.72 alpha:1.0]}];
+           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1.0]}];
     UIColor *vc = (i == 2) ? dotCol : [UIColor whiteColor];
     CGFloat valueSize = 22.0;
     UIFont *valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
@@ -1646,7 +1646,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     [vals[i] drawInRect:CGRectMake(x0, 164, colW - 2, 28)
          withAttributes:@{NSFontAttributeName:valueFont, NSForegroundColorAttributeName:vc}];
     [units[i] drawInRect:CGRectMake(x0, 194, colW - 2, 15)
-         withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0]}];
+         withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0]}];
   }
 
   // 4. Ultra-lightweight Regen Efficiency & EV/ICE Torque Split Bar (pure 2D CoreGraphics, zero extra timers)
@@ -1662,7 +1662,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
       : [NSString stringWithFormat:@"TORQUE SPLIT  EV %ld%% / ICE %ld%%", (long)evShare, (long)iceShare];
     [splitLabel drawInRect:CGRectMake(cx, barY, barW, 13)
             withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:9.0],
-                             NSForegroundColorAttributeName:isRegenNow ? [UIColor colorWithRed:0.22 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithWhite:0.62 alpha:1.0]}];
+                             NSForegroundColorAttributeName:isRegenNow ? [UIColor colorWithRed:0.22 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithWhite:0.78 alpha:1.0]}];
 
     CGRect trackR = CGRectMake(cx, barY + 15.0, barW, 6.0);
     [[UIColor colorWithWhite:0.14 alpha:1.0] setFill];
@@ -3307,7 +3307,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
         if(!name){
           name = [[UILabel alloc] init];
           name.tag = 7131+row;
-          name.textColor = [UIColor colorWithWhite:0.72 alpha:1];
+          name.textColor = [UIColor colorWithWhite:0.82 alpha:1];
           name.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
           name.adjustsFontSizeToFitWidth = YES;
           name.minimumScaleFactor = 0.85;
@@ -5338,7 +5338,7 @@ static NSUInteger gTRDUpdateTicks=0;
           heading = [[UILabel alloc] init];
           heading.tag = tTag + 20;
           heading.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
-          heading.textColor = [UIColor colorWithWhite:0.68 alpha:1];
+          heading.textColor = [UIColor colorWithWhite:0.80 alpha:1];
           heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
           [self.homeThermalsCard addSubview:heading];
         }
@@ -10533,9 +10533,12 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     NSString *t = [NSString stringWithFormat:@"• HYBRID: %@\n• THROTTLE: %@\n• REGEN: %@\n• แตะสลับโหมดการ์ด ▸", obd.isConnected ? @"LIVE OBD2" : @"STANDBY", thrState, regState];
     if(![ecoD.text isEqualToString:t]){
      NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-     ps.lineSpacing = 7.5;
+     ps.lineSpacing = 9.0;
      ps.lineBreakMode = NSLineBreakByTruncatingTail;
-     ecoD.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.94 alpha:1], NSParagraphStyleAttributeName: ps}];
+     NSMutableAttributedString *details = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.96 alpha:1], NSParagraphStyleAttributeName: ps}];
+     NSRange hint = [t rangeOfString:@"• แตะสลับโหมดการ์ด ▸"];
+     if(hint.location != NSNotFound)[details addAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1]} range:hint];
+     ecoD.attributedText = details;
     }
    }
   } else if(wMode == 1){
@@ -10560,9 +10563,12 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     NSString *t = [NSString stringWithFormat:@"• แบต HV: %.1f°C (ลม %.0f°C)\n• MG2: %.0f°C • ไฟ 12V: %.2fV\n• ชิป A7: %@\n• แตะสลับโหมดการ์ด ▸", obd.hvBatteryTempC, obd.hvIntakeTempC, obd.mg2TempC, obd.auxBatteryVoltage, a7State];
     if(![ecoD.text isEqualToString:t]){
      NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-     ps.lineSpacing = 7.5;
+     ps.lineSpacing = 9.0;
      ps.lineBreakMode = NSLineBreakByTruncatingTail;
-     ecoD.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.94 alpha:1], NSParagraphStyleAttributeName: ps}];
+     NSMutableAttributedString *details = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.96 alpha:1], NSParagraphStyleAttributeName: ps}];
+     NSRange hint = [t rangeOfString:@"• แตะสลับโหมดการ์ด ▸"];
+     if(hint.location != NSNotFound)[details addAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1]} range:hint];
+     ecoD.attributedText = details;
     }
    }
   } else {
@@ -10663,13 +10669,20 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
    t = [NSString stringWithFormat:@"⛽ สิ้นเปลือง %.1f km/L • ทริปนี้ ฿%.1f • วิ่งได้อีก ~%.0f กม. ▾", liveAvgKmL, tripCost, estRangeKm];
   } else if(!self.driveMode){
    NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"ชาร์จไฟเข้า" : (obd.hvPackCurrent > 1.5) ? @"จ่ายไฟขับเคลื่อน" : @"สแตนด์บาย";
-   t = [NSString stringWithFormat:@"⚡ HV PACK: %.1f V • %+.2f A • %@ (%.2f kW) ▾", obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
+   t = [NSString stringWithFormat:@"⚡ HV %.1f V • %+.2f A  │  %@ • %.2f kW ▾", obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
   } else {
    NSString *engTag = (obd.engineRPM > 100) ? [NSString stringWithFormat:@"🔥 ICE %ld RPM", (long)obd.engineRPM] : @"🍃 EV";
    NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"♻️ ชาร์จ" : (obd.hvPackCurrent > 1.5) ? @"⚡ จ่ายไฟ" : @"สแตนด์บาย";
    t = [NSString stringWithFormat:@"%@ • HV %.1fV %+.1fA (%@ %.1fkW) ▾", engTag, obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
   }
-  if(![self.compassLabel.text isEqualToString:t]) self.compassLabel.text = t;
+  if(![self.compassLabel.text isEqualToString:t]){
+   if(!self.driveMode && dMode == 0){
+    NSMutableAttributedString *hvText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.84 alpha:1]}];
+    NSRange divider = [t rangeOfString:@"  │  "];
+    if(divider.location != NSNotFound)[hvText addAttributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithRed:0.55 green:0.96 blue:1 alpha:1]} range:NSMakeRange(0, divider.location)];
+    self.compassLabel.attributedText = hvText;
+   }else self.compassLabel.text = t;
+  }
  }
  if(self.doorDiagramView){
   BOOL doorDirty = (self.doorDiagramView.doorsLive != obd.doorSensorsLive ||
