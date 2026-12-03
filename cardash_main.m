@@ -496,21 +496,23 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   bg.lineWidth = anyOpen ? 1.8 : 1.1;
   [bg stroke];
 
+  // Home has extra width for readable individual door positions.
+  BOOL largeLabels = (w >= 128.0);
   // Top title
   NSMutableParagraphStyle *hdrPs = [[NSMutableParagraphStyle alloc] init];
   hdrPs.alignment = NSTextAlignmentCenter;
   NSDictionary *hdrAttr = @{
-    NSFontAttributeName: [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold],
+    NSFontAttributeName: [UIFont systemFontOfSize:(largeLabels ? 11.0 : 9.5) weight:UIFontWeightBold],
     NSForegroundColorAttributeName: anyOpen ? [UIColor colorWithRed:1.0 green:0.45 blue:0.45 alpha:1] : [UIColor colorWithRed:0.55 green:0.90 blue:1.0 alpha:0.9],
     NSParagraphStyleAttributeName: hdrPs
   };
-  [@"5-DOOR (RHD)" drawInRect:CGRectMake(4, 5, w - 8, 13) withAttributes:hdrAttr];
+  [@"5-DOOR (RHD)" drawInRect:CGRectMake(4, 5, w - 8, largeLabels ? 16 : 13) withAttributes:hdrAttr];
 
   // Contoured top-down Prius body silhouette scaled proportionally to widget bounds
   CGFloat carW = MAX(38.0, w * 0.37);
-  CGFloat carH = MAX(72.0, h * 0.55);
+  CGFloat carH = MAX(72.0, h * (largeLabels ? 0.50 : 0.55));
   CGFloat carX = (w - carW) * 0.5;
-  CGFloat carY = 21.0 + MAX(0.0, (h - 46.0 - carH) * 0.42);
+  CGFloat carY = largeLabels ? 24.0 : (21.0 + MAX(0.0, (h - 46.0 - carH) * 0.42));
   CGRect bodyR = CGRectMake(carX, carY, carW, carH);
 
   // Subtle side mirrors
@@ -548,8 +550,16 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     NSFontAttributeName: [UIFont systemFontOfSize:9.0 weight:UIFontWeightBold],
     NSForegroundColorAttributeName: [UIColor colorWithWhite:0.62 alpha:0.9]
   };
-  [@"L" drawAtPoint:CGPointMake(6, carY + carH * 0.42) withAttributes:lrAttr];
-  [@"R" drawAtPoint:CGPointMake(w - 13, carY + carH * 0.42) withAttributes:lrAttr];
+  if(largeLabels){
+    NSDictionary *positionAttr = @{NSFontAttributeName:[UIFont systemFontOfSize:12.0 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.90 alpha:1]};
+    [@"FL" drawAtPoint:CGPointMake(5, carY + carH * 0.27) withAttributes:positionAttr];
+    [@"FR" drawAtPoint:CGPointMake(w - 23, carY + carH * 0.27) withAttributes:positionAttr];
+    [@"RL" drawAtPoint:CGPointMake(5, carY + carH * 0.59) withAttributes:positionAttr];
+    [@"RR" drawAtPoint:CGPointMake(w - 23, carY + carH * 0.59) withAttributes:positionAttr];
+  }else{
+    [@"L" drawAtPoint:CGPointMake(6, carY + carH * 0.42) withAttributes:lrAttr];
+    [@"R" drawAtPoint:CGPointMake(w - 13, carY + carH * 0.42) withAttributes:lrAttr];
+  }
 
   // Draw 4 side doors (FL/FR top, RL/RR lower)
   CGFloat fLen = carH * 0.27, rLen = carH * 0.25;
@@ -578,17 +588,26 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   // Bottom status line
   NSString *summary = TRDOpenDoorsSummary(self.doorsLive, self.flOpen, self.frOpen, self.rlOpen, self.rrOpen, self.trunkOpen);
   NSString *statusText = !self.doorsLive ? @"รอ CAN 0x620" : (summary.length > 0 ? [NSString stringWithFormat:@"เปิด: %@", summary] : @"ปิดครบ 5 บาน");
+  if(largeLabels && anyOpen){
+    NSMutableArray *positions = [NSMutableArray array];
+    if(self.flOpen)[positions addObject:@"FL"];
+    if(self.frOpen)[positions addObject:@"FR"];
+    if(self.rlOpen)[positions addObject:@"RL"];
+    if(self.rrOpen)[positions addObject:@"RR"];
+    if(self.trunkOpen)[positions addObject:@"ฝาท้าย"];
+    statusText = [@"เปิด: " stringByAppendingString:[positions componentsJoinedByString:@" "]];
+  }
   NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
   ps.alignment = NSTextAlignmentCenter;
-  ps.lineBreakMode = NSLineBreakByTruncatingTail;
+  ps.lineBreakMode = largeLabels ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
   NSDictionary *stAttr = @{
-    NSFontAttributeName: [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold],
+    NSFontAttributeName: [UIFont systemFontOfSize:(largeLabels ? 12.0 : 10.5) weight:UIFontWeightBold],
     NSForegroundColorAttributeName: !self.doorsLive ? [UIColor colorWithWhite:0.65 alpha:1]
       : (anyOpen ? [UIColor colorWithRed:1.0 green:0.42 blue:0.42 alpha:1]
                  : [UIColor colorWithRed:0.25 green:0.96 blue:0.54 alpha:1]),
     NSParagraphStyleAttributeName: ps
   };
-  [statusText drawInRect:CGRectMake(4, h - 22, w - 8, 18) withAttributes:stAttr];
+  [statusText drawInRect:CGRectMake(4, h - (largeLabels ? 34 : 22), w - 8, largeLabels ? 30 : 18) withAttributes:stAttr];
 }
 @end
 @implementation TRDCarLightBeamsView
@@ -5341,7 +5360,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
 
     self.doorDiagramView.hidden = NO;
-    CGRect doorTarget = CGRectMake(centerX + centerW - 124, topY + 94, 112, 144);
+    CGRect doorTarget = CGRectMake(centerX + centerW - 140, topY + 94, 128, 144);
     if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
       self.doorDiagramView.frame = doorTarget;
       [self.doorDiagramView setNeedsDisplay];
