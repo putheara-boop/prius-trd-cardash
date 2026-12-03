@@ -5235,7 +5235,27 @@ static NSUInteger gTRDUpdateTicks=0;
       UILabel *tr = (UILabel *)[self.homeThermalsCard viewWithTag:tTag];
       if (tr) {
         CGFloat rowY = 8.0 + (tTag - 601) * 58.0;
-        tr.frame = CGRectMake(10, rowY, leftW - 36, 54);
+        UIView *group = [self.homeThermalsCard viewWithTag:tTag + 10];
+        if (!group) {
+          group = [[UIView alloc] init];
+          group.tag = tTag + 10;
+          group.userInteractionEnabled = NO;
+          group.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.035];
+          group.layer.cornerRadius = 7;
+          [self.homeThermalsCard insertSubview:group atIndex:0];
+        }
+        group.frame = CGRectMake(6, rowY, leftW - 32, 54);
+        UILabel *heading = (UILabel *)[self.homeThermalsCard viewWithTag:tTag + 20];
+        if (!heading) {
+          heading = [[UILabel alloc] init];
+          heading.tag = tTag + 20;
+          heading.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
+          heading.textColor = [UIColor colorWithWhite:0.68 alpha:1];
+          heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
+          [self.homeThermalsCard addSubview:heading];
+        }
+        heading.frame = CGRectMake(12, rowY + 1, leftW - 44, 15);
+        tr.frame = CGRectMake(12, rowY + 16, leftW - 44, 36);
         tr.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
       }
     }
@@ -10474,18 +10494,18 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   UILabel *tRow2 = (UILabel *)[self.homeThermalsCard viewWithTag:602];
   UILabel *tRow3 = (UILabel *)[self.homeThermalsCard viewWithTag:603];
   NSMutableParagraphStyle *tps = [[NSMutableParagraphStyle alloc] init];
-  tps.lineSpacing = 5.5;
+  tps.lineSpacing = 2.0;
   tps.lineBreakMode = NSLineBreakByTruncatingTail;
   UIFont *tFont = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
   if(tRow1){
    NSString *ectStatus = (obd.coolantTempC >= 98.0) ? @"⚠️ ร้อนสูง" : (obd.coolantTempC >= 40.0) ? @"ปกติ" : @"อุ่นเครื่อง";
    NSString *wPmp = (obd.coolantTempC >= 98.0) ? @"WARN" : @"OK";
-   NSString *t = [NSString stringWithFormat:@"🌡️ ECT %.0f°C • 💧 W-PMP %@\n     หม้อน้ำ (%@) • ICE %ld", obd.coolantTempC, wPmp, ectStatus, (long)obd.engineRPM];
+   NSString *t = [NSString stringWithFormat:@"ECT %.0f°C • ICE %ld RPM\nW-PMP %@ • %@", obd.coolantTempC, (long)obd.engineRPM, wPmp, ectStatus];
    if(![tRow1.text isEqualToString:t]) tRow1.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: tps}];
   }
   if(tRow2){
    NSString *iPmp = (obd.inverterTempC >= 68.0) ? @"⚠️ ร้อน" : @"ปกติ";
-   NSString *t = [NSString stringWithFormat:@"⚡ INV %.0f°C • ❄️ A/C %.1f°C\n     💧 I-PMP (%@) • EXT %.0f°C", obd.inverterTempC, obd.cabinTempC, iPmp, obd.exteriorTempC];
+   NSString *t = [NSString stringWithFormat:@"INV %.0f°C • A/C %.1f°C\nI-PMP %@ • EXT %.0f°C", obd.inverterTempC, obd.cabinTempC, iPmp, obd.exteriorTempC];
    if(![tRow2.text isEqualToString:t]) tRow2.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor colorWithRed:0.65 green:0.94 blue:1.0 alpha:1], NSParagraphStyleAttributeName: tps}];
   }
   if(tRow3){
@@ -10497,7 +10517,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
    NSString *auxMsg = (obd.auxBatteryVoltage >= 13.5)
     ? @"DC-DC ชาร์จไฟ 12V สมบูรณ์"
     : ((obd.auxBatteryVoltage >= 12.2) ? @"ไฟ 12V สแตนด์บายปกติ" : @"⚠️ แบต 12V อ่อน ควรตรวจเช็ก");
-   NSString *t = [NSString stringWithFormat:@"🔋 12V : %.2fV • ⚙️ %@\n     %@", obd.auxBatteryVoltage, cvtShort, auxMsg];
+   NSString *t = [NSString stringWithFormat:@"12V %.2fV • %@\n%@", obd.auxBatteryVoltage, cvtShort, auxMsg];
    if(![tRow3.text isEqualToString:t]) tRow3.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor colorWithRed:.35 green:.96 blue:.52 alpha:1], NSParagraphStyleAttributeName: tps}];
   }
  }
