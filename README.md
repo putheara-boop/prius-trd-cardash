@@ -1,5 +1,7 @@
 # Toyota Prius TRD (ZVW30) — Smart Cockpit CarDash 🏎️💨
 
+> Current installed native iPad build: see [BUILD_CARDASH.md](BUILD_CARDASH.md). Use this profile instead of legacy ARMv7 or WebKit/IPA scripts.
+
 > 📅 **วันที่อัปเดตล่าสุด (Last Updated):** 10 พฤศจิกายน 2026 (10 November 2026)  
 > 🛡️ **สถานะเวอร์ชัน:** V3.6 (ระบบเบรก ABS + กล้องถอยหลัง + ค่าน้ำมันสดจากปั๊ม ปตท.)  
 > 👤 **Owner:** พี่พุธ (`PEEPUT’S DRIVE`)  
