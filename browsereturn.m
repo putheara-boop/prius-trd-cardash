@@ -1020,22 +1020,37 @@ static void TRDHandleVoiceSearchIfPending(void){
     if(sep.location == 11){
      vid = [entry substringToIndex:11];
      title = [entry substringFromIndex:13];
+    } else if(entry.length == 11 && [[NSRegularExpression regularExpressionWithPattern:@"^[A-Za-z0-9_-]{11}$" options:0 error:nil] numberOfMatchesInString:entry options:0 range:NSMakeRange(0, 11)] == 1){
+     vid = entry;
+     title = @"";
     }
-    if(vid.length == 11 && trackCls && [trackCls instancesRespondToSelector:NSSelectorFromString(@"setVideoId:")]){
-     @try {
-      id tr = [trackCls new];
-      [tr setValue:vid forKey:@"videoId"];
-      if(title.length) [tr setValue:title forKey:@"title"];
-      slots[i] = tr;
-      continue;
-     } @catch(NSException *e){}
-    }
-    NSString *searchQ = title.length ? title : entry;
+    NSString *searchQ = title.length ? title : (vid ?: entry);
     if(!searchQ.length) continue;
     dispatch_group_enter(grp);
     [yt searchVideosWithQuery:searchQ completion:^(NSArray *tracks, NSError *err){
      dispatch_async(dispatch_get_main_queue(), ^{
-      if(tracks.count > 0) slots[i] = tracks[0];
+      id chosen = nil;
+      if(tracks.count > 0){
+       if(vid.length == 11){
+        for(id cand in tracks){
+         NSString *cVid = ([cand respondsToSelector:@selector(videoId)] && [[cand videoId] isKindOfClass:[NSString class]]) ? [cand videoId] : @"";
+         if([cVid isEqualToString:vid]){ chosen = cand; break; }
+        }
+       }
+       if(!chosen) chosen = tracks[0];
+      }
+      if(!chosen && vid.length == 11 && trackCls && [trackCls instancesRespondToSelector:NSSelectorFromString(@"setVideoId:")]){
+       @try {
+        id tr = [trackCls new];
+        [tr setValue:vid forKey:@"videoId"];
+        [tr setValue:(title.length ? title : vid) forKey:@"title"];
+        [tr setValue:@"audioNINJA Queue" forKey:@"artist"];
+        [tr setValue:@(210.0) forKey:@"duration"];
+        [tr setValue:[NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid] forKey:@"thumbnail"];
+        chosen = tr;
+       } @catch(NSException *e){}
+      }
+      if(chosen) slots[i] = chosen;
       dispatch_group_leave(grp);
      });
     }];

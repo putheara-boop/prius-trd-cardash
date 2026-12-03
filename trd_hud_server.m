@@ -894,13 +894,11 @@ static NSString *const kHUDHTML =
 "  activeQueueIdx = idx;\n"
 "  renderSongQueue();\n"
 "  pushQueueOp('op=setidx&idx=' + idx);\n"
-"  var tokens = songQueue.map(function(x){ return (x.id && x.id.length === 11) ? (x.id + '::' + x.title.replace(/\\|\\|/g,' ')) : x.title.replace(/\\|\\|/g,' '); });\n"
-"  var joined = tokens.join('||');\n"
 "  if(target === 'yt'){\n"
-"    sendCmd('youtube_queue', joined, 1, String(idx));\n"
+"    sendCmd('youtube_queue', 'shared', 1, String(idx));\n"
 "    showMediaToast('📺 เริ่มเล่นคิว YouTube เพลงที่ ' + (idx + 1) + '/' + songQueue.length + ' ต่อเนื่องครับ!');\n"
 "  } else {\n"
-"    sendCmd('music_queue', joined, 1, String(idx));\n"
+"    sendCmd('music_queue', 'shared', 1, String(idx));\n"
 "    showMediaToast('🎵 เริ่มเล่นคิวแอปเพลง ' + (idx + 1) + '/' + songQueue.length + ' ต่อเนื่องครับ!');\n"
 "  }\n"
 "}\n"
@@ -1248,10 +1246,11 @@ static NSString *performYTSuggestJSON(NSString *q) {
 }
 
 static NSString *const kSharedQueuePath = @"/var/mobile/codex-car/shared-song-queue.plist";
+static dispatch_once_t sQueueLockOnce;
 static NSObject *sQueueLock = nil;
 
 static NSDictionary *readSharedQueueState(void) {
-  if (!sQueueLock) sQueueLock = [NSObject new];
+  dispatch_once(&sQueueLockOnce, ^{ sQueueLock = [NSObject new]; });
   @synchronized(sQueueLock) {
     NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:kSharedQueuePath];
     NSArray *items = [d[@"items"] isKindOfClass:[NSArray class]] ? d[@"items"] : @[];
@@ -1267,7 +1266,7 @@ static NSDictionary *readSharedQueueState(void) {
 }
 
 static NSString *mutateSharedQueueJSON(NSDictionary *params) {
-  if (!sQueueLock) sQueueLock = [NSObject new];
+  dispatch_once(&sQueueLockOnce, ^{ sQueueLock = [NSObject new]; });
   @synchronized(sQueueLock) {
     NSDictionary *cur = [NSDictionary dictionaryWithContentsOfFile:kSharedQueuePath];
     NSMutableArray *items = [cur[@"items"] isKindOfClass:[NSArray class]] ? [cur[@"items"] mutableCopy] : [NSMutableArray array];
@@ -1305,10 +1304,11 @@ static NSString *const kMaintStatePath = @"/var/mobile/codex-car/maintenance-sta
 static NSString *const kFuelRefillPath = @"/var/mobile/codex-car/fuel-refills.plist";
 static NSString *const kTelegramCfgPath = @"/var/mobile/codex-car/telegram-config.plist";
 static NSString *const kSavedPlacesPath = @"/var/mobile/codex-car/saved-places.plist";
+static dispatch_once_t sPlacesLockOnce;
 static NSObject *sPlacesLock = nil;
 
 static NSDictionary *readSavedPlacesDict(void) {
-  if (!sPlacesLock) sPlacesLock = [NSObject new];
+  dispatch_once(&sPlacesLockOnce, ^{ sPlacesLock = [NSObject new]; });
   @synchronized(sPlacesLock) {
     NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:kSavedPlacesPath];
     NSString *home = [d[@"home"] isKindOfClass:[NSString class]] ? d[@"home"] : @"";
@@ -1318,7 +1318,7 @@ static NSDictionary *readSavedPlacesDict(void) {
 }
 
 static NSString *mutateSavedPlacesJSON(NSDictionary *params) {
-  if (!sPlacesLock) sPlacesLock = [NSObject new];
+  dispatch_once(&sPlacesLockOnce, ^{ sPlacesLock = [NSObject new]; });
   @synchronized(sPlacesLock) {
     NSMutableDictionary *mut = [[NSDictionary dictionaryWithContentsOfFile:kSavedPlacesPath] mutableCopy] ?: [NSMutableDictionary dictionary];
     NSString *op = params[@"op"] ?: @"get";
@@ -1663,7 +1663,20 @@ static void handleClientSocket(int clientFd) {
           notify_post("com.codex.trd.music.pause");
           [@{@"bundle": @"com.himais0giiiin.ytnine", @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];
           if ([action isEqualToString:@"youtube_queue"]) {
-            NSArray *items = [value componentsSeparatedByString:@"||"];
+            NSMutableArray *items = [NSMutableArray array];
+            NSDictionary *sq = readSharedQueueState();
+            NSArray *sqArr = [sq[@"items"] isKindOfClass:[NSArray class]] ? sq[@"items"] : @[];
+            if (sqArr.count > 0 && [value isEqualToString:@"shared"]) {
+              for (NSDictionary *it in sqArr) {
+                NSString *vid = [it[@"id"] isKindOfClass:[NSString class]] ? it[@"id"] : @"";
+                NSString *ttl = [it[@"title"] isKindOfClass:[NSString class]] ? it[@"title"] : @"";
+                if (vid.length == 11 && ttl.length > 0) [items addObject:[NSString stringWithFormat:@"%@::%@", vid, ttl]];
+                else if (vid.length == 11) [items addObject:vid];
+                else if (ttl.length > 0) [items addObject:ttl];
+              }
+            } else {
+              [items addObjectsFromArray:[value componentsSeparatedByString:@"||"]];
+            }
             NSInteger startIdx = MAX(0, [mode integerValue]);
             [@{@"pending": @YES, @"items": items, @"startIndex": @(startIdx), @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/youtube-search.plist" atomically:YES];
           } else {
@@ -1682,7 +1695,20 @@ static void handleClientSocket(int clientFd) {
           notify_post("com.codex.trd.youtube.pause");
           [@{@"bundle": @"com.legacymusic.app", @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];
           if ([action isEqualToString:@"music_queue"]) {
-            NSArray *items = [value componentsSeparatedByString:@"||"];
+            NSMutableArray *items = [NSMutableArray array];
+            NSDictionary *sq = readSharedQueueState();
+            NSArray *sqArr = [sq[@"items"] isKindOfClass:[NSArray class]] ? sq[@"items"] : @[];
+            if (sqArr.count > 0 && [value isEqualToString:@"shared"]) {
+              for (NSDictionary *it in sqArr) {
+                NSString *vid = [it[@"id"] isKindOfClass:[NSString class]] ? it[@"id"] : @"";
+                NSString *ttl = [it[@"title"] isKindOfClass:[NSString class]] ? it[@"title"] : @"";
+                if (vid.length == 11 && ttl.length > 0) [items addObject:[NSString stringWithFormat:@"%@::%@", vid, ttl]];
+                else if (vid.length == 11) [items addObject:vid];
+                else if (ttl.length > 0) [items addObject:ttl];
+              }
+            } else {
+              [items addObjectsFromArray:[value componentsSeparatedByString:@"||"]];
+            }
             NSInteger startIdx = MAX(0, [mode integerValue]);
             [@{@"pending": @YES, @"items": items, @"startIndex": @(startIdx), @"query": items.firstObject ?: value, @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/voice-search.plist" atomically:YES];
           } else {

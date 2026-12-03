@@ -6124,22 +6124,14 @@ static NSUInteger gTRDUpdateTicks=0;
  UIDeviceBatteryState batNow=[UIDevice currentDevice].batteryState;
  BOOL inCarPower=(batNow==UIDeviceBatteryStateCharging||batNow==UIDeviceBatteryStateFull);
  NSTimeInterval upNow=[NSProcessInfo processInfo].systemUptime;
- if(connected && (upNow - sLastAvrcpHardenAt) >= 20.0){
+ if(connected && (upNow - sLastAvrcpHardenAt) >= 25.0){
   sLastAvrcpHardenAt=upNow;
-  if([carDevice respondsToSelector:@selector(connectedServices)] && [carDevice respondsToSelector:@selector(connectWithServices:)]){
-   unsigned cs = [carDevice connectedServices];
-   if((cs & 0x10) && ((cs & 0x08) == 0)){
-    [carDevice connectWithServices:0x10|0x08];
-   }
-  }
   trd_run_bg("/usr/local/bin/trd-bt harden >/dev/null 2>&1");
  }
  if(bt && paired && carDevice && !connected && (inCarPower || sLastCarBTConnectAt==0) && (upNow - sLastCarBTConnectAt) >= 8.0){
   sLastCarBTConnectAt=upNow;
   trd_run_bg("/usr/local/bin/trd-bt harden >/dev/null 2>&1");
-  if([carDevice respondsToSelector:@selector(connectWithServices:)]){
-   [carDevice connectWithServices:0x19];
-  }else if([carDevice respondsToSelector:@selector(connect)]){
+  if([carDevice respondsToSelector:@selector(connect)]){
    [carDevice performSelector:@selector(connect)];
   }else if([self.bluetooth respondsToSelector:@selector(connectDevice:)]){
    [self.bluetooth performSelector:@selector(connectDevice:) withObject:carDevice];

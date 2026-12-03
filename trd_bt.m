@@ -1,4 +1,6 @@
-// trd-bt: clean Bluetooth A2DP + AVRCP (0x8 | 0x10) helper for Toyota Prius CAR MULTIMEDIA
+// trd-bt: clean Bluetooth A2DP + AVRCP helper for Toyota Prius CAR MULTIMEDIA
+// CRITICAL RULE: NEVER pass non-zero bitmasks to connectWithServices: or setConnectingServicemask: on CAR MULTIMEDIA!
+// Passing 0x08 (PBAP Phonebook, Unsupported on Prius) causes Denso head unit to drop A2DP+AVRCP!
 #import <Foundation/Foundation.h>
 #import <AVFoundation/AVFoundation.h>
 #include <dlfcn.h>
@@ -23,7 +25,6 @@ extern int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, v
 @end
 @interface BluetoothDevice : NSObject
 -(NSString *)name;-(NSString *)address;-(BOOL)connected;-(void)connect;-(void)disconnect;
--(void)connectWithServices:(unsigned)s;
 -(unsigned)connectedServices;-(void)setConnectingServicemask:(unsigned)m;-(unsigned)getConnectingServiceMask;
 @end
 
@@ -43,8 +44,6 @@ static void hardenDaemonPID(pid_t pid){
  memorystatus_control(MEMORYSTATUS_CMD_SET_JETSAM_HIGH_WATER_MARK, pid, 64, NULL, 0);
 }
 static void pinMediaAndBluetoothJetsamPriority(void){
- // NOTE: Do NOT force-spawn BTAvrcp manually via launchctl kickstart!
- // bluetoothd spawns com.apple.BTServer.avrcp on-demand via Mach IPC when AVRCP (0x8) connects.
  FILE *fp = popen("/bin/ps -eo pid,comm | /bin/grep -E 'BTAvrcp|mediaremoted|bluetoothd|LegacyMusic|YTNine|CarDash' | /bin/grep -v grep", "r");
  if(fp){
   char line[256];
@@ -77,16 +76,6 @@ int main(int argc,char **argv){@autoreleasepool{
  NSString *cmd=argc>1?[NSString stringWithUTF8String:argv[1]]:@"status";
  if([cmd isEqual:@"harden"]){
   pinMediaAndBluetoothJetsamPriority();
-  // Also ensure AVRCP ServiceRemote (0x8) is brought up if connected on A2DP-only (0x10 / 0x11)!
-  BluetoothDevice *d=findCar(m,@"CAR MULTIMEDIA");
-  if(d && [d connected]){
-   unsigned cs=[d respondsToSelector:@selector(connectedServices)]?[d connectedServices]:0;
-   if((cs & 0x10) && ((cs & 0x08) == 0) && [d respondsToSelector:@selector(connectWithServices:)]){
-    logline([NSString stringWithFormat:@"upgrading connected services 0x%x -> +AVRCP(0x8)...", cs]);
-    [d connectWithServices:0x10|0x08];
-    spin(1.5);
-   }
-  }
   return 0;
  }
  if([cmd isEqual:@"status"]){status(m);return 0;}
@@ -104,38 +93,25 @@ int main(int argc,char **argv){@autoreleasepool{
    if(![m enabled]||![m powered]){[m setPowered:YES];[m setEnabled:YES];spin(1.5);continue;}
    d=findCar(m,want);
    if(!d){logline(@"car not paired");return 4;}
+   if([d respondsToSelector:@selector(setConnectingServicemask:)])[d setConnectingServicemask:0];
    if([d connected]){
     unsigned cs=[d respondsToSelector:@selector(connectedServices)]?[d connectedServices]:0;
     logline([NSString stringWithFormat:@"connected services=0x%x route=%@",cs,routeDesc()]);
-    BOOL hasA2dpRoute = ([routeDesc() rangeOfString:@"BluetoothA2DP"].location != NSNotFound);
-    // Bit 0x10 = ServiceA2DP, Bit 0x08 = ServiceRemote (AVRCP Target + Controller)
-    if((cs & 0x10) && (cs & 0x08) && hasA2dpRoute){
-     logline(@"A2DP (0x10) + AVRCP ServiceRemote (0x8) both active!");
+    if((cs & 0x10) && [routeDesc() rangeOfString:@"BluetoothA2DP"].location != NSNotFound){
+     logline(@"A2DP + on-demand BTAvrcp active!");
      pinMediaAndBluetoothJetsamPriority();
      return 0;
     }
-    if(attempt < 6 && [d respondsToSelector:@selector(connectWithServices:)]){
-     logline(@"requesting A2DP + AVRCP ServiceRemote (0x18)...");
-     [d connectWithServices:0x10|0x08];
-    }
-    attempt++;
-    spin(2.5);
-    cs=[d respondsToSelector:@selector(connectedServices)]?[d connectedServices]:0;
-    if((cs & 0x10) && ([routeDesc() rangeOfString:@"BluetoothA2DP"].location != NSNotFound) && attempt >= 4){
+    spin(2.0);
+    if(([d connectedServices] & 0x10) && [routeDesc() rangeOfString:@"BluetoothA2DP"].location != NSNotFound){
      pinMediaAndBluetoothJetsamPriority();
      return 0;
     }
-    continue;
    }
    attempt++;
    logline([NSString stringWithFormat:@"connect attempt %d",attempt]);
-   if([d respondsToSelector:@selector(connectWithServices:)]){
-    [d connectWithServices:0x19]; // 0x1 (Handsfree) | 0x08 (AVRCP ServiceRemote) | 0x10 (A2DP)
-   } else if([d respondsToSelector:@selector(connect)]){
-    [d connect];
-   } else if([m respondsToSelector:@selector(connectDevice:)]){
-    [m connectDevice:d];
-   }
+   if([d respondsToSelector:@selector(connect)])[d connect];
+   else if([m respondsToSelector:@selector(connectDevice:)])[m connectDevice:d];
    spin(4.0);
   }
   logline(@"timeout");return 1;
