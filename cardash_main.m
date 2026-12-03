@@ -4721,6 +4721,7 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.carStatus.hidden = NO;
     self.carStatus.frame = CGRectMake(centerX + 16, topY + 488, centerW - 32, 78);
+    self.carStatus.numberOfLines = 1;
     self.carStatus.font = [UIFont boldSystemFontOfSize:13.5];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
     self.carStatus.minimumScaleFactor = 0.85;
@@ -5297,8 +5298,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.compassLabel.textAlignment = NSTextAlignmentCenter;
 
     self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 12, topY + 272, centerW - 24, 36);
-    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.carStatus.frame = CGRectMake(centerX + 12, topY + 270, centerW - 24, 40);
+    self.carStatus.numberOfLines = 2;
+    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightSemibold];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
     self.carStatus.minimumScaleFactor = 0.85;
     self.carStatus.textColor = [UIColor colorWithWhite:0.96 alpha:1];
@@ -5458,12 +5460,13 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     UILabel *pbLbl = (UILabel *)[pCard viewWithTag:703];
     if (pbLbl) {
-      pbLbl.frame = CGRectMake(10, 34, rightW - 36, 74);
-      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+      pbLbl.frame = CGRectMake(12, 34, rightW - 44, 100);
+      pbLbl.numberOfLines = 4;
+      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightSemibold];
     }
 
     self.blockGraphView.hidden = NO;
-    self.blockGraphView.frame = CGRectMake(rightX + 18, topY + 124, rightW - 36, 64);
+    self.blockGraphView.frame = CGRectMake(rightX + 18, topY + 142, rightW - 36, 48);
 
     UILabel *deltaL = (UILabel *)[self.view viewWithTag:706];
     if (!deltaL) {
@@ -5477,7 +5480,8 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     deltaL.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
     deltaL.hidden = NO;
-    deltaL.frame = CGRectMake(rightX + 18, topY + 196, rightW - 36, 24);
+    deltaL.frame = CGRectMake(rightX + 18, topY + 194, rightW - 36, 34);
+    deltaL.numberOfLines = 2;
 
     // Right Card 2: 3 Motor Rows (Y = topY + 240, H = 178, exact mirror of homeAiEcoCard!)
     UIView *mCard = [self.view viewWithTag:707];
@@ -5508,9 +5512,9 @@ static NSUInteger gTRDUpdateTicks=0;
     UILabel *mlLbl = (UILabel *)[mCard viewWithTag:708];
     if (mlLbl) {
       mlLbl.frame = CGRectMake(12, 8, rightW - 40, 162);
-      mlLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+      mlLbl.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightSemibold];
       mlLbl.adjustsFontSizeToFitWidth = YES;
-      mlLbl.minimumScaleFactor = 0.88;
+      mlLbl.minimumScaleFactor = 0.95;
     }
 
     // Right Card 3: GPS Trip Computer & Range (Y = topY + 426, H = 186, exact mirror of homeThermalsCard!)
@@ -10587,7 +10591,8 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
    styleTag = self.nightMode ? 3 : 4;
   }
   static NSString *sLastCarStatusKey = nil;
-  NSString *fullKey = [NSString stringWithFormat:@"%ld_%@", (long)styleTag, csText];
+  BOOL twoRowStatus = !self.driveMode && !self.carplayMode && !self.mapMode && !self.tripMode && !self.musicMode;
+  NSString *fullKey = [NSString stringWithFormat:@"%ld_%d_%@", (long)styleTag, twoRowStatus, csText];
   BOOL missingVectors = (!self.carStatus.attributedText || [self.carStatus.attributedText.string rangeOfString:@"\uFFFC"].location == NSNotFound);
   if(![sLastCarStatusKey isEqualToString:fullKey] || missingVectors){
    sLastCarStatusKey = fullKey;
@@ -10605,7 +10610,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     addIcon(1, obdC);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@  •  ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
     addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:(self.driveMode ? @"ปิดครบ  •  " : @"ประตู 5 บาน  •  ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ประตู 5 บาน\n" : (self.driveMode ? @"ปิดครบ  •  " : @"ประตู 5 บาน  •  ")) attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(4, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1]);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)  •  ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(5, [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1]);
@@ -10647,12 +10652,12 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   if(pbLbl){
    NSString *socGrade = (obd.hybridBatterySOC >= 40.0 && obd.hybridBatterySOC <= 80.0) ? @"ปกติ" : @"ต้องเฝ้าระวัง";
    NSString *curSign = (obd.hvPackCurrent < 0) ? @"ชาร์จ" : @"โหลด";
-   NSString *t = [NSString stringWithFormat:@"HV SOC: %.1f%% (%@)\nPACK: %.1f V • %@ %+.2f A\n14 BLOCKS (ΔSOC %.1f%%)",
+   NSString *t = [NSString stringWithFormat:@"SOC %.1f%% • %@\nPACK %.1f V\n%@ %+.2f A\n14 BLOCKS • ΔSOC %.1f%%",
                  obd.hybridBatterySOC, socGrade, obd.hvPackVoltage, curSign, obd.hvPackCurrent, obd.hvDeltaSOC];
    if(![pbLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-    ps.lineSpacing = 5.5;
-    pbLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    ps.lineSpacing = 5.0;
+    pbLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
    }
   }
  }
@@ -10681,13 +10686,13 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   UILabel *mlLbl = (UILabel *)[mCard viewWithTag:708];
   if(mlLbl){
    NSString *fanTag = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"🌀L%ld", (long)obd.activeHVFanCommanded] : @"🌀AUTO";
-   NSString *t = [NSString stringWithFormat:@"⚙️ MOTOR MG2 : %ld RPM\n     อุณหภูมิ %.0f °C • รถ %.0f km/h\n⚡ GENERATOR MG1 : %ld RPM\n     อุณหภูมิ %.0f °C • ICE %ld RPM\n🌡️ HV BAT • %@\n     %.1f °C • ลมดูด %.1f °C",
+   NSString *t = [NSString stringWithFormat:@"⚙️ MG2   %ld RPM\n%.0f °C • รถ %.0f km/h\n⚡ MG1   %ld RPM\n%.0f °C • ICE %ld RPM\n🌡️ HV BAT • %@\n%.1f °C • ลมดูด %.1f °C",
                  (long)obd.mg2RPM, obd.mg2TempC, obd.currentSpeedKmh,
                  (long)obd.mg1RPM, obd.mg1TempC, (long)obd.engineRPM,
                  fanTag, obd.hvBatteryTempC, obd.hvIntakeTempC];
    if(![mlLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-    ps.lineSpacing = 9.0;
+    ps.lineSpacing = 6.0;
     ps.lineBreakMode = NSLineBreakByTruncatingTail;
     mlLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: mlLbl.font ?: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
    }
