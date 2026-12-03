@@ -3240,7 +3240,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     UILabel *vCost = (UILabel *)[self.driveTripCard viewWithTag:853];
     UILabel *vTime = (UILabel *)[self.driveTripCard viewWithTag:854];
     if(vDist){
-      vDist.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:22.0] ?: [UIFont boldSystemFontOfSize:22.0];
+      vDist.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:26.0] ?: [UIFont boldSystemFontOfSize:26.0];
       vDist.textColor = [UIColor colorWithRed:0.20 green:1.0 blue:0.65 alpha:1.0];
       vDist.text = (dist < 100.0) ? [NSString stringWithFormat:@"%.2f km", dist] : [NSString stringWithFormat:@"%.1f km", dist];
     }
@@ -3250,7 +3250,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
       NSString *compactTime = (slotSec >= 3600)
         ? [NSString stringWithFormat:@"%02ld:%02ld ชม.", slotSec / 3600, (slotSec / 60) % 60]
         : [NSString stringWithFormat:@"%02ld:%02ld น.", (slotSec / 60) % 60, slotSec % 60];
-      vTime.text = [NSString stringWithFormat:@"%@ • %.0f km/h", compactTime, avgSpd];
+      vTime.text = [NSString stringWithFormat:@"%@\n%.0f km/h", compactTime, avgSpd];
     }
   }
 
@@ -4924,26 +4924,29 @@ static NSUInteger gTRDUpdateTicks=0;
 
       // 4 Metric Rows (Left Label + Right Bold Value)
       NSString *fuelTag = TRDFuelShortCode([TRDOBDClient sharedClient].selectedFuelTypeIndex);
-      NSArray *rTitles = @[@"ระยะทางสะสม", @"อัตราสิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลาขับ / เฉลี่ย"];
+      NSArray *rTitles = @[@"ระยะทาง", @"สิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลาขับ\nเฉลี่ย"];
       for (int r = 0; r < 4; r++) {
         CGFloat ry = 76 + r * 39;
-        UIView *rBg = [[UIView alloc] initWithFrame:CGRectMake(10, ry, tcW - 20, 33)];
+        CGFloat rowH = (r == 3) ? 40.0 : 35.0;
+        UIView *rBg = [[UIView alloc] initWithFrame:CGRectMake(10, ry, tcW - 20, rowH)];
         rBg.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
         rBg.layer.cornerRadius = 6;
         [self.driveTripCard addSubview:rBg];
 
-        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(14, ry, 98, 33)];
+        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(14, ry, 104, rowH)];
         rL.tag = 871 + r;
-        rL.font = [UIFont boldSystemFontOfSize:13.5];
+        rL.font = [UIFont boldSystemFontOfSize:14.5];
+        rL.numberOfLines = (r == 3) ? 2 : 1;
         rL.adjustsFontSizeToFitWidth = YES;
         rL.minimumScaleFactor = 0.82;
         rL.textColor = [UIColor colorWithWhite:0.90 alpha:1];
         rL.text = rTitles[r];
         [self.driveTripCard addSubview:rL];
 
-        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(114, ry, tcW - 126, 33)];
+        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(120, ry, tcW - 132, rowH)];
         rV.tag = 851 + r;
-        rV.font = [UIFont boldSystemFontOfSize:15.5];
+        rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 15.5 : 17.0) weight:UIFontWeightBold];
+        rV.numberOfLines = (r == 3) ? 2 : 1;
         rV.adjustsFontSizeToFitWidth = YES;
         rV.minimumScaleFactor = 0.78;
         rV.textAlignment = NSTextAlignmentRight;
