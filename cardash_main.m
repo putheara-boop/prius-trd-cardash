@@ -3252,11 +3252,54 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
         : kmlDisplay;
       NSString *tripTxt = [NSString stringWithFormat:@"%@\nระยะทาง: %@ • %.2f L\nสิ้นเปลือง: %@\nค่าน้ำมัน (%@): ฿ %.2f\nความเร็วเฉลี่ย: %.1f km/h\nเวลาขับขี่: %@",
                            slotTitle, distFmt, fuelL, kmlShort, fuelTag, cost, avgSpd, timeStr];
-      if(![htbL.text isEqualToString:tripTxt]){
-       NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-       ps.lineSpacing = 5.5;
-       ps.lineBreakMode = NSLineBreakByTruncatingTail;
-       htbL.attributedText = [[NSAttributedString alloc] initWithString:tripTxt attributes:@{NSFontAttributeName: htbL.font ?: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+      // Keep the original summary for accessibility; render the same values in columns.
+      htbL.text = nil;
+      htbL.accessibilityLabel = tripTxt;
+      UILabel *tripHeading = (UILabel *)[htbL viewWithTag:7130];
+      if(!tripHeading){
+        tripHeading = [[UILabel alloc] init];
+        tripHeading.tag = 7130;
+        tripHeading.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
+        tripHeading.textColor = [UIColor colorWithWhite:0.86 alpha:1];
+        tripHeading.adjustsFontSizeToFitWidth = YES;
+        tripHeading.minimumScaleFactor = 0.85;
+        [htbL addSubview:tripHeading];
+      }
+      tripHeading.frame = CGRectMake(0, 0, htbL.bounds.size.width, 18);
+      if(![tripHeading.text isEqualToString:slotTitle]) tripHeading.text = slotTitle;
+      NSArray *names = @[@"ระยะทาง", @"น้ำมันใช้", @"สิ้นเปลือง",
+                         [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag],
+                         @"ความเร็วเฉลี่ย", @"เวลาขับขี่"];
+      NSArray *values = @[distFmt, [NSString stringWithFormat:@"%.2f L", fuelL],
+                          kmlShort, [NSString stringWithFormat:@"฿ %.2f", cost],
+                          [NSString stringWithFormat:@"%.1f km/h", avgSpd], timeStr];
+      for(NSInteger row=0; row<6; row++){
+        UILabel *name = (UILabel *)[htbL viewWithTag:7131+row];
+        UILabel *value = (UILabel *)[htbL viewWithTag:7141+row];
+        if(!name){
+          name = [[UILabel alloc] init];
+          name.tag = 7131+row;
+          name.textColor = [UIColor colorWithWhite:0.72 alpha:1];
+          name.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
+          name.adjustsFontSizeToFitWidth = YES;
+          name.minimumScaleFactor = 0.85;
+          [htbL addSubview:name];
+          value = [[UILabel alloc] init];
+          value.tag = 7141+row;
+          value.textAlignment = NSTextAlignmentRight;
+          value.font = [UIFont monospacedDigitSystemFontOfSize:(row==0 ? 25.0 : 13.0) weight:(row==0 ? UIFontWeightBold : UIFontWeightSemibold)];
+          value.textColor = row==0 ? [UIColor colorWithRed:0.25 green:0.98 blue:0.65 alpha:1] : [UIColor whiteColor];
+          value.adjustsFontSizeToFitWidth = YES;
+          value.minimumScaleFactor = 0.75;
+          [htbL addSubview:value];
+        }
+        CGFloat y = row==0 ? 18.0 : 49.0+(row-1)*18.0;
+        CGFloat height = row==0 ? 30.0 : 18.0;
+        CGFloat nameWidth = row==0 ? 64.0 : 94.0;
+        name.frame = CGRectMake(0, y, nameWidth, height);
+        value.frame = CGRectMake(nameWidth+4, y, MAX(1.0,htbL.bounds.size.width-nameWidth-4), height);
+        if(![name.text isEqualToString:names[row]]) name.text = names[row];
+        if(![value.text isEqualToString:values[row]]) value.text = values[row];
       }
     }
   }
