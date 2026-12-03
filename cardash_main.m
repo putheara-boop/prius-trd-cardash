@@ -3158,11 +3158,11 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     double curSpd = (self.fix && self.fix.speed >= 0 && self.gpsLive) ? (self.fix.speed * 3.6) : 0.0;
     BOOL isMoving = (curSpd >= 2.0);
     if (abState) {
-      abState.text = isMoving ? @"🟢 รถกำลังเคลื่อนที่ • นับระยะ GPS ต่อเนื่อง" : @"⏸️ รถจอดนิ่ง • หยุดพักการนับอัตโนมัติ";
+      abState.text = isMoving ? @"🟢 รถเคลื่อนที่ • นับระยะ GPS ต่อ" : @"⏸️ รถจอดนิ่ง • พักนับอัตโนมัติ";
       abState.textColor = isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:1.0];
     }
     if (abSub) {
-      abSub.text = [NSString stringWithFormat:@"⏱️ เวลาขับ %@  •  ⛽ %.2f L (฿ %.1f)", liveTimeMin, liveLiters, liveCost];
+      abSub.text = [NSString stringWithFormat:@"⏱️ เวลาขับ %@\n⛽ %.2f L • ฿ %.1f", liveTimeMin, liveLiters, liveCost];
     }
     if (abVal) {
       abVal.text = (liveKm < 100.0) ? [NSString stringWithFormat:@"%.2f km", liveKm] : [NSString stringWithFormat:@"%.1f km", liveKm];
@@ -4756,7 +4756,21 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:abPod];
     }
     abPod.hidden = NO;
-    abPod.frame = CGRectMake(centerX + 16, topY + 306, centerW - 32, 72);
+    abPod.frame = CGRectMake(centerX + 16, topY + 302, centerW - 32, 80);
+    UILabel *abHeading = (UILabel *)[abPod viewWithTag:896];
+    abHeading.frame = CGRectMake(14, 5, centerW - 60, 18);
+    UILabel *abStatus = (UILabel *)[abPod viewWithTag:899];
+    abStatus.frame = CGRectMake(14, 25, 230, 18);
+    abStatus.font = [UIFont boldSystemFontOfSize:13.5];
+    abStatus.adjustsFontSizeToFitWidth = YES;
+    abStatus.minimumScaleFactor = 0.90;
+    UILabel *abDetails = (UILabel *)[abPod viewWithTag:897];
+    abDetails.frame = CGRectMake(14, 44, 230, 32);
+    abDetails.numberOfLines = 2;
+    abDetails.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    abDetails.textColor = [UIColor colorWithWhite:0.94 alpha:1];
+    UILabel *abDistance = (UILabel *)[abPod viewWithTag:898];
+    abDistance.frame = CGRectMake(252, 25, 140, 48);
 
     self.driveCameraButton.hidden = NO;
     self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 388, centerW - 32, 40);
