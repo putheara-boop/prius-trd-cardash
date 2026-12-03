@@ -5382,6 +5382,11 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.compassLabel.hidden = NO;
     self.compassLabel.frame = CGRectMake(centerX + 12, topY + 248, centerW - 24, 22);
+    // Shared labels must shed the Drive card decoration on return to Home.
+    self.compassLabel.layer.cornerRadius = 0;
+    self.compassLabel.layer.borderWidth = 0;
+    self.compassLabel.layer.borderColor = [UIColor clearColor].CGColor;
+    self.compassLabel.backgroundColor = [UIColor clearColor];
     self.compassLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
     self.compassLabel.minimumScaleFactor = 0.85;
@@ -10731,8 +10736,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     self.carStatus.layer.borderColor = [UIColor colorWithWhite:0.22 alpha:1].CGColor;
    }else{
     self.carStatus.textColor = [UIColor colorWithWhite:0.96 alpha:1];
-    self.carStatus.backgroundColor = self.nightMode ? [UIColor colorWithRed:0.05 green:0.09 blue:0.15 alpha:0.90] : [UIColor colorWithWhite:0.08 alpha:0.85];
-    self.carStatus.layer.borderColor = [UIColor colorWithRed:0.0 green:0.75 blue:1.0 alpha:0.30].CGColor;
+    BOOL homeStatus = !self.carplayMode && !self.mapMode && !self.tripMode && !self.musicMode;
+    self.carStatus.backgroundColor = homeStatus ? [UIColor colorWithRed:0.055 green:0.085 blue:0.130 alpha:1.0] : (self.nightMode ? [UIColor colorWithRed:0.05 green:0.09 blue:0.15 alpha:0.90] : [UIColor colorWithWhite:0.08 alpha:0.85]);
+    self.carStatus.layer.borderColor = homeStatus ? [UIColor colorWithWhite:1.0 alpha:0.11].CGColor : [UIColor colorWithRed:0.0 green:0.75 blue:1.0 alpha:0.30].CGColor;
    }
   }
  }
