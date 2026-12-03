@@ -4783,8 +4783,8 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.carStatus.hidden = NO;
     self.carStatus.frame = CGRectMake(centerX + 16, topY + 488, centerW - 32, 78);
-    self.carStatus.numberOfLines = 1;
-    self.carStatus.font = [UIFont boldSystemFontOfSize:13.5];
+    self.carStatus.numberOfLines = 3;
+    self.carStatus.font = [UIFont boldSystemFontOfSize:17.0];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
     self.carStatus.minimumScaleFactor = 0.85;
     self.carStatus.textColor = [UIColor whiteColor];
@@ -10673,7 +10673,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
    styleTag = self.nightMode ? 3 : 4;
   }
   static NSString *sLastCarStatusKey = nil;
-  BOOL twoRowStatus = !self.driveMode && !self.carplayMode && !self.mapMode && !self.tripMode && !self.musicMode;
+  BOOL twoRowStatus = self.driveMode || (!self.carplayMode && !self.mapMode && !self.tripMode && !self.musicMode);
   NSString *fullKey = [NSString stringWithFormat:@"%ld_%d_%@", (long)styleTag, twoRowStatus, csText];
   BOOL missingVectors = (!self.carStatus.attributedText || [self.carStatus.attributedText.string rangeOfString:@"\uFFFC"].location == NSNotFound);
   if(![sLastCarStatusKey isEqualToString:fullKey] || missingVectors){
@@ -10683,8 +10683,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     UIFont *f = self.carStatus.font ?: [UIFont boldSystemFontOfSize:13.0];
     void (^addIcon)(NSInteger, UIColor *) = ^(NSInteger kind, UIColor *c){
      NSTextAttachment *ta = [[NSTextAttachment alloc] init];
-     ta.image = TRDAutoVectorIcon(kind, 15.0, c);
-     ta.bounds = CGRectMake(0, -3.0, 15.0, 15.0);
+     CGFloat iconSize = self.driveMode ? 18.0 : 15.0;
+     ta.image = TRDAutoVectorIcon(kind, iconSize, c);
+     ta.bounds = CGRectMake(0, -3.0, iconSize, iconSize);
      [att appendAttributedString:[NSAttributedString attributedStringWithAttachment:ta]];
      [att appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:@{NSFontAttributeName:f}]];
     };
@@ -10692,7 +10693,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     addIcon(1, obdC);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@  •  ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
     addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ประตู 5 บาน\n" : (self.driveMode ? @"ปิดครบ  •  " : @"ประตู 5 บาน  •  ")) attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? (self.driveMode ? @"ปิดครบ\n" : @"ประตู 5 บาน\n") : @"ประตู 5 บาน  •  ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(4, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1]);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)  •  ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(5, [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1]);
