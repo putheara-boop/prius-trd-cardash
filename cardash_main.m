@@ -1627,17 +1627,26 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   CGFloat colW = (card.size.width - 24) / 3.0;
   NSArray *titles = @[@"MOTOR MG2", @"ENGINE ECT", @"HV POWER"];
   NSArray *vals = @[
-    [NSString stringWithFormat:@"%ld rpm", (long)self.mg2RPM],
-    [NSString stringWithFormat:@"%.0f °C", self.coolantC],
-    [NSString stringWithFormat:@"%+.1f kW", self.hvKW]
+    [NSString stringWithFormat:@"%ld", (long)self.mg2RPM],
+    [NSString stringWithFormat:@"%.0f", self.coolantC],
+    [NSString stringWithFormat:@"%+.1f", self.hvKW]
   ];
+  NSArray *units = @[@"rpm", @"°C", @"kW"];
   for (NSInteger i = 0; i < 3; i++) {
     CGFloat x0 = cx + i * colW;
     [titles[i] drawInRect:CGRectMake(x0, 148, colW - 2, 14)
-           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:9.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.52 alpha:1.0]}];
+           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.72 alpha:1.0]}];
     UIColor *vc = (i == 2) ? dotCol : [UIColor whiteColor];
-    [vals[i] drawInRect:CGRectMake(x0, 166, colW - 2, 22)
-         withAttributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightBold], NSForegroundColorAttributeName:vc}];
+    CGFloat valueSize = 22.0;
+    UIFont *valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
+    while(valueSize > 16.0 && [vals[i] sizeWithAttributes:@{NSFontAttributeName:valueFont}].width > colW - 2){
+      valueSize -= 0.5;
+      valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
+    }
+    [vals[i] drawInRect:CGRectMake(x0, 164, colW - 2, 28)
+         withAttributes:@{NSFontAttributeName:valueFont, NSForegroundColorAttributeName:vc}];
+    [units[i] drawInRect:CGRectMake(x0, 194, colW - 2, 15)
+         withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0]}];
   }
 
   // 4. Ultra-lightweight Regen Efficiency & EV/ICE Torque Split Bar (pure 2D CoreGraphics, zero extra timers)
