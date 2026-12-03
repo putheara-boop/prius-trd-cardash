@@ -4692,7 +4692,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.driveCar.lightBeams setNeedsDisplay];
 
     self.doorDiagramView.hidden = NO;
-    self.doorDiagramView.frame = CGRectMake(centerX + centerW - 134, topY + 52, 120, 168);
+    self.doorDiagramView.frame = CGRectMake(centerX + centerW - 142, topY + 52, 128, 168);
     [self.doorDiagramView setNeedsDisplay];
 
     // Live Hybrid Acceleration / Power Bar directly beneath the car
