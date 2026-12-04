@@ -10822,7 +10822,11 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
     ps.lineSpacing = 6.0;
     ps.lineBreakMode = NSLineBreakByTruncatingTail;
-    mlLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: mlLbl.font ?: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: mlLbl.font ?: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    NSString *rpmValue = [NSString stringWithFormat:@"%ld", (long)obd.mg2RPM];
+    NSRange rpmRange = NSMakeRange([@"⚙️ MG2   " length], rpmValue.length);
+    [motorText addAttribute:NSFontAttributeName value:[UIFont monospacedDigitSystemFontOfSize:22.0 weight:UIFontWeightBold] range:rpmRange];
+    mlLbl.attributedText = motorText;
    }
   }
  }
