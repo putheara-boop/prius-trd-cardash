@@ -3225,9 +3225,10 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     if(subL){
       subL.adjustsFontSizeToFitWidth = YES;
       subL.minimumScaleFactor = 0.80;
-      if(slot == 0) subL.text = @"📍 ทริปนี้ A ➔ B (คำนวณจริงแยกอิสระ)";
-      else if(slot == 1) subL.text = @"⛽ ทริปถังน้ำมันนี้ B (สะสมจริงต่อเนื่อง)";
-      else subL.text = @"🏁 ทริประยะยาว C (สะสมจริงต่อเนื่อง)";
+      if(slot == 0) subL.text = @"📍 TRIP A • ทริปนี้";
+      else if(slot == 1) subL.text = @"⛽ TRIP B • ถังน้ำมันนี้";
+      else subL.text = @"🏁 TRIP C • ระยะยาว";
+      subL.accessibilityHint = (@[@"ทริปนี้ A ไป B คำนวณแยกอิสระ", @"ทริปถังน้ำมันนี้ B สะสมต่อเนื่อง", @"ทริประยะยาว C สะสมต่อเนื่อง"])[slot];
     }
     UILabel *lCostTitle = (UILabel *)[self.driveTripCard viewWithTag:873];
     if(lCostTitle){
@@ -5607,6 +5608,7 @@ static NSUInteger gTRDUpdateTicks=0;
 
       UILabel *ml = [[UILabel alloc] initWithFrame:CGRectMake(10, 6, rightW - 36, 166)];
       ml.tag = 708;
+      ml.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightSemibold];
       ml.userInteractionEnabled = NO;
       ml.adjustsFontSizeToFitWidth = YES;
       ml.minimumScaleFactor = 0.85;
@@ -5625,7 +5627,7 @@ static NSUInteger gTRDUpdateTicks=0;
     UILabel *mlLbl = (UILabel *)[mCard viewWithTag:708];
     if (mlLbl) {
       mlLbl.frame = CGRectMake(12, 8, rightW - 40, 162);
-      mlLbl.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightSemibold];
+      // Setting font again would flatten the mixed-size RPM attributed text.
       mlLbl.adjustsFontSizeToFitWidth = YES;
       mlLbl.minimumScaleFactor = 0.95;
     }
@@ -9472,6 +9474,13 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
 -(void)openFeatureHelpMenu {
   TRDSettingsMenu *m = [self settingsMenu:@"💡 คู่มือแนะนำฟังก์ชัน (PRIUS TRD GUIDE)" message:@"แตะเลือกหัวข้อเพื่อดูคำอธิบายการทำงานของระบบ:"];
 
+  [m addAction:[TRDSettingAction actionWithTitle:@"🔤 ชื่อย่อบนหน้าปัด (ECT / INV / I-PMP)" style:0 handler:^(TRDSettingAction *a){
+    [self showFeatureExplanation:@"🔤 ชื่อย่อข้อมูลรถ" body:@"• ECT: อุณหภูมิน้ำหล่อเย็นเครื่องยนต์\n• INV: อุณหภูมิอินเวอร์เตอร์\n• W-PMP / I-PMP: ปั๊มน้ำเครื่องยนต์ / อินเวอร์เตอร์\n  ข้อความสถานะในกล่องนี้คำนวณจากอุณหภูมิเดิมของแอป\n• A/C / EXT: อุณหภูมิภายใน / ภายนอก\n• MG2 / MG1: มอเตอร์ขับเคลื่อน / เจเนอเรเตอร์\n• RPM: รอบต่อนาที • HV: แบตเตอรี่ไฮบริด"];
+  }]];
+  [m addAction:[TRDSettingAction actionWithTitle:@"📍 ความหมายของ Trip A / B / C" style:0 handler:^(TRDSettingAction *a){
+    [self showFeatureExplanation:@"📍 Trip A / B / C" body:@"• TRIP A: ทริปนี้ A ไป B คำนวณแยกอิสระ\n• TRIP B: ทริปถังน้ำมันนี้ สะสมต่อเนื่อง\n• TRIP C: ทริประยะยาว สะสมต่อเนื่อง\n• แตะแท็บเพื่อดูข้อมูล และใช้ปุ่มรีเซ็ต/สลับโหมดเดิม\n  การย่อหัวข้อบนหน้าจอไม่เปลี่ยนการเก็บหรือคำนวณทริป"];
+  }]];
+
   [m addAction:[TRDSettingAction actionWithTitle:@"🏎️ โหมดการขับขี่ (SPORT / NORMAL / ECO)" style:0 handler:^(TRDSettingAction *a){
     [self showFeatureExplanation:@"🏎️ โหมดการขับขี่ (DRIVE MODES)" body:@"• ECO MODE: หน่วงการตอบสนองคันเร่งและดึงกำลังมอเตอร์ไฟฟ้าสูงสุดเพื่อประหยัดน้ำมันสูงสุด เหมาะกับการขับในเมืองและการจราจรติดขัด\n• NORMAL MODE: คันเร่งตอบสนองเป็นธรรมชาติ สมดุลระหว่างอัตราเร่งและการประหยัด\n• SPORT MODE: ลิ้นปีกผีเสื้อและมอเตอร์ไฟฟ้าตอบสนองรวดเร็วทันใจ ให้พละกำลังเร่งแซงสูงสุด สไตล์ TRD Sportivo"];
   }]];
@@ -10822,7 +10831,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
     ps.lineSpacing = 6.0;
     ps.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: mlLbl.font ?: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
     NSString *rpmValue = [NSString stringWithFormat:@"%ld", (long)obd.mg2RPM];
     NSRange rpmRange = NSMakeRange([@"⚙️ MG2   " length], rpmValue.length);
     [motorText addAttribute:NSFontAttributeName value:[UIFont monospacedDigitSystemFontOfSize:22.0 weight:UIFontWeightBold] range:rpmRange];
