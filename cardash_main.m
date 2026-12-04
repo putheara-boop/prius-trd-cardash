@@ -3307,7 +3307,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
         if(!name){
           name = [[UILabel alloc] init];
           name.tag = 7131+row;
-          name.textColor = [UIColor colorWithWhite:0.82 alpha:1];
+          name.textColor = [UIColor colorWithWhite:0.88 alpha:1];
           name.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
           name.adjustsFontSizeToFitWidth = YES;
           name.minimumScaleFactor = 0.85;
@@ -5338,7 +5338,7 @@ static NSUInteger gTRDUpdateTicks=0;
           heading = [[UILabel alloc] init];
           heading.tag = tTag + 20;
           heading.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
-          heading.textColor = [UIColor colorWithWhite:0.80 alpha:1];
+          heading.textColor = [UIColor colorWithWhite:0.88 alpha:1];
           heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
           [self.homeThermalsCard addSubview:heading];
         }
