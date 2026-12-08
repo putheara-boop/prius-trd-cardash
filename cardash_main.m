@@ -3644,7 +3644,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.rearBatteryBox.layer.cornerRadius = 6;
   self.rearBatteryBox.layer.borderWidth = 1.2;
   self.rearBatteryBox.layer.borderColor = [UIColor colorWithRed:.25 green:.85 blue:.45 alpha:.5].CGColor;
-  UILabel *rbL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,188,20)];rbL1.font=[UIFont boldSystemFontOfSize:13.0];rbL1.adjustsFontSizeToFitWidth=YES;rbL1.minimumScaleFactor=0.85;rbL1.textColor=[UIColor whiteColor];rbL1.textAlignment=NSTextAlignmentRight;rbL1.text=@"REAR AXLE (HYBRID PACK)";[self.rearBatteryBox addSubview:rbL1];
+  UILabel *rbL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,188,20)];rbL1.font=[UIFont boldSystemFontOfSize:12.0];rbL1.adjustsFontSizeToFitWidth=YES;rbL1.minimumScaleFactor=0.85;rbL1.textColor=[UIColor whiteColor];rbL1.textAlignment=NSTextAlignmentRight;rbL1.text=@"REAR AXLE (HYBRID PACK)";[self.rearBatteryBox addSubview:rbL1];
   UILabel *rbL2 = [[UILabel alloc]initWithFrame:CGRectMake(8,23,188,20)];rbL2.tag=842;rbL2.font=[UIFont boldSystemFontOfSize:13.0];rbL2.adjustsFontSizeToFitWidth=YES;rbL2.minimumScaleFactor=0.85;rbL2.textColor=[UIColor colorWithRed:.35 green:.98 blue:.50 alpha:1];rbL2.textAlignment=NSTextAlignmentRight;rbL2.text=@"HV BATTERY PACK 🔋";[self.rearBatteryBox addSubview:rbL2];
   [self.view addSubview:self.rearBatteryBox];
 
@@ -5353,7 +5353,7 @@ static NSUInteger gTRDUpdateTicks=0;
         if (!heading) {
           heading = [[UILabel alloc] init];
           heading.tag = tTag + 20;
-          heading.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
+          heading.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
           heading.textColor = [UIColor colorWithWhite:0.88 alpha:1];
           heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
           [self.homeThermalsCard addSubview:heading];
@@ -5591,7 +5591,7 @@ static NSUInteger gTRDUpdateTicks=0;
     if (pbLbl) {
       pbLbl.frame = CGRectMake(12, 34, rightW - 44, 100);
       pbLbl.numberOfLines = 4;
-      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightSemibold];
+      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
     }
 
     self.blockGraphView.hidden = NO;
@@ -5607,7 +5607,7 @@ static NSUInteger gTRDUpdateTicks=0;
       deltaL.text = @"ΔV: -- V • Waiting 2181...";
       [self.view addSubview:deltaL];
     }
-    deltaL.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
+    deltaL.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightSemibold];
     deltaL.hidden = NO;
     deltaL.frame = CGRectMake(rightX + 18, topY + 194, rightW - 36, 34);
     deltaL.numberOfLines = 2;
@@ -10863,12 +10863,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
                  fanTag, obd.hvBatteryTempC, obd.hvIntakeTempC];
    if(![mlLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-    ps.lineSpacing = 6.0;
+    ps.lineSpacing = 5.0;
     ps.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
-    NSString *rpmValue = [NSString stringWithFormat:@"%ld", (long)obd.mg2RPM];
-    NSRange rpmRange = NSMakeRange([@"⚙️ MG2   " length], rpmValue.length);
-    [motorText addAttribute:NSFontAttributeName value:[UIFont monospacedDigitSystemFontOfSize:22.0 weight:UIFontWeightBold] range:rpmRange];
+    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
     mlLbl.attributedText = motorText;
    }
   }
