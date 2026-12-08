@@ -1295,6 +1295,12 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   _speed = speed;
   NSString *txt = (speed <= 0.5) ? @"0" : [NSString stringWithFormat:@"%.0f", speed];
   if (![self.speedLabel.text isEqualToString:txt]) self.speedLabel.text = txt;
+  UIColor *spdCol = (speed >= 120.0)
+    ? [UIColor colorWithRed:1.0 green:0.28 blue:0.26 alpha:1.0]
+    : ((speed >= 91.0)
+        ? [UIColor colorWithRed:1.0 green:0.78 blue:0.22 alpha:1.0]
+        : [UIColor whiteColor]);
+  self.speedLabel.textColor = spdCol;
   [self setNeedsDisplay];
 }
 
@@ -4143,6 +4149,7 @@ static NSUInteger gTRDUpdateTicks=0;
   self.driveExitBtn.hidden = hide;
   self.driveCar.hidden = hide;
   self.driveCameraButton.hidden = hide;
+  UIView *drvWx = [self.view viewWithTag:915]; if (drvWx) drvWx.hidden = hide;
   self.radioButton.hidden = hide;
   UIView *cPod = [self.view viewWithTag:890]; if (cPod) cPod.hidden = hide;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
@@ -4536,13 +4543,30 @@ static NSUInteger gTRDUpdateTicks=0;
     connPill.frame = CGRectMake(196, barY - 5, 186, 34);
     [self.view bringSubviewToFront:connPill];
 
-    // Center Clock in Header (Balanced, zero overlap with mic button)
-    self.clock.hidden = NO;
-    self.clock.frame = CGRectMake(388, barY, 68, 24);
-    self.clock.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:20] ?: [UIFont boldSystemFontOfSize:20];
-    self.clock.textColor = [UIColor whiteColor];
-    self.clock.textAlignment = NSTextAlignmentCenter;
+    // Replace duplicate header clock in Drive Mode with live Outdoor Weather Pill (big clock is already in Right Pod)
+    self.clock.hidden = YES;
     self.date.hidden = YES;
+    UIButton *drvWxPill = (UIButton *)[self.view viewWithTag:915];
+    if (!drvWxPill) {
+      drvWxPill = [UIButton buttonWithType:UIButtonTypeCustom];
+      drvWxPill.tag = 915;
+      drvWxPill.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightBold];
+      drvWxPill.layer.cornerRadius = 10;
+      drvWxPill.layer.borderWidth = 1.0;
+      drvWxPill.layer.borderColor = [UIColor colorWithRed:0.35 green:0.82 blue:1.0 alpha:0.40].CGColor;
+      drvWxPill.backgroundColor = [UIColor colorWithRed:0.04 green:0.08 blue:0.13 alpha:0.95];
+      [drvWxPill setTitleColor:[UIColor colorWithRed:0.85 green:0.96 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+      [drvWxPill addTarget:self action:@selector(weatherSettings) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:drvWxPill];
+    }
+    double wxTemp = (self.currentTemperature > 0.5) ? self.currentTemperature : [TRDOBDClient sharedClient].cabinTempC;
+    NSString *wxTitle = (wxTemp > 0.5)
+      ? [NSString stringWithFormat:@"%.0f°C %@", wxTemp, self.rainDetected ? @"🌧️" : @"☀️"]
+      : (self.rainDetected ? @"ฝนตก 🌧️" : @"อากาศดี ☀️");
+    [drvWxPill setTitle:wxTitle forState:UIControlStateNormal];
+    drvWxPill.hidden = NO;
+    drvWxPill.frame = CGRectMake(388, barY - 5, 102, 34);
+    [self.view bringSubviewToFront:drvWxPill];
 
     // Right Pills: All uniform height (34pt) & aligned on barY - 5
     CGFloat curRx = w - 18;
@@ -4771,31 +4795,31 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:abPod];
     }
     abPod.hidden = NO;
-    abPod.frame = CGRectMake(centerX + 16, topY + 302, centerW - 32, 80);
+    abPod.frame = CGRectMake(centerX + 16, topY + 306, centerW - 32, 108);
     UILabel *abHeading = (UILabel *)[abPod viewWithTag:896];
-    abHeading.frame = CGRectMake(14, 5, centerW - 60, 18);
+    abHeading.frame = CGRectMake(14, 10, centerW - 60, 20);
     UILabel *abStatus = (UILabel *)[abPod viewWithTag:899];
-    abStatus.frame = CGRectMake(14, 25, 230, 18);
-    abStatus.font = [UIFont boldSystemFontOfSize:13.5];
+    abStatus.frame = CGRectMake(14, 34, 230, 20);
+    abStatus.font = [UIFont boldSystemFontOfSize:14.0];
     abStatus.adjustsFontSizeToFitWidth = YES;
     abStatus.minimumScaleFactor = 0.90;
     UILabel *abDetails = (UILabel *)[abPod viewWithTag:897];
-    abDetails.frame = CGRectMake(14, 44, 230, 32);
+    abDetails.frame = CGRectMake(14, 58, 230, 38);
     abDetails.numberOfLines = 2;
-    abDetails.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    abDetails.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
     abDetails.textColor = [UIColor colorWithWhite:0.94 alpha:1];
     UILabel *abDistance = (UILabel *)[abPod viewWithTag:898];
-    abDistance.frame = CGRectMake(252, 25, 140, 48);
+    abDistance.frame = CGRectMake(252, 34, 140, 56);
 
     self.driveCameraButton.hidden = NO;
-    self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 388, centerW - 32, 40);
-    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 20.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 426, centerW - 32, 58);
+    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 22.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 10);
     [self.driveCameraButton setTitle:@"เปิดกล้องมองหลัง / มุมอับสายตา (REAR CAMERA)" forState:UIControlStateNormal];
-    self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
-    self.driveCameraButton.layer.cornerRadius = 8;
-    self.driveCameraButton.layer.borderWidth = 1.2;
-    self.driveCameraButton.layer.borderColor = [UIColor colorWithRed:0.15 green:0.80 blue:1.0 alpha:0.55].CGColor;
+    self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
+    self.driveCameraButton.layer.cornerRadius = 10;
+    self.driveCameraButton.layer.borderWidth = 1.3;
+    self.driveCameraButton.layer.borderColor = [UIColor colorWithRed:0.15 green:0.80 blue:1.0 alpha:0.65].CGColor;
     self.driveCameraButton.backgroundColor = [UIColor colorWithRed:.04 green:.09 blue:.15 alpha:1.0];
     self.driveCameraButton.showsTouchWhenHighlighted = YES;
 
@@ -4804,36 +4828,23 @@ static NSUInteger gTRDUpdateTicks=0;
     if(self.compassLabel.gestureRecognizers.count == 0){
       [self.compassLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cycleDriveWidgetMode)]];
     }
-    self.compassLabel.frame = CGRectMake(centerX + 16, topY + 438, centerW - 32, 40);
-    self.compassLabel.font = [UIFont boldSystemFontOfSize:14.0];
+    self.compassLabel.frame = CGRectMake(centerX + 16, topY + 496, centerW - 32, 56);
+    self.compassLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
     self.compassLabel.minimumScaleFactor = 0.85;
     self.compassLabel.textColor = [UIColor colorWithRed:0 green:.92 blue:1 alpha:1];
     self.compassLabel.textAlignment = NSTextAlignmentCenter;
-    self.compassLabel.layer.cornerRadius = 8;
+    self.compassLabel.layer.cornerRadius = 10;
     self.compassLabel.layer.borderWidth = 1.0;
-    self.compassLabel.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:1 alpha:.35].CGColor;
+    self.compassLabel.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:1 alpha:.40].CGColor;
     self.compassLabel.backgroundColor = [UIColor colorWithRed:.02 green:.07 blue:.11 alpha:1.0];
     self.compassLabel.clipsToBounds = YES;
     if (self.compassLabel.text.length == 0) {
       self.compassLabel.text = @"⚡ HV PACK: กำลังอ่านค่า CAN... (แตะสลับโหมด)";
     }
 
-    self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 16, topY + 488, centerW - 32, 78);
-    self.carStatus.numberOfLines = 3;
-    self.carStatus.font = [UIFont boldSystemFontOfSize:17.0];
-    self.carStatus.adjustsFontSizeToFitWidth = YES;
-    self.carStatus.minimumScaleFactor = 0.85;
-    self.carStatus.textColor = [UIColor whiteColor];
-    self.carStatus.textAlignment = NSTextAlignmentCenter;
-    self.carStatus.layer.cornerRadius = 8;
-    self.carStatus.layer.borderWidth = 1.0;
-    self.carStatus.layer.borderColor = [UIColor colorWithWhite:.22 alpha:1].CGColor;
-    self.carStatus.backgroundColor = [UIColor colorWithRed:.03 green:.06 blue:.09 alpha:1.0];
-    if (self.carStatus.attributedText.length == 0 && self.carStatus.text.length == 0) {
-      self.carStatus.text = @"กำลังอ่านสถานะ OBD2 & ประตู (CAN 0x620)...";
-    }
+    // Hide duplicate bottom carStatus box in Drive Mode (OBD2, 5-Door, Fuel/Range are already displayed cleanly)
+    self.carStatus.hidden = YES;
 
     // 3. RIGHT POD (Width: 268, X: 738, Y: 48, Height: 590)
     self.driveRightCard.hidden = NO;
