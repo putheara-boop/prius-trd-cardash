@@ -2129,16 +2129,28 @@ static NSString *formatPriusReportText(NSString *kind) {
   NSDictionary *pmu = readIPadPMUPowerSnapshot();
   NSInteger ipPct = [pmu[@"pct"] integerValue] > 0 ? [pmu[@"pct"] integerValue] : [live[@"ipadPct"] integerValue];
   NSString *ipSt = ([pmu[@"state"] isKindOfClass:[NSString class]] && ![pmu[@"state"] isEqualToString:@"--"]) ? pmu[@"state"] : (live[@"ipadState"] ?: @"--");
+  double tripSec = [live[@"tripSec"] doubleValue];
+  if (tripSec <= 0.0) {
+    NSDictionary *cdPrefs = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/Library/Preferences/com.codex.cardash.plist"];
+    NSDictionary *slot0 = [cdPrefs[@"TRDTripSlot_0"] isKindOfClass:[NSDictionary class]] ? cdPrefs[@"TRDTripSlot_0"] : nil;
+    if (slot0) tripSec = [slot0[@"sec"] doubleValue];
+  }
+  NSInteger totalMin = (tripSec > 0.0 && tripSec < 60.0) ? 1 : (NSInteger)llround(tripSec / 60.0);
+  NSString *durStr = (totalMin >= 60)
+    ? ((totalMin % 60 > 0)
+        ? [NSString stringWithFormat:@"%ld ชม. %ld นาที", (long)(totalMin / 60), (long)(totalMin % 60)]
+        : [NSString stringWithFormat:@"%ld ชม.", (long)(totalMin / 60)])
+    : [NSString stringWithFormat:@"%ld นาที", (long)MAX(0, totalMin)];
   NSString *hdr = [kind isEqualToString:@"park"] ? @"🏁 สรุปทริปหลังจอดรถ PRIUS TRD" : @"🚗 สถานะ PRIUS TRD ล่าสุด";
   return [NSString stringWithFormat:
     @"%@\n"
-    "• ทริปนี้: %@ • ค่าน้ำมัน ฿%@ (%@ km/L)\n"
+    "• ทริปนี้: %@ (%@) • ค่าน้ำมัน ฿%@ (%@ km/L)\n"
     "• แบตไฮบริด: SOC %@%% • ΔV %@V • %@°C (พัดลม %@)\n"
     "• เครื่องยนต์: %@°C • INV %@°C • แบต 12V %@V\n"
     "• จอ iPad: แบต %ld%% • %@V • %@°C (%@)\n"
     "• น้ำมันคงเหลือ: %@ L (วิ่งได้ ~%@ กม.)%@%@",
     hdr,
-    live[@"trip"] ?: @"0.0 KM", live[@"fuelCost"] ?: @"0.0", live[@"kmPerL"] ?: @"--",
+    live[@"trip"] ?: @"0.0 KM", durStr, live[@"fuelCost"] ?: @"0.0", live[@"kmPerL"] ?: @"--",
     live[@"soc"] ?: @"--", live[@"hvDeltaV"] ?: @"0.00", live[@"hvC"] ?: @"--", live[@"fan"] ?: @"AUTO",
     live[@"ect"] ?: @"--", live[@"invC"] ?: @"--", live[@"aux12v"] ?: @"--",
     (long)ipPct, pmu[@"v"] ?: @"--", pmu[@"c"] ?: @"--", ipSt,
