@@ -874,7 +874,7 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     NSDictionary *sAttrs = @{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold],
                              NSForegroundColorAttributeName:[batCol colorWithAlphaComponent:0.95]};
     CGSize ss = [socTxt sizeWithAttributes:sAttrs];
-    [socTxt drawAtPoint:CGPointMake(CGRectGetMidX(batR) - ss.width * 0.5, batR.origin.y - ss.height - 1.5) withAttributes:sAttrs];
+    [socTxt drawAtPoint:CGPointMake(CGRectGetMidX(batR) - ss.width * 0.5, batR.origin.y - ss.height - 4.5) withAttributes:sAttrs];
   }
 
   // 5. Ultra-clean single-line hybrid state pill in empty space ABOVE roofline (never covers car)
@@ -1636,7 +1636,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 
   // 3. Clean 3-column Engine / Motor / HV kW readout
   CGFloat colW = (card.size.width - 24) / 3.0;
-  NSArray *titles = @[@"MOTOR MG2", @"ENGINE ECT", @"HV POWER"];
+  NSArray *titles = @[@"MG2 MOTOR", @"ENG ECT", @"HV POWER"];
   NSArray *vals = @[
     [NSString stringWithFormat:@"%ld", (long)self.mg2RPM],
     [NSString stringWithFormat:@"%.0f", self.coolantC],
@@ -1645,8 +1645,8 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   NSArray *units = @[@"rpm", @"°C", @"kW"];
   for (NSInteger i = 0; i < 3; i++) {
     CGFloat x0 = cx + i * colW;
-    [titles[i] drawInRect:CGRectMake(x0, 148, colW - 2, 14)
-           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1.0]}];
+    [titles[i] drawInRect:CGRectMake(x0, 148, colW - 4, 14)
+           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:9.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1.0]}];
     UIColor *vc = (i == 2) ? dotCol : [UIColor whiteColor];
     CGFloat valueSize = 22.0;
     UIFont *valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
