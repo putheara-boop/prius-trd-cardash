@@ -149,8 +149,8 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  if(devices)CFRelease(devices);
  sActiveDevice=_device;
  if(_device!=NULL){
-  self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:2.8 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
-  self.watchdogTimer.tolerance=0.4;
+  self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
+  self.watchdogTimer.tolerance=0.15;
  }
  return _device!=NULL;
 }
@@ -213,15 +213,15 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
 
 -(void)triggerScanIfNeeded{
  if(!ScanAsync||!_device)return;
- NSTimeInterval minWait=[self.mode isEqual:@"camera"]?1.2:1.6;
+ NSTimeInterval minWait=[self.mode isEqual:@"camera"]?1.2:0.9;
  if(self.scanInFlight&&self.scanStartedAt&&-[self.scanStartedAt timeIntervalSinceNow]<minWait)return;
  self.scanInFlight=YES;
  self.scanStartedAt=[NSDate date];
  NSDictionary *scanArgs=@{};
  if([self.mode isEqual:@"camera"]&&self.target.length&&self.attempt<=2){
   scanArgs=@{@"SSID_STR":self.target};
- }else if([self.mode isEqual:@"internet"]&&self.target.length&&self.attempt<=2){
-  // Directed unicast probe wakes asleep iPhone Personal Hotspot in ~0.35s instead of passive 3.5s sweep!
+ }else if([self.mode isEqual:@"internet"]&&self.target.length&&(self.attempt%2==0)){
+  // Directed unicast probe wakes asleep iPhone Personal Hotspot (peeput) in ~0.35s instead of passive 3.5s sweep!
   scanArgs=@{@"SSID_STR":self.target};
  }
  ScanAsync(_device,(__bridge CFDictionaryRef)scanArgs,ScanReturned,NULL);
@@ -269,9 +269,16 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
    [targets addObject:@"P-Phut"];
    [targets addObject:@"Silver-L10"];
   }
-  if(self.lastInternetSSID.length && [targets containsObject:self.lastInternetSSID]){
-   [targets removeObject:self.lastInternetSSID];
-   [targets insertObject:self.lastInternetSSID atIndex:0];
+  // Always prioritize PeePuT hotspot first for instant directed unicast probe lock-on
+  NSUInteger peeputIdx=[targets indexOfObjectPassingTest:^BOOL(NSString *s, NSUInteger idx, BOOL *stop){
+   return [s caseInsensitiveCompare:@"PeePuT"]==NSOrderedSame;
+  }];
+  if(peeputIdx!=NSNotFound){
+   NSString *pp=targets[peeputIdx];
+   [targets removeObjectAtIndex:peeputIdx];
+   [targets insertObject:pp atIndex:0];
+  }else{
+   [targets insertObject:@"PeePuT" atIndex:0];
   }
  }
  
@@ -519,7 +526,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
    [self failed:@"Could not join network. Check hotspot availability."];
    return;
   }
-  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?0.15:0.5];
+  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?0.15:0.2];
  }else if(onTarget&&[self.attemptDeadline timeIntervalSinceNow]<=0){
   self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:4.0];
  }
