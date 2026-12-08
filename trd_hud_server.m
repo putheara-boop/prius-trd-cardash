@@ -323,6 +323,10 @@ static NSString *const kHUDHTML =
 "      <button class=\"rbtn\" onclick=\"sendCmd('screen','camera')\">📷 กล้องรถ</button>\n"
 "      <button class=\"rbtn\" onclick=\"sendCmd('night_toggle','1')\">☀️/🌙 แสงจอ</button>\n"
 "    </div>\n"
+"    <div class=\"row\" style=\"margin-top:8px;margin-bottom:0;\">\n"
+"      <button class=\"rbtn\" onclick=\"sendCmd('avrcp_reset','1',0,'',function(ok){showToast(ok?'🔄 รีเฟรชปุ่มพวงมาลัย Bluetooth แล้วครับ':'⚠️ ส่งคำสั่งไม่สำเร็จ');})\">🔄 รีเฟรชพวงมาลัย (BT)</button>\n"
+"      <button class=\"rbtn\" onclick=\"sendCmd('force_peeput','1',0,'',function(ok){showToast(ok?'📶 กำลังสลับจับฮอตสปอต PeePuT...':'⚠️ ส่งคำสั่งไม่สำเร็จ');})\">📶 จับฮอตสปอต PeePuT</button>\n"
+"    </div>\n"
 "    <div class=\"hint\" id=\"ipHintBanner\" style=\"margin-top:8px;\">🌐 เข้าผ่าน <b>http://cardash.local</b> หรือเลข IP ตรงของไอแพด (ไม่ต้องมี s หลัง http) ได้ทันที!</div>\n"
 "  </div>\n"
 "</div>\n"
@@ -1654,7 +1658,17 @@ static void handleClientSocket(int clientFd) {
       BOOL autoStart = [params[@"auto"] isEqualToString:@"1"];
       BOOL needStopCam = NO;
       if (action.length > 0) {
-        if ([action isEqualToString:@"yt_lang"] && value.length > 0) {
+        if ([action isEqualToString:@"avrcp_reset"]) {
+          dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            pid_t ch = 0;
+            char *av[] = {(char *)"/usr/bin/killall", (char *)"BTAvrcp", NULL};
+            if (posix_spawn(&ch, "/usr/bin/killall", NULL, NULL, av, NULL) == 0 && ch > 0) {
+              int st = 0; waitpid(ch, &st, 0);
+            }
+          });
+        } else if ([action isEqualToString:@"force_peeput"]) {
+          notify_post("com.codex.trd.network.internet.force");
+        } else if ([action isEqualToString:@"yt_lang"] && value.length > 0) {
           [@{@"lang": value, @"trackId": @"", @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-audio-lang.plist" atomically:YES];
           notify_post("com.codex.trd.youtube.audiolang");
         } else if (([action isEqualToString:@"youtube_search"] || [action isEqualToString:@"youtube_queue"]) && value.length > 0) {
