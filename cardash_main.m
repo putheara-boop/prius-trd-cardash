@@ -4571,11 +4571,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.hidden = NO;
     self.helpPill.frame = CGRectMake(curRx, barY - 5, 66, pillH);
 
-    curRx -= 64;
+    curRx -= 102;
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY - 7, 58, pillH + 4);
-    self.voicePill.layer.cornerRadius = 12;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:20.0];
+    self.voicePill.frame = CGRectMake(curRx, barY - 8, 96, pillH + 8);
+    self.voicePill.layer.cornerRadius = 14;
+    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:24.0];
     [self.view bringSubviewToFront:self.voicePill];
 
     // Balanced 3-Column Layout: Left (264px), Center (432px), Right (272px)
@@ -5174,11 +5174,12 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.frame = CGRectMake(curRx, barY + 4, 68, pillH);
     self.helpPill.layer.cornerRadius = 10;
 
-    curRx -= 60;
+    curRx -= 98;
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY + 2, 54, pillH + 4);
-    self.voicePill.layer.cornerRadius = 12;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:20.0];
+    self.voicePill.frame = CGRectMake(curRx, barY, 92, pillH + 8);
+    self.voicePill.layer.cornerRadius = 14;
+    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:24.0];
+    [self.view bringSubviewToFront:self.voicePill];
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
