@@ -10,6 +10,25 @@
 -(void)carSettings{NSArray *modes=@[@"Auto: day 06:00-18:00",@"Day: manual",@"Night: manual"];NSInteger safeMode=MAX(0,MIN(2,self.displayMode));TRDSettingsMenu *m=[self settingsMenu:@"CAR SETTINGS" message:modes[safeMode]];BOOL gestOff=[[NSUserDefaults standardUserDefaults] boolForKey:@"TRDFrontGestureDisabled"];[m addAction:[TRDSettingAction actionWithTitle:gestOff?@"✋ เซนเซอร์มือกล้องหน้า (ฝั่งคนขับ): OFF (แตะเปิด)":@"✋ เซนเซอร์มือกล้องหน้า (ฝั่งคนขับ): ON (แตะปิด)" style:0 handler:^(TRDSettingAction *a){NSUserDefaults *ug=[NSUserDefaults standardUserDefaults];BOOL nextOff=![ug boolForKey:@"TRDFrontGestureDisabled"];[ug setBool:nextOff forKey:@"TRDFrontGestureDisabled"];[ug synchronize];if(nextOff){[[TRDFrontGestureEngine sharedEngine] stop];[self showGestureToast:@"✋ ปิดเซนเซอร์กล้องหน้าแล้ว"];}else{[[TRDFrontGestureEngine sharedEngine] startIfEnabled];[self showGestureToast:@"✋ เปิดเซนเซอร์มือฝั่งคนขับแล้ว"];}[self carSettings];}]];NSInteger voiceLang=[[NSUserDefaults standardUserDefaults] integerForKey:@"TRDVoiceLanguage"];NSString *voiceTitle=voiceLang==1?@"Greeting voice: ภาษาไทย":(voiceLang==2?@"Greeting voice: Muted (Off)":@"Greeting voice: English (US)");[m addAction:[TRDSettingAction actionWithTitle:voiceTitle style:0 handler:^(TRDSettingAction *a){[self voiceLanguageSettings];}]];[m addAction:[TRDSettingAction actionWithTitle:[NSString stringWithFormat:@"⛽ Fuel (%@): %.2f ฿/L",TRDFuelShortCode([TRDOBDClient sharedClient].selectedFuelTypeIndex),[TRDOBDClient sharedClient].fuelPricePerLiter] style:0 handler:^(TRDSettingAction *a){[self openFuelPriceSettings];}]];[m addAction:[TRDSettingAction actionWithTitle:@"🛡️ Brake & ABS Diagnostics" style:0 handler:^(TRDSettingAction *a){[self openBrakeDiagnosticsMenu];}]];[m addAction:[TRDSettingAction actionWithTitle:@"🔋 Hybrid, Auto Fan & Transaxle Health" style:0 handler:^(TRDSettingAction *a){[self openHybridDiagnosticsMenu];}]];[m addAction:[TRDSettingAction actionWithTitle:@"🔍 สแกน / วิเคราะห์โค้ดไฟโชว์ (OBD2 DTC ไทย)" style:0 handler:^(TRDSettingAction *a){[self openDTCScannerMenu];}]];[m addAction:[TRDSettingAction actionWithTitle:@"🔕 ตั้งเสียงถอยเรือนไมล์ (ติ๊ดเดียว / ต่อเนื่อง)" style:0 handler:^(TRDSettingAction *a){[self openReverseBeepMenu];}]];[m addAction:[TRDSettingAction actionWithTitle:@"📱 เชื่อมต่อมือถือ / ส่ง Google Maps ขึ้นจอรถ" style:0 handler:^(TRDSettingAction *a){[self openMobileCompanionMenu];}]];[m addAction:[TRDSettingAction actionWithTitle:@"🚗 Test Reverse Camera & Beep" style:0 handler:^(TRDSettingAction *a){[[TRDOBDClient sharedClient] toggleTestReverseGear];}]];
  NSUserDefaults *pSet=[NSUserDefaults standardUserDefaults];
  TRDOBDClient *obdSet=[TRDOBDClient sharedClient];
+ double nbVal=[pSet objectForKey:@"TRDNightBrightness"]?[pSet doubleForKey:@"TRDNightBrightness"]:0.08;
+ if(nbVal<0.04 || nbVal>0.30) nbVal=0.08;
+ [m addAction:[TRDSettingAction actionWithTitle:[NSString stringWithFormat:@"🌙 ความสว่างกลางคืน: %.0f%% (แตะสลับ 5/8/12/18%%)", nbVal*100.0] style:0 handler:^(TRDSettingAction *a){
+  double cur=[pSet objectForKey:@"TRDNightBrightness"]?[pSet doubleForKey:@"TRDNightBrightness"]:0.08;
+  double nxt=(cur<0.065)?0.08:((cur<0.10)?0.12:((cur<0.15)?0.18:0.05));
+  [pSet setDouble:nxt forKey:@"TRDNightBrightness"];
+  [pSet synchronize];
+  if(self.nightMode)[UIScreen mainScreen].brightness=(CGFloat)nxt;
+  [self showGestureToast:[NSString stringWithFormat:@"🌙 ตั้งความสว่างกลางคืน %.0f%% แล้ว", nxt*100.0]];
+  [self carSettings];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🔄 รีเฟรชปุ่มพวงมาลัย Bluetooth (1-Tap AVRCP Reset)" style:0 handler:^(TRDSettingAction *a){
+  trd_run_bg("killall BTAvrcp 2>/dev/null");
+  [self showGestureToast:@"🔄 รีเฟรชปุ่มพวงมาลัย Bluetooth เรียบร้อยครับ"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"📶 บังคับจับฮอตสปอต PeePuT ทันที" style:0 handler:^(TRDSettingAction *a){
+  notify_post("com.codex.trd.network.internet.force");
+  [self showGestureToast:@"📶 กำลังสลับไปจับฮอตสปอต PeePuT..."];
+ }]];
  [m addAction:[TRDSettingAction actionWithTitle:obdSet.autoDoorLockEnabled?@"🔒 Auto Door Lock (≥20 km/h): ON":@"🔓 Auto Door Lock (≥20 km/h): OFF" style:0 handler:^(TRDSettingAction *a){
   [obdSet setAutoDoorLockEnabled:!obdSet.autoDoorLockEnabled];
   [self carSettings];
@@ -520,7 +539,10 @@ static void TRDEnqueueCalmSpeech(AVSpeechSynthesizer *synth, NSArray *sentences,
  self.view.userInteractionEnabled=YES;
  self.view.window.userInteractionEnabled=YES;
  NSInteger curHour=[[NSCalendar currentCalendar]component:NSCalendarUnitHour fromDate:[NSDate date]];
- CGFloat target=self.nightMode?((self.displayMode==0 && curHour==18)?.15:.08):.95;
+ NSUserDefaults *bUd=[NSUserDefaults standardUserDefaults];
+ double nbCfg=[bUd objectForKey:@"TRDNightBrightness"]?[bUd doubleForKey:@"TRDNightBrightness"]:0.08;
+ if(nbCfg<0.04 || nbCfg>0.30) nbCfg=0.08;
+ CGFloat target=self.nightMode?((self.displayMode==0 && curHour==18)?MAX(0.15, (CGFloat)nbCfg):(CGFloat)nbCfg):.95;
  [UIScreen mainScreen].brightness=target;
  if(!self.timer || ![self.timer isValid]){
   self.timer=[NSTimer timerWithTimeInterval:1 target:self selector:@selector(update) userInfo:nil repeats:YES];
