@@ -7655,6 +7655,8 @@ static NSUInteger gTRDUpdateTicks=0;
     [[TRDOBDClient sharedClient] ensureConnectedOrScan];
    }
   });
+  // Refresh stale BTAvrcp session on fresh car ignition so steering-wheel Next/Prev always handshakes cleanly
+  trd_run_bg("killall BTAvrcp 2>/dev/null");
   [self restoreDisplayBrightness];
   [self showWelcome];
  }
