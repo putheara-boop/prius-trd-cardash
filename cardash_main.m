@@ -8840,7 +8840,7 @@ static void TRDClassifyTurnInstruction(NSString *inst, NSString **outType, NSStr
  [menu addAction:[TRDSettingAction actionWithTitle:@"▶️ YouTube" style:0 handler:^(TRDSettingAction *a){[self openYouTubeSource];}]];
  [self presentSettingsMenu:menu];
 }
--(void)openSearchMusic{[self browseSource:@"com.legacymusic.app" target:@"search"];}
+-(void)openSearchMusic{notify_post("com.codex.trd.network.internet.force");[self browseSource:@"com.legacymusic.app" target:@"search"];}
 -(NSString *)resolveOfflineAudioPathForVideoId:(NSString *)vId{
  if(!vId.length)return nil;
  NSFileManager *fm=[NSFileManager defaultManager];
@@ -9853,12 +9853,14 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   [sess setMode:AVAudioSessionModeDefault error:nil];
   [sess setActive:YES error:nil];
 
-  if(!self.speechRecognizer){
+  // Always ensure hotspot PeePuT is active & recreate SFSpeechRecognizer if iOS 12 cached stale isAvailable=NO after camera Wi-Fi
+  notify_post("com.codex.trd.network.internet.force");
+  if(!self.speechRecognizer || !self.speechRecognizer.isAvailable){
    self.speechRecognizer = [[SFSpeechRecognizer alloc]initWithLocale:[NSLocale localeWithLocaleIdentifier:@"th-TH"]];
   }
-  if(!self.speechRecognizer || !self.speechRecognizer.isAvailable){
+  if(!self.speechRecognizer){
    [self stopVoiceListeningAndExecute:NO];
-   [self showVoiceToast:@"⚠️ สั่งเสียงต้องเชื่อมต่อเน็ต Hotspot ก่อนครับ" color:[UIColor colorWithRed:1.0 green:0.65 blue:0.20 alpha:1.0] autoHide:3.5];
+   [self showVoiceToast:@"⚠️ ระบบสั่งเสียงยังไม่พร้อมครับ" color:[UIColor colorWithRed:1.0 green:0.65 blue:0.20 alpha:1.0] autoHide:2.5];
    return;
   }
 
