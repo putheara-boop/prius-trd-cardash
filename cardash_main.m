@@ -1026,8 +1026,19 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
  if(self.kmh<=1.0 && (rpm>100 || fabs(hvCurrent)>0.8)){
   double step = MAX(0.05, MIN(0.40, dt)) * 0.72;
   self.xrayOverlay.flowPhase = fmod(self.xrayOverlay.flowPhase + step, 1.0);
+  [self.xrayOverlay setNeedsDisplay];
+ }else if(self.kmh>1.0){
+  [self.xrayOverlay setNeedsDisplay];
+ }else{
+  // Parked & idle: only redraw X-ray overlay when telemetry actually changes to save A7 CPU/heat
+  static NSInteger sLastIdleRpm=-1, sLastIdleSoc10=-1;
+  static BOOL sLastIdleBrake=NO;
+  NSInteger soc10=(NSInteger)llround(hvSOC*10.0);
+  if(rpm!=sLastIdleRpm || soc10!=sLastIdleSoc10 || isBraking!=sLastIdleBrake){
+   sLastIdleRpm=rpm; sLastIdleSoc10=soc10; sLastIdleBrake=isBraking;
+   [self.xrayOverlay setNeedsDisplay];
+  }
  }
- [self.xrayOverlay setNeedsDisplay];
 }
 -(void)startRotation{}
 -(void)spin{

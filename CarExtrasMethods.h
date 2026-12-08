@@ -524,7 +524,7 @@ static void TRDEnqueueCalmSpeech(AVSpeechSynthesizer *synth, NSArray *sentences,
  [UIScreen mainScreen].brightness=target;
  if(!self.timer || ![self.timer isValid]){
   self.timer=[NSTimer timerWithTimeInterval:1 target:self selector:@selector(update) userInfo:nil repeats:YES];
-  self.timer.tolerance=.1;
+  self.timer.tolerance=.25;
   [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes];
  }
  [self startGPS];
