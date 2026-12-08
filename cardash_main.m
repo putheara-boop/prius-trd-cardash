@@ -4533,28 +4533,30 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPill];
     }
     connPill.hidden = NO;
-    connPill.frame = CGRectMake(206, barY - 5, 208, 34);
+    connPill.frame = CGRectMake(196, barY - 5, 186, 34);
     [self.view bringSubviewToFront:connPill];
 
-    // Center Clock in Header (Balanced)
+    // Center Clock in Header (Balanced, zero overlap with mic button)
     self.clock.hidden = NO;
-    self.clock.frame = CGRectMake(424, barY, 76, 24);
+    self.clock.frame = CGRectMake(388, barY, 68, 24);
     self.clock.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:20] ?: [UIFont boldSystemFontOfSize:20];
     self.clock.textColor = [UIColor whiteColor];
     self.clock.textAlignment = NSTextAlignmentCenter;
     self.date.hidden = YES;
 
-    // Right Pills: Help, Day/Night, OBD2, Live 12V
+    // Right Pills: All uniform height (34pt) & aligned on barY - 5
     CGFloat curRx = w - 18;
     CGFloat pillH = 34;
-    curRx -= 118;
+    curRx -= 112;
     self.thaiVoicePill.hidden = NO;
-    self.thaiVoicePill.frame = CGRectMake(curRx, barY - 5, 118, pillH);
+    self.thaiVoicePill.frame = CGRectMake(curRx, barY - 5, 112, pillH);
+    self.thaiVoicePill.layer.cornerRadius = 10;
     [self updateDrive12VPill];
 
-    curRx -= 136;
+    curRx -= 130;
     self.obdStatusPill.hidden = NO;
-    self.obdStatusPill.frame = CGRectMake(curRx, barY - 5, 130, pillH);
+    self.obdStatusPill.frame = CGRectMake(curRx, barY - 5, 124, pillH);
+    self.obdStatusPill.layer.cornerRadius = 10;
     BOOL obdLiveNow = [TRDOBDClient sharedClient].isConnected;
     UIColor *obdTint = obdLiveNow ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
     [self.obdStatusPill setImage:TRDAutoVectorIcon(1, 16.0, obdTint) forState:UIControlStateNormal];
@@ -4562,20 +4564,22 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.obdStatusPill setTitle:(obdLiveNow ? @"OBD2 LIVE" : @"OBD2 SCAN") forState:UIControlStateNormal];
     [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
 
-    curRx -= 100;
+    curRx -= 98;
     self.dayNightPill.hidden = NO;
-    self.dayNightPill.frame = CGRectMake(curRx, barY - 5, 94, pillH);
+    self.dayNightPill.frame = CGRectMake(curRx, barY - 5, 92, pillH);
+    self.dayNightPill.layer.cornerRadius = 10;
     [self.dayNightPill setTitle:self.nightMode?@"🌙 กลางคืน":@"☀️ กลางวัน" forState:UIControlStateNormal];
 
-    curRx -= 72;
+    curRx -= 70;
     self.helpPill.hidden = NO;
-    self.helpPill.frame = CGRectMake(curRx, barY - 5, 66, pillH);
+    self.helpPill.frame = CGRectMake(curRx, barY - 5, 64, pillH);
+    self.helpPill.layer.cornerRadius = 10;
 
-    curRx -= 102;
+    curRx -= 96;
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY - 8, 96, pillH + 8);
-    self.voicePill.layer.cornerRadius = 14;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:24.0];
+    self.voicePill.frame = CGRectMake(curRx, barY - 5, 90, pillH);
+    self.voicePill.layer.cornerRadius = 10;
+    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
     [self.view bringSubviewToFront:self.voicePill];
 
     // Balanced 3-Column Layout: Left (264px), Center (432px), Right (272px)
@@ -5174,11 +5178,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.frame = CGRectMake(curRx, barY + 4, 68, pillH);
     self.helpPill.layer.cornerRadius = 10;
 
-    curRx -= 98;
+    curRx -= 94;
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY, 92, pillH + 8);
-    self.voicePill.layer.cornerRadius = 14;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:24.0];
+    self.voicePill.frame = CGRectMake(curRx, barY + 4, 88, pillH);
+    self.voicePill.layer.cornerRadius = 10;
+    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
     [self.view bringSubviewToFront:self.voicePill];
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
