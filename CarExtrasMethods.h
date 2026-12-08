@@ -519,7 +519,8 @@ static void TRDEnqueueCalmSpeech(AVSpeechSynthesizer *synth, NSArray *sentences,
  while([UIApplication sharedApplication].isIgnoringInteractionEvents)[[UIApplication sharedApplication] endIgnoringInteractionEvents];
  self.view.userInteractionEnabled=YES;
  self.view.window.userInteractionEnabled=YES;
- CGFloat target=self.nightMode?.25:.85;
+ NSInteger curHour=[[NSCalendar currentCalendar]component:NSCalendarUnitHour fromDate:[NSDate date]];
+ CGFloat target=self.nightMode?((self.displayMode==0 && curHour==18)?.15:.08):.95;
  [UIScreen mainScreen].brightness=target;
  if(!self.timer || ![self.timer isValid]){
   self.timer=[NSTimer timerWithTimeInterval:1 target:self selector:@selector(update) userInfo:nil repeats:YES];

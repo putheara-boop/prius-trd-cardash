@@ -5801,6 +5801,14 @@ static NSUInteger gTRDUpdateTicks=0;
 
 -(void)update{
   gTRDUpdateTicks++;
+  if(self.displayMode==0 && (gTRDUpdateTicks % 30 == 1)){
+    static NSInteger sLastAutoBrightHour=-1;
+    NSInteger curHr=[[NSCalendar currentCalendar]component:NSCalendarUnitHour fromDate:[NSDate date]];
+    if(curHr!=sLastAutoBrightHour){
+      sLastAutoBrightHour=curHr;
+      [self applyDisplaySchedule];
+    }
+  }
   if(self.featureExplanationBanner && gTRDFeatureBannerShownAt>0 && ([NSProcessInfo processInfo].systemUptime-gTRDFeatureBannerShownAt)>9.0)[self hideFeatureExplanation];
   if([UIApplication sharedApplication].applicationState==UIApplicationStateActive){
     while([UIApplication sharedApplication].isIgnoringInteractionEvents)[[UIApplication sharedApplication] endIgnoringInteractionEvents];
@@ -6429,8 +6437,8 @@ static NSUInteger gTRDUpdateTicks=0;
 -(void)toggleDrive{if(self.welcome)[self hideWelcome];if(self.tripSummaryCard){[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideTripSummary) object:nil];[self.tripSummaryCard removeFromSuperview];self.tripSummaryCard=nil;}[self.settingsSheet dismiss];self.mapContainer.hidden=YES;self.tripMode=NO;self.mapMode=NO;self.carplayMode=NO;self.carplayGridMode=NO;if(self.driveMode){self.autoDriveSuppressed=YES;self.movingSince=nil;self.manualDriveActive=NO;[self.driveCar stop];}else{TRDOBDClient *obdCur=[TRDOBDClient sharedClient];BOOL obdOk=(obdCur.isConnected&&obdCur.obdInitialized);double curSpd=obdOk?MAX(0.0,obdCur.currentSpeedKmh):((self.fix&&self.fix.speed>=0)?(self.fix.speed*3.6):0);self.manualDriveActive=(curSpd<15.0);}self.driveMode=!self.driveMode;self.musicMode=NO;self.focused=NO;self.returnTap.enabled=NO;[self.driveButton setTitle:self.driveMode?@"‹ DASHBOARD":@"DRIVE MODE" forState:UIControlStateNormal];[self.view setNeedsLayout];}
 -(void)toggleNight{
  NSUserDefaults *prefs=[NSUserDefaults standardUserDefaults];
- if(!self.nightMode){CGFloat observed=[UIScreen mainScreen].brightness;if(observed>=.15)self.dayBrightness=observed;if(self.dayBrightness<.15)self.dayBrightness=.6;[prefs setDouble:self.dayBrightness forKey:@"dayBrightness"];[UIScreen mainScreen].brightness=MIN(self.dayBrightness,.12);self.nightMode=YES;}
- else{[UIScreen mainScreen].brightness=MAX(.25,MIN(1,self.dayBrightness));self.nightMode=NO;}
+ if(!self.nightMode){self.dayBrightness=.95;[prefs setDouble:self.dayBrightness forKey:@"dayBrightness"];[UIScreen mainScreen].brightness=.08;self.nightMode=YES;}
+ else{[UIScreen mainScreen].brightness=.95;self.nightMode=NO;}
  [prefs setBool:self.nightMode forKey:@"nightMode"];[prefs synchronize];TRDLowLight=self.nightMode;[self applyTheme];[self.nightButton setTitle:self.nightMode?@"DAY MODE":@"NIGHT MODE" forState:UIControlStateNormal];[self syncMapAppearance:NO];
  if(self.homeCarLightBeams){self.homeCarLightBeams.hidden=YES;[self.homeCarLightBeams setNeedsDisplay];}
  if(self.driveCar&&self.driveCar.lightBeams){self.driveCar.lightBeams.hidden=YES;[self.driveCar.lightBeams setNeedsDisplay];}
