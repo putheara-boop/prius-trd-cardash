@@ -3104,9 +3104,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
 }
 
 -(double)estimatedRangeKmForFuelLiters:(double)fuelL{
-  // Full accuracy vs Prius MFD above 9L; smoothly reserve up to 1.5L sump below 9L so near-empty warnings stay safe.
-  double deadSump = (fuelL >= 9.0) ? 0.0 : ((fuelL <= 5.0) ? 1.5 : ((9.0 - fuelL) * (1.5 / 4.0)));
-  double usableL = MAX(0.0, fuelL - deadSump);
+  // Match Prius Gen 3 MFD Cruising Range by subtracting ~6.5L reserve tank buffer
+  double usableL = MAX(0.0, fuelL - 6.5);
   return MAX(0.0, usableL * [self effectiveFuelKmPerL]);
 }
 
