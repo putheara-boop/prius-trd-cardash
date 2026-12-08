@@ -7558,6 +7558,15 @@ static NSUInteger gTRDUpdateTicks=0;
    Dashboard *strongSelf=weakSelf;
    if(!strongSelf || gen!=strongSelf.unplugCheckGeneration)return;
    if([UIDevice currentDevice].batteryState!=UIDeviceBatteryStateUnplugged)return;
+   // Do NOT end session, reset trip, or re-arm Welcome if the car is still moving or in D/R/N/B (e.g., loose charger cable while driving)
+   TRDOBDClient *obd=[TRDOBDClient sharedClient];
+   double gpsKmh=(strongSelf.gps.location && strongSelf.gps.location.speed>=0)?(strongSelf.gps.location.speed*3.6):0.0;
+   double spd=(obd.isConnected && obd.obdInitialized)?MAX(0.0,obd.currentSpeedKmh):gpsKmh;
+   BOOL inNonParkGear=(obd.isConnected && obd.currentGear.length && ![obd.currentGear isEqualToString:@"P"]);
+   if(spd>=2.0 || inNonParkGear){
+    [strongSelf logNavigation:@"power unplugged ignored while driving"];
+    return;
+   }
    // Confirmed unplug: immediately stop background GPS/BLE & idleTimerDisabled, clean caches safely, show trip summary
    if(strongSelf.trip.meters >= 100.0){
     notify_post("com.codex.trd.telegram.park");

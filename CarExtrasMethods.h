@@ -460,9 +460,17 @@ static void TRDEnqueueCalmSpeech(AVSpeechSynthesizer *synth, NSArray *sentences,
 
 -(void)showWelcome{
  if(self.welcome) return;
+ // Never interrupt active driving, non-Park gear, active trip, or Drive/Map/CarPlay mode
+ TRDOBDClient *obd = [TRDOBDClient sharedClient];
+ double gpsKmh = (self.gps.location && self.gps.location.speed >= 0) ? (self.gps.location.speed * 3.6) : 0.0;
+ double spd = (obd.isConnected && obd.obdInitialized) ? MAX(0.0, obd.currentSpeedKmh) : gpsKmh;
+ if(spd >= 2.0) return;
+ if(obd.isConnected && obd.currentGear.length && ![obd.currentGear isEqualToString:@"P"]) return;
+ if(self.driveMode || self.mapMode || self.carplayMode) return;
+ if(self.trip && self.trip.meters >= 100.0) return;
  static NSTimeInterval lastWelcomeTime = 0;
  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
- if(lastWelcomeTime > 0 && (now - lastWelcomeTime < 15.0)) return;
+ if(lastWelcomeTime > 0 && (now - lastWelcomeTime < 600.0)) return;
  lastWelcomeTime = now;
  [self showWelcomeWaitingForCar:NO];
 }
