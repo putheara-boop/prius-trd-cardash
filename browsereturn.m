@@ -722,10 +722,51 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
     void (^doneBlk)(id, id, id, NSError *) = ^(id asset, id srcId, id fmt, NSError *err){
      dispatch_async(dispatch_get_main_queue(), ^{
       if(asset && pb){
+       NSUInteger vTrk = [asset isKindOfClass:[AVAsset class]] ? [[(AVAsset *)asset tracksWithMediaType:AVMediaTypeVideo] count] : 0;
+       NSUInteger aTrk = [asset isKindOfClass:[AVAsset class]] ? [[(AVAsset *)asset tracksWithMediaType:AVMediaTypeAudio] count] : 0;
        ((void(*)(id,SEL,id,id,id,id))objc_msgSend)(pb, @selector(switchToAsset:sourceIdentifier:format:completion:), asset, srcId ?: @"adaptive", fmt ?: targetFmt, ^(BOOL ok, NSError *swErr){
         dispatch_async(dispatch_get_main_queue(), ^{
-         id pl = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
-         if([pl isKindOfClass:[AVPlayer class]]) [(AVPlayer *)pl play];
+         @try {
+          UIViewController *curPvc = TRDFindActiveYTPlayerVC() ?: pvc;
+          UIView *holder = nil;
+          @try { holder = [curPvc valueForKey:@"_videoHolder"]; } @catch(NSException *e){}
+          if(!holder){ @try { holder = [curPvc valueForKey:@"_playerContainer"]; } @catch(NSException *e){} }
+          if(holder){
+           holder.hidden = NO;
+           holder.alpha = 1.0;
+           if([pb respondsToSelector:@selector(attachLayerTo:)]){
+            ((void(*)(id,SEL,id))objc_msgSend)(pb, @selector(attachLayerTo:), holder);
+           }
+           AVPlayer *pl = [pb respondsToSelector:@selector(player)] ? (AVPlayer *)[pb player] : nil;
+           AVPlayerLayer *pLayer = nil;
+           @try { pLayer = [pb valueForKey:@"_layer"]; } @catch(NSException *e){}
+           if(pLayer && [pLayer isKindOfClass:[AVPlayerLayer class]]){
+            if(pl && pLayer.player != pl) pLayer.player = pl;
+            pLayer.hidden = NO;
+            pLayer.opacity = 1.0;
+            if(pLayer.superlayer != holder.layer){
+             [holder.layer insertSublayer:pLayer atIndex:0];
+            }
+            pLayer.frame = holder.bounds;
+            pLayer.videoGravity = AVLayerVideoGravityResizeAspect;
+           }
+           // Hide poster/spinner/error overlays that block the video surface
+           for(NSString *k in @[@"_posterView", @"_errorLabel", @"_spinner"]){
+            @try {
+             id ov = [curPvc valueForKey:k];
+             if([ov isKindOfClass:[UIActivityIndicatorView class]]) [(UIActivityIndicatorView *)ov stopAnimating];
+             if([ov isKindOfClass:[UIView class]]) ((UIView *)ov).hidden = YES;
+            } @catch(NSException *e){}
+           }
+           NSString *dbg = [NSString stringWithFormat:@"[%@] attachOK ok=%d vTrk=%lu aTrk=%lu holder=%@ pLayer=%@ super=%d bounds=%@\n",
+                            [NSDate date], ok, (unsigned long)vTrk, (unsigned long)aTrk,
+                            NSStringFromClass([holder class]), pLayer ? @"YES" : @"NO",
+                            (pLayer && pLayer.superlayer == holder.layer), NSStringFromCGRect(holder.bounds)];
+           [dbg writeToFile:@"/var/mobile/codex-car/yt-player-fix.log" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+          }
+          id pl = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
+          if([pl isKindOfClass:[AVPlayer class]]) [(AVPlayer *)pl play];
+         } @catch(NSException *ex){}
         });
        });
       }
