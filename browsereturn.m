@@ -744,8 +744,13 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
             if(pl && pLayer.player != pl) pLayer.player = pl;
             pLayer.hidden = NO;
             pLayer.opacity = 1.0;
-            if(pLayer.superlayer != holder.layer){
-             [holder.layer insertSublayer:pLayer atIndex:0];
+            [pLayer removeFromSuperlayer];
+            UIView *ctrlV = nil;
+            @try { ctrlV = [curPvc valueForKey:@"_controls"]; } @catch(NSException *e){}
+            if(ctrlV && [ctrlV isKindOfClass:[UIView class]] && ctrlV.superview == holder){
+             [holder.layer insertSublayer:pLayer below:ctrlV.layer];
+            } else {
+             [holder.layer addSublayer:pLayer];
             }
             pLayer.frame = holder.bounds;
             pLayer.videoGravity = AVLayerVideoGravityResizeAspect;
@@ -758,14 +763,9 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
              if([ov isKindOfClass:[UIView class]]) ((UIView *)ov).hidden = YES;
             } @catch(NSException *e){}
            }
-           NSString *dbg = [NSString stringWithFormat:@"[%@] attachOK ok=%d vTrk=%lu aTrk=%lu holder=%@ pLayer=%@ super=%d bounds=%@\n",
-                            [NSDate date], ok, (unsigned long)vTrk, (unsigned long)aTrk,
-                            NSStringFromClass([holder class]), pLayer ? @"YES" : @"NO",
-                            (pLayer && pLayer.superlayer == holder.layer), NSStringFromCGRect(holder.bounds)];
-           [dbg writeToFile:@"/var/mobile/codex-car/yt-player-fix.log" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+           id plObj = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
+           if([plObj isKindOfClass:[AVPlayer class]]) [(AVPlayer *)plObj play];
           }
-          id pl = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
-          if([pl isKindOfClass:[AVPlayer class]]) [(AVPlayer *)pl play];
          } @catch(NSException *ex){}
         });
        });
