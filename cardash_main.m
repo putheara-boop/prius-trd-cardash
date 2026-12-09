@@ -5413,24 +5413,24 @@ static NSUInteger gTRDUpdateTicks=0;
     self.rearBatteryBox.layer.cornerRadius = 10;
 
     self.carImage.hidden = NO;
-    self.carImage.frame = CGRectMake(centerX + 14, topY + 82, 320, 160);
+    self.carImage.frame = CGRectMake(centerX + 14, topY + 78, 316, 152);
     self.homeCarLightBeams.frame = self.carImage.frame;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
 
     self.doorDiagramView.hidden = NO;
-    CGRect doorTarget = CGRectMake(centerX + centerW - 140, topY + 94, 128, 144);
+    CGRect doorTarget = CGRectMake(centerX + centerW - 126, topY + 96, 114, 126);
     if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
       self.doorDiagramView.frame = doorTarget;
       [self.doorDiagramView setNeedsDisplay];
     }
 
     self.flowBeamLine.hidden = NO;
-    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 243, centerW - 48, 2);
+    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 232, centerW - 48, 2);
     UIView *rDot = [self.flowBeamLine viewWithTag:831];
     if (rDot) rDot.frame = CGRectMake(centerW - 48 - 10, -4, 10, 10);
 
     self.compassLabel.hidden = NO;
-    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 248, centerW - 24, 22);
+    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 237, centerW - 24, 22);
     // Shared labels must shed the Drive card decoration on return to Home.
     self.compassLabel.layer.cornerRadius = 0;
     self.compassLabel.layer.borderWidth = 0;
