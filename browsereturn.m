@@ -641,12 +641,173 @@ static void TRDSwitchLiveYTAudioNow(BOOL userInitiated){
  });
 }
 
+static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag);
+static void (*orig_YTApi_watchCompletion)(id, SEL, NSString *, id) = NULL;
+static NSMutableDictionary *gTRDLastWatchByVid = nil;
+
+static NSString *gTRDLastAdaptiveKickVid = nil;
+static NSTimeInterval gTRDLastAdaptiveKickAt = 0;
+
+static void Hook_YTApi_watchCompletion(id self, SEL _cmd, NSString *videoId, void (^completion)(id, NSError *)){
+ if(!orig_YTApi_watchCompletion) return;
+ NSString *vidCopy = [videoId copy] ?: @"";
+ void (^wrapped)(id, NSError *) = ^(id w, NSError *err){
+  if(!w && err && vidCopy.length > 0){
+   id rescued = gTRDLastWatchByVid[vidCopy];
+   Class qmCls = NSClassFromString(@"YTQualityManager");
+   NSArray *pl = (rescued && qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:rescued] : nil;
+   if(rescued && pl.count > 0){
+    if(completion) completion(rescued, nil);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+     UIViewController *pvc = TRDFindActiveYTPlayerVC();
+     TRDKickAdaptiveIfNoProgressive(pvc, rescued, "rescuedWatch");
+    });
+    return;
+   }
+  }
+  if(completion) completion(w, err);
+ };
+ orig_YTApi_watchCompletion(self, _cmd, videoId, wrapped);
+}
+
+static void (*orig_YTPlayer_showWatch)(id, SEL, id) = NULL;
+static void (*orig_YTPlayer_startWatch)(id, SEL, id) = NULL;
+
+static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag){
+ if(!pvc || !watch) return;
+ NSArray *fmts = [watch respondsToSelector:@selector(formats)] ? [watch formats] : nil;
+ NSInteger pCnt = 0;
+ for(id f in fmts){ if([f respondsToSelector:@selector(progressive)] && [f progressive]) pCnt++; }
+ id hls = [watch respondsToSelector:@selector(hlsURL)] ? [watch performSelector:@selector(hlsURL)] : nil;
+ if(pCnt > 0 || hls != nil) return;
+
+ Class qmCls = NSClassFromString(@"YTQualityManager");
+ NSArray *playable = (qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:watch] : nil;
+ id targetFmt = nil;
+ for(NSNumber *prefH in @[@480, @360, @720, @240]){
+  for(id vf in playable){
+   if([vf respondsToSelector:@selector(progressive)] && [vf progressive]) continue;
+   NSString *codec = ([vf respondsToSelector:@selector(codec)] && [[vf codec] isKindOfClass:[NSString class]]) ? [[vf codec] lowercaseString] : @"";
+   NSString *mime = ([vf respondsToSelector:@selector(mimeType)] && [[vf mimeType] isKindOfClass:[NSString class]]) ? [[vf mimeType] lowercaseString] : @"";
+   if(codec.length > 0 && ![codec hasPrefix:@"avc1"] && ![mime containsString:@"video/mp4"]) continue;
+   NSInteger h = [vf respondsToSelector:@selector(height)] ? [vf height] : 0;
+   if(h == prefH.integerValue){ targetFmt = vf; break; }
+  }
+  if(targetFmt) break;
+ }
+ if(!targetFmt && playable.count > 0) targetFmt = playable.firstObject;
+
+ NSString *vid = ([watch respondsToSelector:@selector(videoId)] && [[watch videoId] isKindOfClass:[NSString class]]) ? [watch videoId] : @"?";
+ NSTimeInterval nowKick = [NSProcessInfo processInfo].systemUptime;
+ if(gTRDLastAdaptiveKickVid && [gTRDLastAdaptiveKickVid isEqualToString:vid] && (nowKick - gTRDLastAdaptiveKickAt) < 4.0) return;
+ gTRDLastAdaptiveKickVid = [vid copy];
+ gTRDLastAdaptiveKickAt = nowKick;
+
+ if(!targetFmt) return;
+ dispatch_async(dispatch_get_main_queue(), ^{
+  @try {
+   TRDShowYTToast(@"⚡ กำลังโหลดสตรีม H.264+AAC (Adaptive)...");
+   id pb = [NSClassFromString(@"YTPlayback") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTPlayback") shared] : nil;
+   id qm = [NSClassFromString(@"YTQualityManager") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTQualityManager") shared] : nil;
+   id se = [NSClassFromString(@"YTStreamingEngine") respondsToSelector:@selector(shared)] ? [NSClassFromString(@"YTStreamingEngine") shared] : nil;
+   id errLbl = nil;
+   @try { errLbl = [pvc valueForKey:@"_errorLabel"]; } @catch(NSException *e){}
+   if([errLbl isKindOfClass:[UIView class]]) ((UIView *)errLbl).hidden = YES;
+
+   SEL prepSel = @selector(prepareFormat:forWatch:progress:completion:);
+   id prepHost = ([qm respondsToSelector:prepSel]) ? qm : (([se respondsToSelector:prepSel]) ? se : nil);
+   BOOL pbHasSwitch = [pb respondsToSelector:@selector(switchToAsset:sourceIdentifier:format:completion:)];
+   if(prepHost && pbHasSwitch){
+    void (^progBlk)(double) = ^(double p){};
+    void (^doneBlk)(id, id, id, NSError *) = ^(id asset, id srcId, id fmt, NSError *err){
+     dispatch_async(dispatch_get_main_queue(), ^{
+      if(asset && pb){
+       ((void(*)(id,SEL,id,id,id,id))objc_msgSend)(pb, @selector(switchToAsset:sourceIdentifier:format:completion:), asset, srcId ?: @"adaptive", fmt ?: targetFmt, ^(BOOL ok, NSError *swErr){
+        dispatch_async(dispatch_get_main_queue(), ^{
+         id pl = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
+         if([pl isKindOfClass:[AVPlayer class]]) [(AVPlayer *)pl play];
+        });
+       });
+      }
+     });
+    };
+    ((void(*)(id,SEL,id,id,id,id))objc_msgSend)(prepHost, prepSel, targetFmt, watch, progBlk, doneBlk);
+   } else if([pvc respondsToSelector:@selector(selectQualityFormat:)]){
+    [pvc selectQualityFormat:targetFmt];
+   }
+  } @catch(NSException *ex){}
+ });
+}
+
+static void Hook_YTPlayer_showWatch(id self, SEL _cmd, id watch){
+ if(orig_YTPlayer_showWatch) orig_YTPlayer_showWatch(self, _cmd, watch);
+ TRDKickAdaptiveIfNoProgressive(self, watch, "showWatch");
+}
+
+static void Hook_YTPlayer_startWatch(id self, SEL _cmd, id watch){
+ if(orig_YTPlayer_startWatch) orig_YTPlayer_startWatch(self, _cmd, watch);
+ TRDKickAdaptiveIfNoProgressive(self, watch, "startWatch");
+}
+
+static id (*orig_YTHTTPSession_dataTask)(id, SEL, NSURLRequest *, id) = NULL;
+static id (*orig_NSURLSession_dataTask)(id, SEL, NSURLRequest *, id) = NULL;
+
+static NSURLRequest *TRDRewriteYTPlayerRequest(NSURLRequest *req){
+ if(!req || !req.URL) return req;
+ NSString *urlStr = req.URL.absoluteString ?: @"";
+ if(![urlStr containsString:@"/youtubei/v1/player"] || req.HTTPBody.length < 10) return req;
+ NSError *jErr = nil;
+ id obj = [NSJSONSerialization JSONObjectWithData:req.HTTPBody options:NSJSONReadingMutableContainers error:&jErr];
+ if(jErr || ![obj isKindOfClass:[NSMutableDictionary class]]) return req;
+ NSMutableDictionary *root = (NSMutableDictionary *)obj;
+ NSMutableDictionary *ctx = [root[@"context"] isKindOfClass:[NSMutableDictionary class]] ? root[@"context"] : nil;
+ NSMutableDictionary *cli = [ctx[@"client"] isKindOfClass:[NSMutableDictionary class]] ? ctx[@"client"] : nil;
+ NSString *cName = [cli[@"clientName"] isKindOfClass:[NSString class]] ? cli[@"clientName"] : @"";
+ if(![cName isEqualToString:@"ANDROID_VR"]) return req;
+
+ cli[@"clientName"] = @"ANDROID";
+ cli[@"clientVersion"] = @"20.10.38";
+ cli[@"osName"] = @"Android";
+ cli[@"osVersion"] = @"14";
+ cli[@"androidSdkVersion"] = @34;
+ [cli removeObjectForKey:@"deviceMake"];
+ [cli removeObjectForKey:@"deviceModel"];
+ [cli removeObjectForKey:@"clientFormFactor"];
+ NSData *newBody = [NSJSONSerialization dataWithJSONObject:root options:0 error:nil];
+ if(!newBody.length) return req;
+
+ NSMutableURLRequest *mut = [req mutableCopy];
+ mut.HTTPBody = newBody;
+ [mut setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
+ [mut setValue:@"3" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+ [mut setValue:@"20.10.38" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+ [mut setValue:[NSString stringWithFormat:@"%lu", (unsigned long)newBody.length] forHTTPHeaderField:@"Content-Length"];
+ return mut;
+}
+
+static id Hook_YTHTTPSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id completion){
+ NSURLRequest *patched = TRDRewriteYTPlayerRequest(req);
+ return orig_YTHTTPSession_dataTask ? orig_YTHTTPSession_dataTask(self, _cmd, patched, completion) : nil;
+}
+
+static id Hook_NSURLSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id completion){
+ NSURLRequest *patched = TRDRewriteYTPlayerRequest(req);
+ return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, patched, completion) : nil;
+}
+
 static void Hook_YTWatch_setFormats(id self, SEL _cmd, NSArray *formats){
  if(formats.count > 0){
   TRDSnapshotOrigAudioFlags(formats);
   objc_setAssociatedObject(self, kTRDRawFormatsKey, [formats copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   BOOL matchedNonOrig = NO;
   TRDApplyAudioPrefToWatch(self, &matchedNonOrig);
+  {
+   NSString *vid = ([self respondsToSelector:@selector(videoId)] && [[self videoId] isKindOfClass:[NSString class]]) ? [self videoId] : @"?";
+   if(vid.length > 1){
+    if(!gTRDLastWatchByVid) gTRDLastWatchByVid = [NSMutableDictionary dictionary];
+    gTRDLastWatchByVid[vid] = self;
+   }
+  }
   if(matchedNonOrig){
    NSString *vid = ([self respondsToSelector:@selector(videoId)] && [[self videoId] isKindOfClass:[NSString class]]) ? [self videoId] : @"";
    NSString *already = objc_getAssociatedObject(self, kTRDAutoSwitchedVidKey);
@@ -844,7 +1005,11 @@ static void AutoSeek(id obj,SEL sel,double seconds){if(!TRDAutoStarting)TRDManua
 static void(*oldToggle)(id,SEL);
 static void NinjaToggle(id obj,SEL sel){oldToggle(obj,sel);}
 static void(*oldYT)(id,SEL,id,double);
-static void YouTube(id obj,SEL sel,id watch,double at){gYTPlaybackInstance=obj;oldYT(obj,sel,watch,at);[TRDRoadAudio install];[TRDFloatingHome installIfNeeded];[@{@"bundle":@"com.himais0giiiin.ytnine",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];}
+static void YouTube(id obj,SEL sel,id watch,double at){
+ gYTPlaybackInstance=obj;
+ oldYT(obj,sel,watch,at);
+ [TRDRoadAudio install];[TRDFloatingHome installIfNeeded];[@{@"bundle":@"com.himais0giiiin.ytnine",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];
+}
 static void(*oldPod)(id,SEL,NSInteger);
 static void Podcast(id obj,SEL sel,NSInteger index){oldPod(obj,sel,index);[TRDBrowseReturn selected:obj];}
 static BOOL TypeIs(const char *allowed,char value){for(const char *p=allowed;*p;p++)if(*p==value)return YES;return NO;}
@@ -1469,6 +1634,33 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   Method mMenuItems = class_getInstanceMethod(NSClassFromString(@"YTMenuSheetController"), @selector(setItems:));
   if(mMenuItems){
    orig_YTMenuSheet_setItems = (void (*)(id, SEL, NSArray *))method_setImplementation(mMenuItems, (IMP)Hook_YTMenuSheet_setItems);
+  }
+  // Enable adaptive H.264+AAC playback in YTNine so videos without progressive itag=18 (prog=0) play cleanly!
+  NSUserDefaults *ytUd = [NSUserDefaults standardUserDefaults];
+  if(![ytUd boolForKey:@"YTNineAllowAdaptiveQuality"]){
+   [ytUd setBool:YES forKey:@"YTNineAllowAdaptiveQuality"];
+   [ytUd synchronize];
+  }
+  Method mApiWatch = class_getInstanceMethod(NSClassFromString(@"YTApi"), @selector(watch:completion:));
+  if(mApiWatch){
+   orig_YTApi_watchCompletion = (void (*)(id, SEL, NSString *, id))method_setImplementation(mApiWatch, (IMP)Hook_YTApi_watchCompletion);
+  }
+  Method mShowW = class_getInstanceMethod(NSClassFromString(@"YTPlayerViewController"), @selector(showWatch:));
+  if(mShowW){
+   orig_YTPlayer_showWatch = (void (*)(id, SEL, id))method_setImplementation(mShowW, (IMP)Hook_YTPlayer_showWatch);
+  }
+  Method mStartW = class_getInstanceMethod(NSClassFromString(@"YTPlayerViewController"), @selector(startWatch:));
+  if(mStartW){
+   orig_YTPlayer_startWatch = (void (*)(id, SEL, id))method_setImplementation(mStartW, (IMP)Hook_YTPlayer_startWatch);
+  }
+  Method mYTHttp = class_getInstanceMethod(NSClassFromString(@"YTHTTPSession"), @selector(dataTaskWithRequest:completion:));
+  if(mYTHttp){
+   orig_YTHTTPSession_dataTask = (id (*)(id, SEL, NSURLRequest *, id))method_setImplementation(mYTHttp, (IMP)Hook_YTHTTPSession_dataTask);
+  }
+  Class sessCls = [[NSURLSession sharedSession] class] ?: [NSURLSession class];
+  Method mNSUrl = class_getInstanceMethod(sessCls, @selector(dataTaskWithRequest:completionHandler:));
+  if(mNSUrl){
+   orig_NSURLSession_dataTask = (id (*)(id, SEL, NSURLRequest *, id))method_setImplementation(mNSUrl, (IMP)Hook_NSURLSession_dataTask);
   }
   dispatch_async(dispatch_get_main_queue(),^{[TRDRoadAudio install];});
   name=@"YTPlayback";selector=@"loadWatch:startAt:";replacement=(IMP)YouTube;original=(IMP *)&oldYT;a="@";b="d";
