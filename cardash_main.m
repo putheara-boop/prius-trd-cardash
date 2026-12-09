@@ -509,22 +509,23 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   [@"5-DOOR (RHD)" drawInRect:CGRectMake(4, 5, w - 8, largeLabels ? 16 : 13) withAttributes:hdrAttr];
 
   // Contoured top-down Prius body silhouette scaled proportionally to widget bounds
-  CGFloat carW = MAX(38.0, w * 0.37);
-  CGFloat carH = MAX(72.0, h * (largeLabels ? 0.50 : 0.55));
+  CGFloat carW = largeLabels ? MAX(54.0, w * 0.44) : MAX(38.0, w * 0.37);
+  CGFloat carH = largeLabels ? MAX(108.0, h * 0.62) : MAX(72.0, h * 0.55);
   CGFloat carX = (w - carW) * 0.5;
-  CGFloat carY = largeLabels ? 24.0 : (21.0 + MAX(0.0, (h - 46.0 - carH) * 0.42));
+  CGFloat carY = largeLabels ? 26.0 : (21.0 + MAX(0.0, (h - 46.0 - carH) * 0.42));
   CGRect bodyR = CGRectMake(carX, carY, carW, carH);
 
   // Subtle side mirrors
   [[UIColor colorWithWhite:0.52 alpha:0.8] setFill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX - 4.5, carY + carH * 0.25, 4.5, 6.0) cornerRadius:1.5] fill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + carW, carY + carH * 0.25, 4.5, 6.0) cornerRadius:1.5] fill];
+  CGFloat mirW = largeLabels ? 5.5 : 4.5, mirH = largeLabels ? 8.0 : 6.0;
+  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX - mirW, carY + carH * 0.25, mirW, mirH) cornerRadius:1.8] fill];
+  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + carW, carY + carH * 0.25, mirW, mirH) cornerRadius:1.8] fill];
 
   UIBezierPath *carBody = [UIBezierPath bezierPathWithRoundedRect:bodyR cornerRadius:carW * 0.30];
   [[UIColor colorWithRed:0.09 green:0.14 blue:0.21 alpha:0.96] setFill];
   [carBody fill];
   [[UIColor colorWithWhite:0.62 alpha:0.80] setStroke];
-  carBody.lineWidth = 1.4;
+  carBody.lineWidth = largeLabels ? 1.8 : 1.4;
   [carBody stroke];
 
   // Windshield + panoramic roof + rear glass
@@ -563,10 +564,13 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
 
   // Draw 4 side doors (FL/FR top, RL/RR lower)
   CGFloat fLen = carH * 0.27, rLen = carH * 0.25;
-  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.24) length:fLen swingX:-13.0 thickness:3.2 open:self.flOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.24) length:fLen swingX:13.0 thickness:3.2 open:self.frOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.54) length:rLen swingX:-12.0 thickness:3.2 open:self.rlOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.54) length:rLen swingX:12.0 thickness:3.2 open:self.rrOpen live:self.doorsLive ctx:ctx];
+  CGFloat fSwing = largeLabels ? 15.0 : 13.0;
+  CGFloat rSwing = largeLabels ? 14.0 : 12.0;
+  CGFloat dThick = largeLabels ? 3.8 : 3.2;
+  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.24) length:fLen swingX:-fSwing thickness:dThick open:self.flOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.24) length:fLen swingX:fSwing thickness:dThick open:self.frOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.54) length:rLen swingX:-rSwing thickness:dThick open:self.rlOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.54) length:rLen swingX:rSwing thickness:dThick open:self.rrOpen live:self.doorsLive ctx:ctx];
 
   // Rear Trunk / Hatch bar
   UIColor *tCol = !self.doorsLive ? [UIColor colorWithWhite:0.42 alpha:0.65]
@@ -577,9 +581,9 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     CGContextSetShadowWithColor(ctx, CGSizeZero, 6.0, [UIColor colorWithRed:1.0 green:0.20 blue:0.20 alpha:0.95].CGColor);
   }
   CGContextSetStrokeColorWithColor(ctx, tCol.CGColor);
-  CGContextSetLineWidth(ctx, self.trunkOpen ? 4.0 : 3.0);
+  CGContextSetLineWidth(ctx, self.trunkOpen ? (largeLabels ? 4.6 : 4.0) : (largeLabels ? 3.6 : 3.0));
   CGContextSetLineCap(ctx, kCGLineCapRound);
-  CGFloat hatchY = self.trunkOpen ? (carY + carH + 7.0) : (carY + carH);
+  CGFloat hatchY = self.trunkOpen ? (carY + carH + (largeLabels ? 8.0 : 7.0)) : (carY + carH);
   CGContextMoveToPoint(ctx, carX + 8, hatchY);
   CGContextAddLineToPoint(ctx, carX + carW - 8, hatchY);
   CGContextStrokePath(ctx);
@@ -4733,13 +4737,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.drive3DGrid.frame = CGRectMake(centerX + 10, topY + 46, centerW - 20, 218);
 
     self.driveCar.hidden = NO;
-    CGFloat driveCarW = MAX(256.0, centerW - 156.0);
-    self.driveCar.frame = CGRectMake(centerX + 12, topY + 48, driveCarW, 174);
+    CGFloat driveCarW = MAX(304.0, centerW - 114.0);
+    self.driveCar.frame = CGRectMake(centerX + 6, topY + 52, driveCarW, 204);
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
     [self.driveCar.lightBeams setNeedsDisplay];
 
     self.doorDiagramView.hidden = NO;
-    self.doorDiagramView.frame = CGRectMake(centerX + centerW - 142, topY + 52, 128, 168);
+    self.doorDiagramView.frame = CGRectMake(centerX + centerW - 106, topY + 58, 96, 128);
     [self.doorDiagramView setNeedsDisplay];
 
     // Live Hybrid Acceleration / Power Bar directly beneath the car
