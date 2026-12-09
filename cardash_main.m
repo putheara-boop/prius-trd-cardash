@@ -6273,19 +6273,20 @@ static NSUInteger gTRDUpdateTicks=0;
  id carDevice=nil;
  if([devices isKindOfClass:[NSArray class]])for(id device in devices){NSString *name=[device respondsToSelector:@selector(name)]?[device name]:nil;if([name isKindOfClass:[NSString class]]&&[name caseInsensitiveCompare:@"CAR MULTIMEDIA"]==NSOrderedSame){paired=YES;carDevice=device;if([device respondsToSelector:@selector(connected)]){known=YES;connected=[device connected];}break;}}
  self.statusCar=!hasEnabled?@"UNKNOWN":!bt?@"BT OFF":![devices isKindOfClass:[NSArray class]]?@"UNKNOWN":!paired?@"NOT PAIRED":!known?@"UNKNOWN":connected?@"CONNECTED":@"DISCONNECTED";
- // Proactive fast reconnect to Toyota Prius "CAR MULTIMEDIA" Bluetooth speaker + keep BTAvrcp alive!
+ // Let Toyota Prius "CAR MULTIMEDIA" initiate A2DP+AVRCP FIRST on ignition (22s grace period)!
+ // On Prius Gen 3, if iPad calls [carDevice connect] first during head-unit boot, the head unit skips AVRCP steering-wheel attach.
  static NSTimeInterval sLastCarBTConnectAt=0;
- static NSTimeInterval sLastAvrcpHardenAt=0;
+ static NSTimeInterval sPowerOnGraceUntil=0;
+ static BOOL sPrevInCarPower=NO;
  UIDeviceBatteryState batNow=[UIDevice currentDevice].batteryState;
  BOOL inCarPower=(batNow==UIDeviceBatteryStateCharging||batNow==UIDeviceBatteryStateFull);
  NSTimeInterval upNow=[NSProcessInfo processInfo].systemUptime;
- if(connected && (upNow - sLastAvrcpHardenAt) >= 25.0){
-  sLastAvrcpHardenAt=upNow;
-  trd_run_bg("/usr/local/bin/trd-bt harden >/dev/null 2>&1");
+ if(inCarPower && !sPrevInCarPower){
+  sPowerOnGraceUntil = upNow + 22.0;
  }
- if(bt && paired && carDevice && !connected && (inCarPower || sLastCarBTConnectAt==0) && (upNow - sLastCarBTConnectAt) >= 8.0){
+ sPrevInCarPower = inCarPower;
+ if(bt && paired && carDevice && !connected && inCarPower && upNow >= sPowerOnGraceUntil && (upNow - sLastCarBTConnectAt) >= 25.0){
   sLastCarBTConnectAt=upNow;
-  trd_run_bg("/usr/local/bin/trd-bt harden >/dev/null 2>&1");
   if([carDevice respondsToSelector:@selector(connect)]){
    [carDevice performSelector:@selector(connect)];
   }else if([self.bluetooth respondsToSelector:@selector(connectDevice:)]){
@@ -7677,8 +7678,6 @@ static NSUInteger gTRDUpdateTicks=0;
     [[TRDOBDClient sharedClient] ensureConnectedOrScan];
    }
   });
-  // Refresh stale BTAvrcp session on fresh car ignition so steering-wheel Next/Prev always handshakes cleanly
-  trd_run_bg("killall BTAvrcp 2>/dev/null");
   [self restoreDisplayBrightness];
   [self showWelcome];
  }

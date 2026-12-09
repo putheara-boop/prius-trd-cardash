@@ -22,7 +22,7 @@
   [self carSettings];
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🔄 รีเฟรชปุ่มพวงมาลัย Bluetooth (1-Tap AVRCP Reset)" style:0 handler:^(TRDSettingAction *a){
-  trd_run_bg("killall BTAvrcp 2>/dev/null");
+  trd_run_bg("/usr/bin/killall BTAvrcp 2>/dev/null");
   [self showGestureToast:@"🔄 รีเฟรชปุ่มพวงมาลัย Bluetooth เรียบร้อยครับ"];
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"📶 บังคับจับฮอตสปอต PeePuT ทันที" style:0 handler:^(TRDSettingAction *a){
