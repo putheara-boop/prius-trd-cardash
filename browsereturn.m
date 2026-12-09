@@ -657,13 +657,24 @@ static void Hook_YTApi_watchCompletion(id self, SEL _cmd, NSString *videoId, voi
    Class qmCls = NSClassFromString(@"YTQualityManager");
    NSArray *pl = (rescued && qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:rescued] : nil;
    if(rescued && pl.count > 0){
-    if([self respondsToSelector:@selector(enrichWatch:)]){
-     ((void(*)(id,SEL,id))objc_msgSend)(self, @selector(enrichWatch:), rescued);
-    }
     if(completion) completion(rescued, nil);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
      UIViewController *pvc = TRDFindActiveYTPlayerVC();
+     // Trigger YTDirect enrichWatch: so right-hand related videos (20+) & comments load cleanly!
+     Class dirCls = NSClassFromString(@"YTDirect");
+     id dirInst = (dirCls && [dirCls respondsToSelector:@selector(shared)]) ? [dirCls performSelector:@selector(shared)] : nil;
+     if(dirInst && [dirInst respondsToSelector:@selector(enrichWatch:)]){
+      ((void(*)(id,SEL,id))objc_msgSend)(dirInst, @selector(enrichWatch:), rescued);
+     }
      TRDKickAdaptiveIfNoProgressive(pvc, rescued, "rescuedWatch");
+     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      UIViewController *pvc2 = TRDFindActiveYTPlayerVC() ?: pvc;
+      if([pvc2 respondsToSelector:@selector(reloadWatchTables)]) [pvc2 performSelector:@selector(reloadWatchTables)];
+      @try {
+       UITableView *rtv = [pvc2 valueForKey:@"_relatedTableView"];
+       if([rtv isKindOfClass:[UITableView class]]) [rtv reloadData];
+      } @catch(NSException *e){}
+     });
     });
     return;
    }
