@@ -900,23 +900,23 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     modeText = @"EV ELECTRIC";
     modeCol = evCol;
   }
-  NSDictionary *mAttrs = @{NSFontAttributeName:[UIFont systemFontOfSize:8.5 weight:UIFontWeightBold],
-                           NSForegroundColorAttributeName:[modeCol colorWithAlphaComponent:0.96]};
+  NSDictionary *mAttrs = @{NSFontAttributeName:[UIFont systemFontOfSize:10.5 weight:UIFontWeightBold],
+                           NSForegroundColorAttributeName:[modeCol colorWithAlphaComponent:0.98]};
   CGSize ms = [modeText sizeWithAttributes:mAttrs];
-  CGFloat pillW = ms.width + 20.0;
-  CGFloat pillH = 15.0;
-  CGFloat pillY = MAX(1.0, imgR.origin.y - pillH - 2.0);
-  if (pillY + pillH < imgR.origin.y + 6.0) {
+  CGFloat pillW = ms.width + 25.5;
+  CGFloat pillH = 20.0;
+  CGFloat pillY = MAX(6.0, (imgR.origin.y - pillH) * 0.42);
+  if (pillY + pillH < imgR.origin.y + 4.0) {
     CGRect pRect = CGRectMake((w - pillW) * 0.5, pillY, pillW, pillH);
-    [[UIColor colorWithRed:0.03 green:0.06 blue:0.10 alpha:0.78] setFill];
+    [[UIColor colorWithRed:0.03 green:0.06 blue:0.10 alpha:0.84] setFill];
     UIBezierPath *mp = [UIBezierPath bezierPathWithRoundedRect:pRect cornerRadius:pillH * 0.5];
     [mp fill];
-    [[modeCol colorWithAlphaComponent:0.45] setStroke];
-    mp.lineWidth = 0.9;
+    [[modeCol colorWithAlphaComponent:0.55] setStroke];
+    mp.lineWidth = 1.0;
     [mp stroke];
     [modeCol setFill];
-    CGContextFillEllipseInRect(ctx, CGRectMake(pRect.origin.x + 6.0, CGRectGetMidY(pRect) - 2.5, 5.0, 5.0));
-    [modeText drawAtPoint:CGPointMake(pRect.origin.x + 14.0, CGRectGetMidY(pRect) - ms.height * 0.5) withAttributes:mAttrs];
+    CGContextFillEllipseInRect(ctx, CGRectMake(pRect.origin.x + 8.0, CGRectGetMidY(pRect) - 3.0, 6.0, 6.0));
+    [modeText drawAtPoint:CGPointMake(pRect.origin.x + 17.5, CGRectGetMidY(pRect) - ms.height * 0.5) withAttributes:mAttrs];
   }
 }
 @end
