@@ -687,6 +687,65 @@ static void Hook_YTApi_watchCompletion(id self, SEL _cmd, NSString *videoId, voi
 static void (*orig_YTPlayer_showWatch)(id, SEL, id) = NULL;
 static void (*orig_YTPlayer_startWatch)(id, SEL, id) = NULL;
 
+static void TRDPublishRescuedYTNowPlaying(id pb, id watch, id asset){
+ if(!watch) return;
+ @try {
+  if(pb){
+   @try { [pb setValue:watch forKey:@"_watch"]; } @catch(NSException *e){}
+   if([pb respondsToSelector:@selector(updateNowPlaying)]) [pb performSelector:@selector(updateNowPlaying)];
+  }
+  NSString *title = nil, *artist = nil, *vid = nil;
+  @try { title = [watch valueForKey:@"title"]; } @catch(NSException *e){}
+  @try { artist = [watch valueForKey:@"channel"]; } @catch(NSException *e){}
+  if(![artist isKindOfClass:[NSString class]] || !artist.length){
+   @try { artist = [watch valueForKey:@"author"]; } @catch(NSException *e){}
+  }
+  @try { vid = [watch valueForKey:@"videoId"]; } @catch(NSException *e){}
+  double dur = 0;
+  if([asset isKindOfClass:[AVAsset class]]){
+   CMTime d = [(AVAsset *)asset duration];
+   if(CMTIME_IS_NUMERIC(d) && d.timescale > 0) dur = CMTimeGetSeconds(d);
+  }
+  if(dur <= 0){
+   @try {
+    NSNumber *ms = [watch valueForKey:@"durationMilliseconds"];
+    if([ms isKindOfClass:[NSNumber class]]) dur = [ms doubleValue] / 1000.0;
+   } @catch(NSException *e){}
+  }
+  NSMutableDictionary *info = [([MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo ?: @{}) mutableCopy];
+  if([title isKindOfClass:[NSString class]] && title.length) info[MPMediaItemPropertyTitle] = title;
+  info[MPMediaItemPropertyArtist] = ([artist isKindOfClass:[NSString class]] && artist.length) ? artist : @"YouTube";
+  if(dur > 0) info[MPMediaItemPropertyPlaybackDuration] = @(dur);
+  info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(0.0);
+  info[MPNowPlayingInfoPropertyPlaybackRate] = @(1.0);
+  [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = info;
+  [@{@"bundle":@"com.himais0giiiin.ytnine",@"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];
+  notify_post("com.codex.trd.music.refresh");
+
+  if([vid isKindOfClass:[NSString class]] && vid.length >= 8){
+   NSString *vCopy = [vid copy];
+   NSURL *imgURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vCopy]];
+   if(imgURL){
+    [[[NSURLSession sharedSession] dataTaskWithURL:imgURL completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){
+     if(d.length > 500 && !e){
+      UIImage *img = [UIImage imageWithData:d];
+      if(img){
+       dispatch_async(dispatch_get_main_queue(), ^{
+        NSMutableDictionary *cur = [([MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo ?: @{}) mutableCopy];
+        if(!title.length || [cur[MPMediaItemPropertyTitle] isEqualToString:title]){
+         cur[MPMediaItemPropertyArtwork] = [[MPMediaItemArtwork alloc] initWithImage:img];
+         [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = cur;
+         notify_post("com.codex.trd.music.refresh");
+        }
+       });
+      }
+     }
+    }] resume];
+   }
+  }
+ } @catch(NSException *ex){}
+}
+
 static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag){
  if(!pvc || !watch) return;
  NSArray *fmts = [watch respondsToSelector:@selector(formats)] ? [watch formats] : nil;
@@ -779,6 +838,7 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
            }
            id plObj = [pb respondsToSelector:@selector(player)] ? [pb player] : nil;
            if([plObj isKindOfClass:[AVPlayer class]]) [(AVPlayer *)plObj play];
+           TRDPublishRescuedYTNowPlaying(pb, watch, asset);
           }
          } @catch(NSException *ex){}
         });
