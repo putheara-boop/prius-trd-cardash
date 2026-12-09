@@ -657,6 +657,9 @@ static void Hook_YTApi_watchCompletion(id self, SEL _cmd, NSString *videoId, voi
    Class qmCls = NSClassFromString(@"YTQualityManager");
    NSArray *pl = (rescued && qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:rescued] : nil;
    if(rescued && pl.count > 0){
+    if([self respondsToSelector:@selector(enrichWatch:)]){
+     ((void(*)(id,SEL,id))objc_msgSend)(self, @selector(enrichWatch:), rescued);
+    }
     if(completion) completion(rescued, nil);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
      UIViewController *pvc = TRDFindActiveYTPlayerVC();
