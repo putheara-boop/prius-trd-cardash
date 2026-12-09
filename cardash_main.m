@@ -1608,44 +1608,57 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
                    : (iceOn ? [UIColor colorWithRed:1.0 green:0.75 blue:0.20 alpha:1.0]
                             : [UIColor colorWithRed:0.20 green:0.95 blue:0.55 alpha:1.0]));
 
-  // 1. Minimal Powertrain Status Dot & Mode Pill (EV / HYBRID / PWR / REGEN)
+  // 1. Minimal Powertrain Status Dot & Mode Pill (EV / HYBRID / PWR / REGEN) — centered
   CGFloat cx = card.origin.x + 12.0;
-  CGContextSetFillColorWithColor(ctx, dotCol.CGColor);
-  CGContextFillEllipseInRect(ctx, CGRectMake(cx, 18, 9, 9));
+  NSMutableParagraphStyle *centerPs = [[NSMutableParagraphStyle alloc] init];
+  centerPs.alignment = NSTextAlignmentCenter;
 
   NSString *modeTxt = isRegen ? @"REGEN CHARGE"
                      : (isPWR ? [NSString stringWithFormat:@"HYBRID PWR • %ld RPM", (long)self.engineRPM]
                      : (iceOn ? [NSString stringWithFormat:@"ICE %ld RPM", (long)self.engineRPM]
                               : @"EV DRIVE READY"));
-  [modeTxt drawInRect:CGRectMake(cx + 15, 14, card.size.width - 34, 18)
-       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:12.0], NSForegroundColorAttributeName:dotCol}];
+  NSDictionary *modeAttr = @{NSFontAttributeName:[UIFont boldSystemFontOfSize:12.0], NSForegroundColorAttributeName:dotCol};
+  CGSize modeSz = [modeTxt sizeWithAttributes:modeAttr];
+  CGFloat hdrTotalW = MIN(card.size.width - 20.0, 9.0 + 6.0 + modeSz.width);
+  CGFloat hdrX = card.origin.x + (card.size.width - hdrTotalW) * 0.5;
+  CGContextSetFillColorWithColor(ctx, dotCol.CGColor);
+  CGContextFillEllipseInRect(ctx, CGRectMake(hdrX, 18, 9, 9));
+  [modeTxt drawInRect:CGRectMake(hdrX + 15, 14, hdrTotalW - 15, 18) withAttributes:modeAttr];
 
   // Hairline divider
   [[UIColor colorWithWhite:0.16 alpha:1.0] setFill];
   UIRectFill(CGRectMake(card.origin.x + 12, 40, card.size.width - 24, 1));
 
-  // 2. Prius 2026 Remaining Driving Range Showcase (~398 km)
-  [@"EST. RANGE" drawInRect:CGRectMake(cx, 48, card.size.width - 24, 14)
-            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.0], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.76 alpha:1.0]}];
+  // 2. Prius 2026 Remaining Driving Range Showcase (~398 km) — centered to align with Speedometer above
+  [@"EST. RANGE" drawInRect:CGRectMake(card.origin.x + 8, 48, card.size.width - 16, 14)
+            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5],
+                             NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0],
+                             NSParagraphStyleAttributeName:centerPs}];
 
   NSString *rngVal = [NSString stringWithFormat:@"%.0f", MAX(0.0, self.rangeKm)];
   NSDictionary *rngAttr = @{NSFontAttributeName:([UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44]),
                             NSForegroundColorAttributeName:[UIColor whiteColor]};
+  NSDictionary *kmAttr = @{NSFontAttributeName:[UIFont boldSystemFontOfSize:15.5],
+                           NSForegroundColorAttributeName:[UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0]};
   CGSize rSz = [rngVal sizeWithAttributes:rngAttr];
-  [rngVal drawAtPoint:CGPointMake(cx, 62) withAttributes:rngAttr];
-  [@"km" drawAtPoint:CGPointMake(cx + rSz.width + 6, 84)
-      withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:15.0], NSForegroundColorAttributeName:[UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0]}];
+  CGSize kmSz = [@"km" sizeWithAttributes:kmAttr];
+  CGFloat pairX = card.origin.x + (card.size.width - (rSz.width + 6.0 + kmSz.width)) * 0.5;
+  [rngVal drawAtPoint:CGPointMake(pairX, 62) withAttributes:rngAttr];
+  [@"km" drawAtPoint:CGPointMake(pairX + rSz.width + 6.0, 84) withAttributes:kmAttr];
 
   NSString *fuelSub = [NSString stringWithFormat:@"⛽ %.1f L left • %.1f km/L", self.fuelLiters, self.avgKmL];
-  [fuelSub drawInRect:CGRectMake(cx, 114, card.size.width - 24, 16)
-       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0]}];
+  [fuelSub drawInRect:CGRectMake(card.origin.x + 6, 114, card.size.width - 12, 16)
+       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5],
+                        NSForegroundColorAttributeName:[UIColor colorWithWhite:0.88 alpha:1.0],
+                        NSParagraphStyleAttributeName:centerPs}];
 
   // Hairline divider 2
   [[UIColor colorWithWhite:0.16 alpha:1.0] setFill];
   UIRectFill(CGRectMake(card.origin.x + 12, 138, card.size.width - 24, 1));
 
-  // 3. Clean 3-column Engine / Motor / HV kW readout
-  CGFloat colW = (card.size.width - 24) / 3.0;
+  // 3. Clean 3-column Engine / Motor / HV kW readout — centered per column
+  CGFloat colW = (card.size.width - 16.0) / 3.0;
+  CGFloat colStartX = card.origin.x + 8.0;
   NSArray *titles = @[@"MG2 MOTOR", @"ENG ECT", @"HV POWER"];
   NSArray *vals = @[
     [NSString stringWithFormat:@"%ld", (long)self.mg2RPM],
@@ -1654,20 +1667,26 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   ];
   NSArray *units = @[@"rpm", @"°C", @"kW"];
   for (NSInteger i = 0; i < 3; i++) {
-    CGFloat x0 = cx + i * colW;
-    [titles[i] drawInRect:CGRectMake(x0, 148, colW - 4, 14)
-           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:9.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1.0]}];
+    CGFloat x0 = colStartX + i * colW;
+    [titles[i] drawInRect:CGRectMake(x0, 148, colW, 14)
+           withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:9.5],
+                            NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1.0],
+                            NSParagraphStyleAttributeName:centerPs}];
     UIColor *vc = (i == 2) ? dotCol : [UIColor whiteColor];
     CGFloat valueSize = 22.0;
     UIFont *valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
-    while(valueSize > 16.0 && [vals[i] sizeWithAttributes:@{NSFontAttributeName:valueFont}].width > colW - 2){
+    while(valueSize > 16.0 && [vals[i] sizeWithAttributes:@{NSFontAttributeName:valueFont}].width > colW - 4){
       valueSize -= 0.5;
       valueFont = [UIFont monospacedDigitSystemFontOfSize:valueSize weight:UIFontWeightBold];
     }
-    [vals[i] drawInRect:CGRectMake(x0, 164, colW - 2, 28)
-         withAttributes:@{NSFontAttributeName:valueFont, NSForegroundColorAttributeName:vc}];
-    [units[i] drawInRect:CGRectMake(x0, 194, colW - 2, 15)
-         withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0]}];
+    [vals[i] drawInRect:CGRectMake(x0, 164, colW, 28)
+         withAttributes:@{NSFontAttributeName:valueFont,
+                          NSForegroundColorAttributeName:vc,
+                          NSParagraphStyleAttributeName:centerPs}];
+    [units[i] drawInRect:CGRectMake(x0, 194, colW, 15)
+         withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5],
+                          NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0],
+                          NSParagraphStyleAttributeName:centerPs}];
   }
 
   // 4. Ultra-lightweight Regen Efficiency & EV/ICE Torque Split Bar (pure 2D CoreGraphics, zero extra timers)
