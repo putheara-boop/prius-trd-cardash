@@ -10907,8 +10907,8 @@ static CGFloat gTRDMicSavedY = -1.0;
                  obd.hybridBatterySOC, socGrade, obd.hvPackVoltage, curSign, obd.hvPackCurrent, obd.hvDeltaSOC];
    if(![pbLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-    ps.lineSpacing = 5.0;
-    pbLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    ps.lineSpacing = 6.0;
+    pbLbl.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
    }
   }
  }
@@ -10937,15 +10937,33 @@ static CGFloat gTRDMicSavedY = -1.0;
   UILabel *mlLbl = (UILabel *)[mCard viewWithTag:708];
   if(mlLbl){
    NSString *fanTag = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"🌀L%ld", (long)obd.activeHVFanCommanded] : @"🌀AUTO";
-   NSString *t = [NSString stringWithFormat:@"⚙️ MG2   %ld RPM\n%.0f °C • รถ %.0f km/h\n⚡ MG1   %ld RPM\n%.0f °C • ICE %ld RPM\n🌡️ HV BAT • %@\n%.1f °C • ลมดูด %.1f °C",
-                 (long)obd.mg2RPM, obd.mg2TempC, obd.currentSpeedKmh,
-                 (long)obd.mg1RPM, obd.mg1TempC, (long)obd.engineRPM,
-                 fanTag, obd.hvBatteryTempC, obd.hvIntakeTempC];
+   NSString *l1 = [NSString stringWithFormat:@"⚙️ MG2  %ld RPM\n", (long)obd.mg2RPM];
+   NSString *l2 = [NSString stringWithFormat:@"   %.0f °C • รถ %.0f km/h\n", obd.mg2TempC, obd.currentSpeedKmh];
+   NSString *l3 = [NSString stringWithFormat:@"⚡ MG1  %ld RPM\n", (long)obd.mg1RPM];
+   NSString *l4 = [NSString stringWithFormat:@"   %.0f °C • ICE %ld RPM\n", obd.mg1TempC, (long)obd.engineRPM];
+   NSString *l5 = [NSString stringWithFormat:@"🌡️ HV BAT • %@\n", fanTag];
+   NSString *l6 = [NSString stringWithFormat:@"   %.1f °C • ลมดูด %.1f °C", obd.hvBatteryTempC, obd.hvIntakeTempC];
+   NSString *t = [NSString stringWithFormat:@"%@%@%@%@%@%@", l1, l2, l3, l4, l5, l6];
    if(![mlLbl.text isEqualToString:t]){
-    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
-    ps.lineSpacing = 5.0;
-    ps.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: ps}];
+    NSMutableParagraphStyle *hdrPs = [[NSMutableParagraphStyle alloc] init];
+    hdrPs.paragraphSpacing = 2.0;
+    hdrPs.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSMutableParagraphStyle *subPs = [[NSMutableParagraphStyle alloc] init];
+    subPs.paragraphSpacing = 12.0;
+    subPs.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSMutableParagraphStyle *lastPs = [[NSMutableParagraphStyle alloc] init];
+    lastPs.paragraphSpacing = 0.0;
+    lastPs.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSDictionary *hAttr = @{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor whiteColor], NSParagraphStyleAttributeName:hdrPs};
+    NSDictionary *sAttr = @{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0], NSParagraphStyleAttributeName:subPs};
+    NSDictionary *lAttr = @{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0], NSParagraphStyleAttributeName:lastPs};
+    NSMutableAttributedString *motorText = [[NSMutableAttributedString alloc] init];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l1 attributes:hAttr]];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l2 attributes:sAttr]];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l3 attributes:hAttr]];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l4 attributes:sAttr]];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l5 attributes:hAttr]];
+    [motorText appendAttributedString:[[NSAttributedString alloc] initWithString:l6 attributes:lAttr]];
     mlLbl.attributedText = motorText;
    }
   }
