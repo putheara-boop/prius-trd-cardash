@@ -5102,66 +5102,67 @@ static NSUInteger gTRDUpdateTicks=0;
       bS.font = [UIFont boldSystemFontOfSize:14.0];
     }
 
-    // Right Card 3: Interactive TRIP A / TRIP B / TRIP C Card (Expanded & Multi-Column!)
+    // Right Card 3: Interactive TRIP A / TRIP B / TRIP C Card (Full-Height Expanded!)
     self.driveTripCard.hidden = NO;
     self.driveTripCard.userInteractionEnabled = YES;
-    self.driveTripCard.frame = CGRectMake(rightX + 10, topY + 230, rightW - 20, 290);
+    self.driveTripCard.frame = CGRectMake(rightX + 10, topY + 230, rightW - 20, 348);
     CGFloat tcW = rightW - 20;
 
     // Remove old tiny labels if present
     [[self.driveTripCard viewWithTag:821] removeFromSuperview];
     [[self.driveTripCard viewWithTag:822] removeFromSuperview];
 
+    CGFloat tabGap = 6;
+    CGFloat tabW = (tcW - 20 - tabGap * 2) / 3.0;
     UIButton *tabA = (UIButton *)[self.driveTripCard viewWithTag:840];
     if (!tabA) {
       NSArray *tNames = @[@"TRIP A", @"TRIP B", @"TRIP C"];
-      CGFloat tabGap = 6;
-      CGFloat tabW = (tcW - 20 - tabGap * 2) / 3.0;
       for (int i = 0; i < 3; i++) {
         UIButton *tb = [UIButton buttonWithType:UIButtonTypeCustom];
         tb.tag = 840 + i;
         tb.showsTouchWhenHighlighted = YES;
-        tb.frame = CGRectMake(10 + i * (tabW + tabGap), 8, tabW, 38);
+        tb.frame = CGRectMake(10 + i * (tabW + tabGap), 10, tabW, 42);
         [tb setTitle:tNames[i] forState:UIControlStateNormal];
-        tb.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+        tb.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
         tb.layer.cornerRadius = 8;
         tb.layer.borderWidth = 1.2;
         [tb addTarget:self action:@selector(selectTripSlot:) forControlEvents:UIControlEventTouchUpInside];
         [self.driveTripCard addSubview:tb];
       }
 
-      UILabel *subL = [[UILabel alloc] initWithFrame:CGRectMake(12, 52, tcW - 24, 22)];
+      UILabel *subL = [[UILabel alloc] initWithFrame:CGRectMake(12, 58, tcW - 24, 24)];
       subL.tag = 823;
-      subL.font = [UIFont boldSystemFontOfSize:14.5];
+      subL.font = [UIFont boldSystemFontOfSize:15.0];
       subL.adjustsFontSizeToFitWidth = YES;
       subL.minimumScaleFactor = 0.80;
       subL.textColor = [UIColor colorWithRed:0.0 green:0.90 blue:1.0 alpha:1];
       [self.driveTripCard addSubview:subL];
 
-      // 4 Metric Rows (Left Label + Right Bold Value)
+      // 4 Metric Rows (Spacious 47pt rows + crisp large numerals)
       NSString *fuelTag = TRDFuelShortCode([TRDOBDClient sharedClient].selectedFuelTypeIndex);
       NSArray *rTitles = @[@"ระยะทาง", @"สิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลาขับ\nเฉลี่ย"];
       for (int r = 0; r < 4; r++) {
-        CGFloat ry = 76 + r * 39;
-        CGFloat rowH = (r == 3) ? 40.0 : 35.0;
+        CGFloat ry = 88 + r * 53;
+        CGFloat rowH = 47.0;
         UIView *rBg = [[UIView alloc] initWithFrame:CGRectMake(10, ry, tcW - 20, rowH)];
-        rBg.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
-        rBg.layer.cornerRadius = 6;
+        rBg.tag = 881 + r;
+        rBg.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.045];
+        rBg.layer.cornerRadius = 8;
         [self.driveTripCard addSubview:rBg];
 
-        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(14, ry, 104, rowH)];
+        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(16, ry, 100, rowH)];
         rL.tag = 871 + r;
-        rL.font = [UIFont boldSystemFontOfSize:14.5];
+        rL.font = [UIFont boldSystemFontOfSize:15.0];
         rL.numberOfLines = (r == 3) ? 2 : 1;
         rL.adjustsFontSizeToFitWidth = YES;
         rL.minimumScaleFactor = 0.82;
-        rL.textColor = [UIColor colorWithWhite:0.90 alpha:1];
+        rL.textColor = [UIColor colorWithWhite:0.92 alpha:1];
         rL.text = rTitles[r];
         [self.driveTripCard addSubview:rL];
 
-        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(120, ry, tcW - 132, rowH)];
+        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(118, ry, tcW - 132, rowH)];
         rV.tag = 851 + r;
-        rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 15.5 : 17.0) weight:UIFontWeightBold];
+        rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 16.5 : 19.0) weight:UIFontWeightBold];
         rV.numberOfLines = (r == 3) ? 2 : 1;
         rV.adjustsFontSizeToFitWidth = YES;
         rV.minimumScaleFactor = 0.78;
@@ -5173,37 +5174,45 @@ static NSUInteger gTRDUpdateTicks=0;
       UIButton *fullTripBtn = [UIButton buttonWithType:UIButtonTypeCustom];
       fullTripBtn.tag = 860;
       fullTripBtn.showsTouchWhenHighlighted = YES;
-      fullTripBtn.frame = CGRectMake(10, 238, tcW - 20, 42);
+      fullTripBtn.frame = CGRectMake(10, 300, tcW - 20, 40);
       fullTripBtn.backgroundColor = [UIColor colorWithRed:0.05 green:0.14 blue:0.22 alpha:0.95];
-      fullTripBtn.layer.cornerRadius = 8;
-      fullTripBtn.layer.borderWidth = 1.0;
+      fullTripBtn.layer.cornerRadius = 9;
+      fullTripBtn.layer.borderWidth = 1.1;
       fullTripBtn.layer.borderColor = [UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.5].CGColor;
-      [fullTripBtn setTitle:@"📊 ดูหน้าต่างสถิติ GPS / รีเซ็ตทริป ›" forState:UIControlStateNormal];
+      [fullTripBtn setTitle:@"🔄 รีเซ็ตทริป / สลับโหมดดูทริป ›" forState:UIControlStateNormal];
       [fullTripBtn setTitleColor:[UIColor colorWithRed:0.2 green:0.95 blue:1.0 alpha:1] forState:UIControlStateNormal];
       fullTripBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
-      [fullTripBtn addTarget:self action:@selector(openTrip) forControlEvents:UIControlEventTouchUpInside];
+      [fullTripBtn addTarget:self action:@selector(resetTripMenu) forControlEvents:UIControlEventTouchUpInside];
       [self.driveTripCard addSubview:fullTripBtn];
+    }
+    for (int i = 0; i < 3; i++) {
+      UIButton *tb = (UIButton *)[self.driveTripCard viewWithTag:840 + i];
+      if (tb) {
+        tb.frame = CGRectMake(10 + i * (tabW + tabGap), 10, tabW, 42);
+        tb.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
+      }
+    }
+    UILabel *subLbl = (UILabel *)[self.driveTripCard viewWithTag:823];
+    if (subLbl) { subLbl.frame = CGRectMake(12, 58, tcW - 24, 24); subLbl.font = [UIFont boldSystemFontOfSize:15.0]; }
+    for (int r = 0; r < 4; r++) {
+      CGFloat ry = 88 + r * 53;
+      UIView *rBg = [self.driveTripCard viewWithTag:881 + r];
+      if (rBg) { rBg.frame = CGRectMake(10, ry, tcW - 20, 47.0); rBg.layer.cornerRadius = 8; }
+      UILabel *rL = (UILabel *)[self.driveTripCard viewWithTag:871 + r];
+      if (rL) { rL.frame = CGRectMake(16, ry, 100, 47.0); rL.font = [UIFont boldSystemFontOfSize:15.0]; }
+      UILabel *rV = (UILabel *)[self.driveTripCard viewWithTag:851 + r];
+      if (rV) { rV.frame = CGRectMake(118, ry, tcW - 132, 47.0); rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 16.5 : 19.0) weight:UIFontWeightBold]; }
     }
     UIButton *fullTripBtn = (UIButton *)[self.driveTripCard viewWithTag:860];
     if (fullTripBtn) {
+      fullTripBtn.frame = CGRectMake(10, 300, tcW - 20, 40);
       [fullTripBtn setTitle:@"🔄 รีเซ็ตทริป / สลับโหมดดูทริป ›" forState:UIControlStateNormal];
       [fullTripBtn removeTarget:self action:@selector(openTrip) forControlEvents:UIControlEventTouchUpInside];
       [fullTripBtn addTarget:self action:@selector(resetTripMenu) forControlEvents:UIControlEventTouchUpInside];
     }
     [self refreshDriveTripDisplay];
 
-    // Right Card 4: Thai Radio Button (Flush with bottom of Right Pod!)
-    self.radioButton.hidden = NO;
-    self.radioButton.showsTouchWhenHighlighted = YES;
-    self.radioButton.frame = CGRectMake(rightX + 10, topY + 528, rightW - 20, 50);
-    [self.radioButton setTitle:@"📻  วิทยุออนไลน์ (THAI RADIO)" forState:UIControlStateNormal];
-    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:14.5];
-    self.radioButton.layer.cornerRadius = 10;
-    self.radioButton.layer.borderWidth = 1.2;
-    self.radioButton.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.45].CGColor;
-    self.radioButton.backgroundColor = [UIColor colorWithRed:.04 green:.10 blue:.16 alpha:.95];
-
-    // Bottom Console
+    // Bottom Console (Thai Radio button moved cleanly here alongside Search, EQ, Exit Home!)
     CGFloat consoleY = topY + 600;
     CGFloat consoleH = 96;
     self.nowPanel.hidden = NO;
@@ -5220,7 +5229,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.artPlaceholder.hidden = (self.artwork.image != nil);
 
     CGFloat artRight = 28 + consoleH - 24 + 14;
-    CGFloat textW = 248;
+    CGFloat textW = 240;
     self.song.hidden = NO;
     self.song.frame = CGRectMake(artRight, consoleY + 8, textW, 24);
     self.song.font = [UIFont boldSystemFontOfSize:17.5];
@@ -5247,8 +5256,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackTime.textAlignment = NSTextAlignmentLeft;
 
     self.controls.hidden = NO;
-    self.controls.frame = CGRectMake(artRight + textW + 12, consoleY + 18, 196, 60);
-    CGFloat dcw = 186.0 / 3.0;
+    self.controls.frame = CGRectMake(artRight + textW + 10, consoleY + 18, 188, 60);
+    CGFloat dcw = 178.0 / 3.0;
     for (int i = 0; i < 3; i++) {
       UIButton *b = (UIButton *)[self.controls viewWithTag:20 + i];
       b.showsTouchWhenHighlighted = YES;
@@ -5268,24 +5277,36 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat btnH = 56;
     self.driveExitBtn.hidden = NO;
     self.driveExitBtn.showsTouchWhenHighlighted = YES;
-    self.driveExitBtn.frame = CGRectMake(w - 28 - 134, btnY, 134, btnH);
+    self.driveExitBtn.frame = CGRectMake(w - 28 - 114, btnY, 114, btnH);
     [self.driveExitBtn setTitle:@"🏠 EXIT HOME" forState:UIControlStateNormal];
+    self.driveExitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
 
     self.driveEqBtn.hidden = NO;
     self.driveEqBtn.showsTouchWhenHighlighted = YES;
-    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - 130, btnY, 130, btnH);
-    [self.driveEqBtn setTitle:@"🎚️ EQ SOUND" forState:UIControlStateNormal];
+    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 6 - 96, btnY, 96, btnH);
+    [self.driveEqBtn setTitle:@"🎚️ EQ" forState:UIControlStateNormal];
+    self.driveEqBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
 
     UIColor *drvAccent = TRDAccent();
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.showsTouchWhenHighlighted = YES;
-    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 8 - 122, btnY, 122, btnH);
+    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 6 - 102, btnY, 102, btnH);
     self.searchMusicBtn.backgroundColor = [drvAccent colorWithAlphaComponent:0.18];
     self.searchMusicBtn.layer.cornerRadius = 8;
     self.searchMusicBtn.layer.borderWidth = 1.2;
     self.searchMusicBtn.layer.borderColor = [drvAccent colorWithAlphaComponent:0.70].CGColor;
     [self.searchMusicBtn setTitleColor:drvAccent forState:UIControlStateNormal];
     self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+
+    self.radioButton.hidden = NO;
+    self.radioButton.showsTouchWhenHighlighted = YES;
+    self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 6 - 102, btnY, 102, btnH);
+    [self.radioButton setTitle:@"📻 RADIO" forState:UIControlStateNormal];
+    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+    self.radioButton.layer.cornerRadius = 8;
+    self.radioButton.layer.borderWidth = 1.2;
+    self.radioButton.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.55].CGColor;
+    self.radioButton.backgroundColor = [UIColor colorWithRed:.04 green:.11 blue:.18 alpha:.96];
 
     self.driveEQ.hidden = YES;
     self.miniPlayer.hidden = YES;
@@ -5317,7 +5338,6 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.driveClockCard];
     [self.view bringSubviewToFront:self.driveBatteryCard];
     [self.view bringSubviewToFront:self.driveTripCard];
-    [self.view bringSubviewToFront:self.radioButton];
     [self.view bringSubviewToFront:self.nowPanel];
     [self.view bringSubviewToFront:self.artwork];
     [self.view bringSubviewToFront:self.artPlaceholder];
@@ -5326,6 +5346,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.trackProgress];
     [self.view bringSubviewToFront:self.trackTime];
     [self.view bringSubviewToFront:self.controls];
+    [self.view bringSubviewToFront:self.radioButton];
     [self.view bringSubviewToFront:self.searchMusicBtn];
     [self.view bringSubviewToFront:self.driveEqBtn];
     [self.view bringSubviewToFront:self.driveExitBtn];
