@@ -3195,16 +3195,26 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   UIView *abPod = [self.view viewWithTag:895];
   if (abPod) {
     UILabel *abState = (UILabel *)[abPod viewWithTag:899];
-    UILabel *abSub = (UILabel *)[abPod viewWithTag:897];
+    UILabel *abTimeLbl = (UILabel *)[abPod viewWithTag:897];
+    UILabel *abFuelLbl = (UILabel *)[abPod viewWithTag:893];
+    UILabel *abCostLbl = (UILabel *)[abPod viewWithTag:894];
     UILabel *abVal = (UILabel *)[abPod viewWithTag:898];
     double curSpd = (self.fix && self.fix.speed >= 0 && self.gpsLive) ? (self.fix.speed * 3.6) : 0.0;
     BOOL isMoving = (curSpd >= 2.0);
     if (abState) {
-      abState.text = isMoving ? @"🟢 รถเคลื่อนที่ • นับระยะ GPS ต่อ" : @"⏸️ รถจอดนิ่ง • พักนับอัตโนมัติ";
-      abState.textColor = isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:1.0];
+      abState.text = isMoving ? @"🟢 กำลังขับ • GPS" : @"⏸️ รถจอดนิ่ง";
+      abState.textColor = isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.84 blue:0.32 alpha:1.0];
+      abState.backgroundColor = isMoving ? [UIColor colorWithRed:0.04 green:0.22 blue:0.14 alpha:0.92] : [UIColor colorWithRed:0.22 green:0.16 blue:0.04 alpha:0.92];
+      abState.layer.borderColor = (isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:0.55] : [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:0.50]).CGColor;
     }
-    if (abSub) {
-      abSub.text = [NSString stringWithFormat:@"⏱️ เวลาขับ %@\n⛽ %.2f L • ฿ %.1f", liveTimeMin, liveLiters, liveCost];
+    if (abTimeLbl) {
+      abTimeLbl.text = [NSString stringWithFormat:@"⏱️ %@", liveTimeMin];
+    }
+    if (abFuelLbl) {
+      abFuelLbl.text = [NSString stringWithFormat:@"⛽ %.2f L", liveLiters];
+    }
+    if (abCostLbl) {
+      abCostLbl.text = [NSString stringWithFormat:@"฿ %.1f บาท", liveCost];
     }
     if (abVal) {
       abVal.text = (liveKm < 100.0) ? [NSString stringWithFormat:@"%.2f km", liveKm] : [NSString stringWithFormat:@"%.1f km", liveKm];
@@ -4769,7 +4779,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.hybridEcoBar.hidden = NO;
     self.hybridEcoBar.frame = CGRectMake(centerX + 16, topY + 270, centerW - 32, 26);
 
-    // Luxury Start-to-Stop (A -> B) Live Distance HUD Card
+    // Luxury Start-to-Stop (A -> B) Live Distance HUD Card (Smart 3-Row Spacious Layout)
     UIButton *abPod = (UIButton *)[self.view viewWithTag:895];
     if (!abPod) {
       abPod = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -4778,72 +4788,125 @@ static NSUInteger gTRDUpdateTicks=0;
       abPod.layer.cornerRadius = 12;
       abPod.layer.borderWidth = 1.3;
       abPod.layer.borderColor = [UIColor colorWithRed:0.0 green:0.92 blue:0.68 alpha:0.65].CGColor;
-      abPod.backgroundColor = [UIColor colorWithRed:0.02 green:0.08 blue:0.12 alpha:0.96];
+      abPod.backgroundColor = [UIColor colorWithRed:0.02 green:0.07 blue:0.11 alpha:0.96];
       [abPod addTarget:self action:@selector(quickResetABTrip) forControlEvents:UIControlEventTouchUpInside];
 
-      UIView *abBar = [[UIView alloc] initWithFrame:CGRectMake(0, 10, 4, 54)];
+      UIView *abBar = [[UIView alloc] initWithFrame:CGRectMake(0, 12, 4, 108)];
+      abBar.tag = 890;
       abBar.backgroundColor = [UIColor colorWithRed:0.15 green:1.0 blue:0.65 alpha:1.0];
       abBar.userInteractionEnabled = NO;
       [abPod addSubview:abBar];
 
-      UILabel *abTitle = [[UILabel alloc] initWithFrame:CGRectMake(14, 7, 240, 20)];
+      UILabel *abTitle = [[UILabel alloc] init];
       abTitle.tag = 896;
-      abTitle.font = [UIFont boldSystemFontOfSize:12.5];
+      abTitle.font = [UIFont boldSystemFontOfSize:13.0];
       abTitle.adjustsFontSizeToFitWidth = YES;
       abTitle.minimumScaleFactor = 0.85;
       abTitle.textColor = [UIColor colorWithRed:0.0 green:0.92 blue:1.0 alpha:1.0];
-      abTitle.text = @"📍 ระยะทางตั้งแต่สตาร์ทรถ (A➔B • แตะรีเซ็ต)";
+      abTitle.text = @"📍 ระยะทางตั้งแต่สตาร์ทรถ (A➔B)";
       abTitle.userInteractionEnabled = NO;
       [abPod addSubview:abTitle];
 
-      UILabel *abState = [[UILabel alloc] initWithFrame:CGRectMake(14, 28, 240, 18)];
+      UILabel *abState = [[UILabel alloc] init];
       abState.tag = 899;
       abState.font = [UIFont boldSystemFontOfSize:11.5];
-      abState.textColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:1.0];
-      abState.text = @"⏸️ รถจอดนิ่ง • หยุดพักการนับอัตโนมัติ";
+      abState.textAlignment = NSTextAlignmentCenter;
+      abState.layer.cornerRadius = 12;
+      abState.layer.borderWidth = 1.0;
+      abState.clipsToBounds = YES;
+      abState.textColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.32 alpha:1.0];
+      abState.backgroundColor = [UIColor colorWithRed:0.22 green:0.16 blue:0.04 alpha:0.92];
+      abState.layer.borderColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:0.50].CGColor;
+      abState.text = @"⏸️ รถจอดนิ่ง";
       abState.userInteractionEnabled = NO;
       [abPod addSubview:abState];
 
-      UILabel *abSub = [[UILabel alloc] initWithFrame:CGRectMake(14, 48, 240, 18)];
-      abSub.tag = 897;
-      abSub.font = [UIFont boldSystemFontOfSize:11.5];
-      abSub.textColor = [UIColor colorWithWhite:0.86 alpha:1.0];
-      abSub.text = @"⏱️ เวลาขับ 00:00 นาที  •  ⛽ 0.00 L (฿ 0.0)";
-      abSub.userInteractionEnabled = NO;
-      [abPod addSubview:abSub];
+      UIView *abDiv = [[UIView alloc] init];
+      abDiv.tag = 891;
+      abDiv.backgroundColor = [UIColor colorWithWhite:0.18 alpha:0.85];
+      abDiv.userInteractionEnabled = NO;
+      [abPod addSubview:abDiv];
 
-      UILabel *abVal = [[UILabel alloc] initWithFrame:CGRectMake(252, 8, 140, 58)];
+      UILabel *abVal = [[UILabel alloc] init];
       abVal.tag = 898;
       abVal.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:38.0] ?: [UIFont boldSystemFontOfSize:38.0];
       abVal.adjustsFontSizeToFitWidth = YES;
-      abVal.minimumScaleFactor = 0.75;
-      abVal.textAlignment = NSTextAlignmentRight;
+      abVal.minimumScaleFactor = 0.78;
+      abVal.textAlignment = NSTextAlignmentLeft;
       abVal.textColor = [UIColor colorWithRed:0.20 green:1.0 blue:0.65 alpha:1.0];
       abVal.text = @"0.00 km";
       abVal.userInteractionEnabled = NO;
       [abPod addSubview:abVal];
 
+      UILabel *abResetHint = [[UILabel alloc] init];
+      abResetHint.tag = 892;
+      abResetHint.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightSemibold];
+      abResetHint.textAlignment = NSTextAlignmentCenter;
+      abResetHint.textColor = [UIColor colorWithRed:0.65 green:0.88 blue:0.98 alpha:0.90];
+      abResetHint.backgroundColor = [UIColor colorWithRed:0.05 green:0.12 blue:0.18 alpha:0.90];
+      abResetHint.layer.cornerRadius = 12;
+      abResetHint.layer.borderWidth = 0.9;
+      abResetHint.layer.borderColor = [UIColor colorWithRed:0.20 green:0.75 blue:0.95 alpha:0.35].CGColor;
+      abResetHint.clipsToBounds = YES;
+      abResetHint.text = @"↻ แตะเพื่อรีเซ็ต";
+      abResetHint.userInteractionEnabled = NO;
+      [abPod addSubview:abResetHint];
+
+      NSArray *pillTags = @[@897, @893, @894];
+      NSArray *pillDefaults = @[@"⏱️ 00:00 นาที", @"⛽ 0.00 L", @"฿ 0.0 บาท"];
+      NSArray *pillColors = @[
+        [UIColor colorWithWhite:0.94 alpha:1.0],
+        [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1.0],
+        [UIColor colorWithRed:1.0 green:0.84 blue:0.38 alpha:1.0]
+      ];
+      for (NSInteger p = 0; p < 3; p++) {
+        UILabel *pl = [[UILabel alloc] init];
+        pl.tag = [pillTags[p] integerValue];
+        pl.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+        pl.adjustsFontSizeToFitWidth = YES;
+        pl.minimumScaleFactor = 0.78;
+        pl.textAlignment = NSTextAlignmentCenter;
+        pl.textColor = pillColors[p];
+        pl.backgroundColor = [UIColor colorWithRed:0.04 green:0.09 blue:0.15 alpha:0.92];
+        pl.layer.cornerRadius = 8;
+        pl.layer.borderWidth = 0.8;
+        pl.layer.borderColor = [UIColor colorWithWhite:0.20 alpha:0.80].CGColor;
+        pl.clipsToBounds = YES;
+        pl.text = pillDefaults[p];
+        pl.userInteractionEnabled = NO;
+        [abPod addSubview:pl];
+      }
+
       [self.view addSubview:abPod];
     }
     abPod.hidden = NO;
-    abPod.frame = CGRectMake(centerX + 16, topY + 306, centerW - 32, 108);
+    CGFloat abW = centerW - 32;
+    CGFloat abH = 132;
+    abPod.frame = CGRectMake(centerX + 16, topY + 304, abW, abH);
+    UIView *abBarV = [abPod viewWithTag:890];
+    abBarV.frame = CGRectMake(0, 12, 4, abH - 24);
     UILabel *abHeading = (UILabel *)[abPod viewWithTag:896];
-    abHeading.frame = CGRectMake(14, 10, centerW - 60, 20);
+    abHeading.frame = CGRectMake(14, 9, abW - 160, 22);
     UILabel *abStatus = (UILabel *)[abPod viewWithTag:899];
-    abStatus.frame = CGRectMake(14, 34, 230, 20);
-    abStatus.font = [UIFont boldSystemFontOfSize:14.0];
-    abStatus.adjustsFontSizeToFitWidth = YES;
-    abStatus.minimumScaleFactor = 0.90;
-    UILabel *abDetails = (UILabel *)[abPod viewWithTag:897];
-    abDetails.frame = CGRectMake(14, 58, 230, 38);
-    abDetails.numberOfLines = 2;
-    abDetails.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
-    abDetails.textColor = [UIColor colorWithWhite:0.94 alpha:1];
+    abStatus.frame = CGRectMake(abW - 140, 8, 128, 24);
+    UIView *abDivV = [abPod viewWithTag:891];
+    abDivV.frame = CGRectMake(14, 38, abW - 28, 1);
     UILabel *abDistance = (UILabel *)[abPod viewWithTag:898];
-    abDistance.frame = CGRectMake(252, 34, 140, 56);
+    abDistance.frame = CGRectMake(16, 43, abW - 160, 42);
+    UILabel *abResetV = (UILabel *)[abPod viewWithTag:892];
+    abResetV.frame = CGRectMake(abW - 134, 52, 122, 26);
+
+    CGFloat pillGap = 8.0;
+    CGFloat pillW = (abW - 28.0 - pillGap * 2.0) / 3.0;
+    UILabel *abTimeV = (UILabel *)[abPod viewWithTag:897];
+    UILabel *abFuelV = (UILabel *)[abPod viewWithTag:893];
+    UILabel *abCostV = (UILabel *)[abPod viewWithTag:894];
+    abTimeV.frame = CGRectMake(14, 92, pillW, 30);
+    abFuelV.frame = CGRectMake(14 + pillW + pillGap, 92, pillW, 30);
+    abCostV.frame = CGRectMake(14 + (pillW + pillGap) * 2.0, 92, pillW, 30);
 
     self.driveCameraButton.hidden = NO;
-    self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 426, centerW - 32, 58);
+    self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 448, centerW - 32, 56);
     [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 22.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 10);
     [self.driveCameraButton setTitle:@"เปิดกล้องมองหลัง / มุมอับสายตา (REAR CAMERA)" forState:UIControlStateNormal];
@@ -4859,7 +4922,7 @@ static NSUInteger gTRDUpdateTicks=0;
     if(self.compassLabel.gestureRecognizers.count == 0){
       [self.compassLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cycleDriveWidgetMode)]];
     }
-    self.compassLabel.frame = CGRectMake(centerX + 16, topY + 496, centerW - 32, 56);
+    self.compassLabel.frame = CGRectMake(centerX + 16, topY + 516, centerW - 32, 56);
     self.compassLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
     self.compassLabel.minimumScaleFactor = 0.85;
