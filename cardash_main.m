@@ -3652,8 +3652,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.frontMotorBox.layer.cornerRadius = 6;
   self.frontMotorBox.layer.borderWidth = 1.2;
   self.frontMotorBox.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:.95 alpha:.5].CGColor;
-  UILabel *fmL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,190,20)];fmL1.tag=840;fmL1.font=[UIFont boldSystemFontOfSize:12.5];fmL1.adjustsFontSizeToFitWidth=YES;fmL1.minimumScaleFactor=0.82;fmL1.textColor=[UIColor whiteColor];fmL1.text=@"⚙️ e-CVT: P410 READY";[self.frontMotorBox addSubview:fmL1];
-  UILabel *fmL2 = [[UILabel alloc]initWithFrame:CGRectMake(8,23,188,20)];fmL2.tag=841;fmL2.font=[UIFont boldSystemFontOfSize:13.0];fmL2.adjustsFontSizeToFitWidth=YES;fmL2.minimumScaleFactor=0.85;fmL2.textColor=[UIColor colorWithRed:0 green:.90 blue:1 alpha:1];fmL2.text=@"⚡ MOTOR MG1 / MG2";[self.frontMotorBox addSubview:fmL2];
+  UILabel *fmL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,190,20)];fmL1.tag=840;fmL1.font=[UIFont boldSystemFontOfSize:12.0];fmL1.adjustsFontSizeToFitWidth=YES;fmL1.minimumScaleFactor=0.82;fmL1.textColor=[UIColor whiteColor];fmL1.textAlignment=NSTextAlignmentCenter;fmL1.text=@"⚙️ e-CVT: P410 READY";[self.frontMotorBox addSubview:fmL1];
+  UILabel *fmL2 = [[UILabel alloc]initWithFrame:CGRectMake(8,23,190,20)];fmL2.tag=841;fmL2.font=[UIFont boldSystemFontOfSize:13.0];fmL2.adjustsFontSizeToFitWidth=YES;fmL2.minimumScaleFactor=0.85;fmL2.textColor=[UIColor colorWithRed:0 green:.90 blue:1 alpha:1];fmL2.textAlignment=NSTextAlignmentCenter;fmL2.text=@"⚡ MOTOR MG1 / MG2";[self.frontMotorBox addSubview:fmL2];
   [self.view addSubview:self.frontMotorBox];
 
   self.rearBatteryBox = [[UIView alloc]init];
@@ -3661,8 +3661,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.rearBatteryBox.layer.cornerRadius = 6;
   self.rearBatteryBox.layer.borderWidth = 1.2;
   self.rearBatteryBox.layer.borderColor = [UIColor colorWithRed:.25 green:.85 blue:.45 alpha:.5].CGColor;
-  UILabel *rbL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,188,20)];rbL1.font=[UIFont boldSystemFontOfSize:12.0];rbL1.adjustsFontSizeToFitWidth=YES;rbL1.minimumScaleFactor=0.85;rbL1.textColor=[UIColor whiteColor];rbL1.textAlignment=NSTextAlignmentRight;rbL1.text=@"REAR AXLE (HYBRID PACK)";[self.rearBatteryBox addSubview:rbL1];
-  UILabel *rbL2 = [[UILabel alloc]initWithFrame:CGRectMake(8,23,188,20)];rbL2.tag=842;rbL2.font=[UIFont boldSystemFontOfSize:13.0];rbL2.adjustsFontSizeToFitWidth=YES;rbL2.minimumScaleFactor=0.85;rbL2.textColor=[UIColor colorWithRed:.35 green:.98 blue:.50 alpha:1];rbL2.textAlignment=NSTextAlignmentRight;rbL2.text=@"HV BATTERY PACK 🔋";[self.rearBatteryBox addSubview:rbL2];
+  UILabel *rbL1 = [[UILabel alloc]initWithFrame:CGRectMake(8,3,190,20)];rbL1.font=[UIFont boldSystemFontOfSize:12.0];rbL1.adjustsFontSizeToFitWidth=YES;rbL1.minimumScaleFactor=0.85;rbL1.textColor=[UIColor whiteColor];rbL1.textAlignment=NSTextAlignmentCenter;rbL1.text=@"REAR AXLE (HYBRID PACK)";[self.rearBatteryBox addSubview:rbL1];
+  UILabel *rbL2 = [[UILabel alloc]initWithFrame:CGRectMake(8,23,190,20)];rbL2.tag=842;rbL2.font=[UIFont boldSystemFontOfSize:13.0];rbL2.adjustsFontSizeToFitWidth=YES;rbL2.minimumScaleFactor=0.85;rbL2.textColor=[UIColor colorWithRed:.35 green:.98 blue:.50 alpha:1];rbL2.textAlignment=NSTextAlignmentCenter;rbL2.text=@"HV BATTERY PACK 🔋";[self.rearBatteryBox addSubview:rbL2];
   [self.view addSubview:self.rearBatteryBox];
 
   self.flowBeamLine = [[UIView alloc]init];
