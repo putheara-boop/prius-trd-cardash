@@ -21,12 +21,18 @@ static NSString *const VoiceSearchLog=@"/var/mobile/codex-car/voice-search-state
 @protocol TRDLTYouTubeClient <NSObject>
 +(instancetype)sharedClient;
 -(void)searchVideosWithQuery:(NSString *)query completion:(void (^)(NSArray *tracks, NSError *error))completion;
+-(void)invalidateCachedStreamURLForVideo:(NSString *)videoId;
+-(void)streamURLForVideo:(NSString *)videoId completion:(void (^)(NSString *streamURL, BOOL muxedStream, NSInteger audioBitrateKbps, NSError *error))completion;
 @end
 @protocol TRDLTPlayerController <NSObject>
 +(instancetype)sharedController;
 -(void)playQueue:(NSArray *)tracks atIndex:(NSInteger)index;
 -(BOOL)isPlaying;
 -(double)currentTime;
+-(void)downloadAndPlayURL:(NSString *)urlString videoId:(NSString *)videoId;
+-(void)processPendingResourceRequestsOnStreamQueue;
+-(void)startProgressiveAVPlayer;
+-(void)showError:(NSError *)error;
 @end
 
 @interface TRDFloatingHome: UIButton <UIGestureRecognizerDelegate>
@@ -1408,6 +1414,170 @@ static void TRDHandleVoiceSearchIfPending(void){
  });
 }
 
+static void (*orig_LTPlayer_downloadAndPlayURL)(id, SEL, NSString *, NSString *) = NULL;
+static NSURLSessionDataTask *gTRDActiveChunkTask = nil;
+
+static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, NSUInteger gen, dispatch_queue_t sq, long long offset, long long knownTotal){
+ dispatch_async(sq, ^{
+  if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+  long long chunkSize = 524288; // 512 KB chunks pass googlevideo c=ANDROID range gate with 206
+  long long endByte = (knownTotal > 0) ? MIN(knownTotal - 1, offset + chunkSize - 1) : (offset + chunkSize - 1);
+  NSURL *u = [NSURL URLWithString:urlString];
+  if(!u) return;
+  NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30.0];
+  [req setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", offset, endByte] forHTTPHeaderField:@"Range"];
+  NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
+   NSInteger status = [resp isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)resp statusCode] : 0;
+   long long totalLen = knownTotal;
+   if([resp isKindOfClass:[NSHTTPURLResponse class]]){
+    NSString *cr = [[(NSHTTPURLResponse *)resp allHeaderFields] objectForKey:@"Content-Range"] ?: [[(NSHTTPURLResponse *)resp allHeaderFields] objectForKey:@"content-range"];
+    if([cr isKindOfClass:[NSString class]]){
+     NSRange sl = [cr rangeOfString:@"/"];
+     if(sl.location != NSNotFound){
+      long long parsed = [[cr substringFromIndex:sl.location + 1] longLongValue];
+      if(parsed > 0) totalLen = parsed;
+     }
+    }
+    if(totalLen <= 0 && status == 200 && data.length > 0) totalLen = (long long)data.length;
+   }
+   dispatch_async(sq, ^{
+    if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+    if(err || status >= 400 || !data.length){
+     [player setValue:@(status ?: -1) forKey:@"streamHTTPStatus"];
+     NSError *dlErr = err ?: [NSError errorWithDomain:NSURLErrorDomain code:(status ?: -1) userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Stream HTTP %ld", (long)status]}];
+     [player setValue:dlErr forKey:@"streamDownloadError"];
+     if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
+      [player performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
+     }
+     dispatch_async(dispatch_get_main_queue(), ^{
+      if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+      id yt = [NSClassFromString(@"LTYouTubeClient") respondsToSelector:@selector(sharedClient)] ? [NSClassFromString(@"LTYouTubeClient") sharedClient] : nil;
+      if([yt respondsToSelector:@selector(invalidateCachedStreamURLForVideo:)]){
+       [yt invalidateCachedStreamURLForVideo:vid];
+      }
+      BOOL started = [[player valueForKey:@"streamPlayerStarted"] boolValue];
+      BOOL retried = [[player valueForKey:@"streamRetriedAfterFailure"] boolValue];
+      if(!started && !retried && yt && [yt respondsToSelector:@selector(streamURLForVideo:completion:)]){
+       [player setValue:@YES forKey:@"streamRetriedAfterFailure"];
+       NSMutableData *sdReset = [player valueForKey:@"streamData"];
+       dispatch_async(sq, ^{ if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] == gen) [sdReset setLength:0]; });
+       [yt performSelector:@selector(streamURLForVideo:completion:) withObject:vid withObject:^(NSString *newURL, BOOL muxed, NSInteger kbps, NSError *fetchErr){
+        if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+        if(fetchErr || !newURL.length){
+         [player setValue:@NO forKey:@"isLoading"];
+         if([player respondsToSelector:@selector(showError:)]) [player performSelector:@selector(showError:) withObject:(fetchErr ?: dlErr)];
+         [[NSNotificationCenter defaultCenter] postNotificationName:@"LTPlayerStateDidChangeNotification" object:player];
+         return;
+        }
+        [player setValue:@(muxed) forKey:@"pendingMuxed"];
+        [player setValue:@(kbps) forKey:@"audioBitrateKbps"];
+        ((void(*)(id,SEL,NSString *,NSString *))objc_msgSend)(player, @selector(downloadAndPlayURL:videoId:), newURL, vid);
+       }];
+       return;
+      }
+      [player setValue:@NO forKey:@"isLoading"];
+      [[NSNotificationCenter defaultCenter] postNotificationName:@"LTPlayerStateDidChangeNotification" object:player];
+      if(!started && [player respondsToSelector:@selector(showError:)]){
+       [player performSelector:@selector(showError:) withObject:dlErr];
+      }
+     });
+     return;
+    }
+
+    [player setValue:@(206) forKey:@"streamHTTPStatus"];
+    if(totalLen > 0) [player setValue:@(totalLen) forKey:@"streamExpectedLength"];
+    NSMutableData *sd = [player valueForKey:@"streamData"];
+    if(sd) [sd appendData:data];
+    long long nextOffset = offset + (long long)data.length;
+    BOOL done = (status == 200) || (totalLen > 0 && nextOffset >= totalLen) || (data.length < chunkSize && totalLen <= 0);
+    if(done) [player setValue:@YES forKey:@"streamDownloadFinished"];
+    if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
+     [player performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
+    }
+    NSUInteger curLen = sd.length;
+    BOOL started = [[player valueForKey:@"streamPlayerStarted"] boolValue];
+    if((curLen >= 163840 || done) && !started){
+     dispatch_async(dispatch_get_main_queue(), ^{
+      if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] == gen &&
+         ![[player valueForKey:@"streamPlayerStarted"] boolValue] &&
+         [[player valueForKey:@"pendingVideoId"] isEqualToString:vid]){
+       if([player respondsToSelector:@selector(startProgressiveAVPlayer)]){
+        [player performSelector:@selector(startProgressiveAVPlayer)];
+       }
+      }
+     });
+    }
+    if(!done){
+     TRDFetchStreamChunk(player, urlString, vid, gen, sq, nextOffset, totalLen);
+    }
+   });
+  }];
+  gTRDActiveChunkTask = task;
+  [task resume];
+ });
+}
+
+static void Hook_LTPlayer_downloadAndPlayURL(id self, SEL _cmd, NSString *urlString, NSString *videoId){
+ if(![urlString isKindOfClass:[NSString class]] || !urlString.length || [urlString hasPrefix:@"file:"]){
+  if(orig_LTPlayer_downloadAndPlayURL) orig_LTPlayer_downloadAndPlayURL(self, _cmd, urlString, videoId);
+  return;
+ }
+ NSUInteger gen = [[self valueForKey:@"streamGeneration"] unsignedIntegerValue] + 1;
+ [self setValue:@(gen) forKey:@"streamGeneration"];
+ NSString *vid = [self valueForKey:@"pendingVideoId"] ?: videoId;
+ [self setValue:vid forKey:@"streamVideoId"];
+ [self setValue:urlString forKey:@"streamURLString"];
+ [self setValue:@NO forKey:@"streamPlayerStarted"];
+ [self setValue:@NO forKey:@"streamAudioLogged"];
+ id oldConn = [self valueForKey:@"streamConnection"];
+ if([oldConn respondsToSelector:@selector(cancel)]) [oldConn cancel];
+ [self setValue:nil forKey:@"streamConnection"];
+ if(gTRDActiveChunkTask){ [gTRDActiveChunkTask cancel]; gTRDActiveChunkTask = nil; }
+
+ Ivar qIvar = class_getInstanceVariable([self class], "_streamQueue");
+ dispatch_queue_t sq = qIvar ? (dispatch_queue_t)object_getIvar(self, qIvar) : nil;
+ if(!sq) sq = dispatch_get_main_queue();
+
+ dispatch_async(sq, ^{
+  if([[self valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+  [self setValue:@(0) forKey:@"streamHTTPStatus"];
+  [self setValue:@(0LL) forKey:@"streamExpectedLength"];
+  [self setValue:@NO forKey:@"streamDownloadFinished"];
+  [self setValue:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil] forKey:@"streamDownloadError"];
+  if([self respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
+   [self performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
+  }
+  NSMutableArray *reqs = [self valueForKey:@"pendingResourceRequests"];
+  if(!reqs) [self setValue:[NSMutableArray array] forKey:@"pendingResourceRequests"];
+  else [reqs removeAllObjects];
+  [self setValue:nil forKey:@"streamDownloadError"];
+  [self setValue:[NSMutableData data] forKey:@"streamData"];
+ });
+
+ TRDFetchStreamChunk(self, urlString, vid, gen, sq, 0, 0);
+}
+
+static id (*orig_LTYouTube_androidContext)(id, SEL) = NULL;
+static id Hook_LTYouTube_androidContext(id self, SEL _cmd){
+ NSMutableDictionary *client = [NSMutableDictionary dictionaryWithDictionary:@{
+  @"clientName": @"ANDROID",
+  @"clientVersion": @"20.10.38",
+  @"gl": @"US",
+  @"hl": @"en",
+  @"androidSdkVersion": @34,
+  @"osName": @"Android",
+  @"osVersion": @"14",
+  @"userAgent": @"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+ }];
+ @try {
+  NSString *vd = [self valueForKey:@"visitorData"];
+  if([vd isKindOfClass:[NSString class]] && vd.length > 0){
+   client[@"visitorData"] = vd;
+  }
+ } @catch(NSException *e){}
+ return @{@"client": client};
+}
+
 __attribute__((constructor))static void Install(void){@autoreleasepool{
  NSString *bundle=NSBundle.mainBundle.bundleIdentifier;NSString *name=nil,*selector=nil;IMP replacement=NULL;IMP *original=NULL;const char *a=NULL,*b=NULL;
  if([@[@"com.legacymusic.app",@"com.himais0giiiin.ytnine",@"com.codex.poddash",@"com.google.ios.youtube"]containsObject:bundle]){
@@ -1521,6 +1691,15 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   Class playerClass=NSClassFromString(@"LTPlayerController");Method pause=class_getInstanceMethod(playerClass,@selector(pausePlayback));if(pause&&method_getNumberOfArguments(pause)==2){char *type=method_copyReturnType(pause);if(type&&type[0]=='v')oldPause=(void(*)(id,SEL))method_setImplementation(pause,(IMP)AutoPause);free(type);}
   Method seek=class_getInstanceMethod(playerClass,@selector(seekToTime:));if(Signature(seek,"d",NULL))oldSeek=(void(*)(id,SEL,double))method_setImplementation(seek,(IMP)AutoSeek);
   Method toggle=class_getInstanceMethod(playerClass,NSSelectorFromString(@"togglePlayPause"));if(toggle&&method_getNumberOfArguments(toggle)==2){char *type=method_copyReturnType(toggle);if(type&&type[0]=='v')oldToggle=(void(*)(id,SEL))method_setImplementation(toggle,(IMP)NinjaToggle);free(type);}
+  Class ltYtCls = NSClassFromString(@"LTYouTubeClient");
+  Method mAndroidCtx = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"androidContext")) : NULL;
+  if(mAndroidCtx){
+   orig_LTYouTube_androidContext = (id (*)(id, SEL))method_setImplementation(mAndroidCtx, (IMP)Hook_LTYouTube_androidContext);
+  }
+  Method mDlPlay = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"downloadAndPlayURL:videoId:")) : NULL;
+  if(mDlPlay){
+   orig_LTPlayer_downloadAndPlayURL = (void (*)(id, SEL, NSString *, NSString *))method_setImplementation(mDlPlay, (IMP)Hook_LTPlayer_downloadAndPlayURL);
+  }
 
    name=@"LTPlayerController";selector=@"playQueue:atIndex:";replacement=(IMP)Music;original=(IMP *)&oldMusic;a="@";b="iIqQ";
   
