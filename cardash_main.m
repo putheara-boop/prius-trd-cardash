@@ -4558,22 +4558,31 @@ static NSUInteger gTRDUpdateTicks=0;
     self.navigation.hidden = YES;
     self.nowPanel.hidden = NO;
 
-    // Top Bar
+    // Top Bar (Full-width symmetrical 6-pill strip, uniform 8pt gaps, zero empty hole)
     CGFloat barY = 12;
     self.heading.hidden = NO;
-    self.heading.frame = CGRectMake(18, barY, 190, 24);
+    self.heading.frame = CGRectMake(18, barY, 162, 24);
     self.heading.font = [UIFont boldSystemFontOfSize:15.5];
+    self.heading.adjustsFontSizeToFitWidth = YES;
+    self.heading.minimumScaleFactor = 0.85;
     self.heading.textColor = [UIColor colorWithRed:0.0 green:0.90 blue:1.0 alpha:1];
     self.heading.text = @"PRIUS TRD • DRIVE";
 
     self.owner.hidden = YES;
 
-    // Live Connectivity Pill (Wi-Fi/Hotspot + Bluetooth/Speaker Audio Output)
+    CGFloat topPillGap = 8.0;
+    CGFloat pillH = 36.0;
+    CGFloat px = 188.0;
+    CGFloat wxW = 96.0, helpW = 86.0, dnW = 104.0, obdW = 140.0, v12W = 130.0;
+    CGFloat fixedRightW = wxW + helpW + dnW + obdW + v12W;
+    CGFloat connW = MAX(180.0, (w - 18.0) - px - fixedRightW - topPillGap * 5.0);
+
+    // 1. Live Connectivity Pill (Wi-Fi/Hotspot + Bluetooth/Speaker Audio Output)
     UIButton *connPill = (UIButton *)[self.view viewWithTag:910];
     if (!connPill) {
       connPill = [UIButton buttonWithType:UIButtonTypeCustom];
       connPill.tag = 910;
-      connPill.titleLabel.font = [UIFont boldSystemFontOfSize:11.5];
+      connPill.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
       connPill.titleLabel.adjustsFontSizeToFitWidth = YES;
       connPill.titleLabel.minimumScaleFactor = 0.78;
       connPill.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 8);
@@ -4584,10 +4593,12 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPill];
     }
     connPill.hidden = NO;
-    connPill.frame = CGRectMake(204, 6, 200, 36);
+    connPill.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    connPill.frame = CGRectMake(px, 6, connW, pillH);
     [self.view bringSubviewToFront:connPill];
+    px += connW + topPillGap;
 
-    // Replace duplicate header clock in Drive Mode with live Outdoor Weather Pill (big clock is already in Right Pod)
+    // 2. Outdoor Weather Pill (replaces duplicate header clock; big clock is in Right Pod)
     self.clock.hidden = YES;
     self.date.hidden = YES;
     UIButton *drvWxPill = (UIButton *)[self.view viewWithTag:915];
@@ -4606,24 +4617,29 @@ static NSUInteger gTRDUpdateTicks=0;
     double wxTemp = (self.currentTemperature > 0.5) ? self.currentTemperature : [TRDOBDClient sharedClient].cabinTempC;
     NSString *wxTitle = (wxTemp > 0.5)
       ? [NSString stringWithFormat:@"%.0f°C %@", wxTemp, self.rainDetected ? @"🌧️" : @"☀️"]
-      : (self.rainDetected ? @"ฝนตก 🌧️" : @"อากาศดี ☀️");
+      : (self.rainDetected ? @"RAIN 🌧️" : @"CLEAR ☀️");
     [drvWxPill setTitle:wxTitle forState:UIControlStateNormal];
     drvWxPill.hidden = NO;
-    drvWxPill.frame = CGRectMake(412, 6, 114, 36);
+    drvWxPill.frame = CGRectMake(px, 6, wxW, pillH);
     [self.view bringSubviewToFront:drvWxPill];
+    px += wxW + topPillGap;
 
-    // Right Pills: Uniform 36pt height & crisp spacing (Mic is now a 60x60 floating RHD button!)
-    CGFloat curRx = w - 18;
-    CGFloat pillH = 36;
-    curRx -= 118;
-    self.thaiVoicePill.hidden = NO;
-    self.thaiVoicePill.frame = CGRectMake(curRx, 6, 118, pillH);
-    self.thaiVoicePill.layer.cornerRadius = 10;
-    [self updateDrive12VPill];
+    // 3. HELP Pill
+    self.helpPill.hidden = NO;
+    self.helpPill.frame = CGRectMake(px, 6, helpW, pillH);
+    self.helpPill.layer.cornerRadius = 10;
+    px += helpW + topPillGap;
 
-    curRx -= 136;
+    // 4. DAY / NIGHT Pill (English, consistent with Home & Map)
+    self.dayNightPill.hidden = NO;
+    self.dayNightPill.frame = CGRectMake(px, 6, dnW, pillH);
+    self.dayNightPill.layer.cornerRadius = 10;
+    [self.dayNightPill setTitle:(self.nightMode ? @"🌙 NIGHT" : @"☀️ DAY") forState:UIControlStateNormal];
+    px += dnW + topPillGap;
+
+    // 5. OBD2 Status Pill
     self.obdStatusPill.hidden = NO;
-    self.obdStatusPill.frame = CGRectMake(curRx, 6, 130, pillH);
+    self.obdStatusPill.frame = CGRectMake(px, 6, obdW, pillH);
     self.obdStatusPill.layer.cornerRadius = 10;
     BOOL obdLiveNow = [TRDOBDClient sharedClient].isConnected;
     UIColor *obdTint = obdLiveNow ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
@@ -4631,17 +4647,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.obdStatusPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.obdStatusPill setTitle:(obdLiveNow ? @"OBD2 LIVE" : @"OBD2 SCAN") forState:UIControlStateNormal];
     [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
+    px += obdW + topPillGap;
 
-    curRx -= 104;
-    self.dayNightPill.hidden = NO;
-    self.dayNightPill.frame = CGRectMake(curRx, 6, 98, pillH);
-    self.dayNightPill.layer.cornerRadius = 10;
-    [self.dayNightPill setTitle:self.nightMode?@"🌙 กลางคืน":@"☀️ กลางวัน" forState:UIControlStateNormal];
-
-    curRx -= 76;
-    self.helpPill.hidden = NO;
-    self.helpPill.frame = CGRectMake(curRx, 6, 70, pillH);
-    self.helpPill.layer.cornerRadius = 10;
+    // 6. 12V Battery Pill (flush with Right Pod right edge)
+    self.thaiVoicePill.hidden = NO;
+    self.thaiVoicePill.frame = CGRectMake(px, 6, v12W, pillH);
+    self.thaiVoicePill.layer.cornerRadius = 10;
+    [self updateDrive12VPill];
 
     // Floating 60x60 RHD Voice Mic Button (bottom-right driver side, draggable!)
     self.voicePill.hidden = NO;
@@ -5965,7 +5977,7 @@ static NSUInteger gTRDUpdateTicks=0;
     }
   }
   if(self.dayNightPill && !self.dayNightPill.hidden){
-    NSString *dnTitle = self.driveMode ? (self.nightMode?@"🌙 กลางคืน":@"☀️ กลางวัน") : (self.nightMode?@"🌙 NIGHT":@"☀️ DAY");
+    NSString *dnTitle = (self.nightMode ? @"🌙 NIGHT" : @"☀️ DAY");
     if(![self.dayNightPill.currentTitle isEqualToString:dnTitle]){
       [self.dayNightPill setTitle:dnTitle forState:UIControlStateNormal];
     }
