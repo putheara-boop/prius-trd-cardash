@@ -4199,6 +4199,15 @@ static NSUInteger gTRDUpdateTicks=0;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
   UIView *lModeB = [self.view viewWithTag:905]; if (lModeB) lModeB.hidden = hide;
   UIView *lMaxL = [self.view viewWithTag:906]; if (lMaxL) lMaxL.hidden = hide;
+  for (NSInteger qt = 920; qt <= 922; qt++) {
+    UIView *qb = [self.view viewWithTag:qt];
+    if (qb) qb.hidden = hide;
+  }
+}
+
+-(void)driveQuickOpenMap{
+  self.mapNavigationAuthorized = YES;
+  [self openMap];
 }
 
 -(void)quickResetABTrip{
@@ -4917,36 +4926,96 @@ static NSUInteger gTRDUpdateTicks=0;
     abFuelV.frame = CGRectMake(14 + pillW + pillGap, 92, pillW, 30);
     abCostV.frame = CGRectMake(14 + (pillW + pillGap) * 2.0, 92, pillW, 30);
 
+    CGFloat rowW = centerW - 32.0;
+    CGFloat halfGap = 8.0;
+    CGFloat halfW = (rowW - halfGap) * 0.5;
+    CGFloat row1Y = topY + 448.0;
+
+    // Row 1 Left: Compact Rear/Blindspot Camera Button (196 x 48)
     self.driveCameraButton.hidden = NO;
-    self.driveCameraButton.frame = CGRectMake(centerX + 16, topY + 448, centerW - 32, 56);
-    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 22.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
-    self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 10);
-    [self.driveCameraButton setTitle:@"เปิดกล้องมองหลัง / มุมอับสายตา (REAR CAMERA)" forState:UIControlStateNormal];
-    self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
+    self.driveCameraButton.frame = CGRectMake(centerX + 16, row1Y, halfW, 48);
+    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 19.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 7);
+    [self.driveCameraButton setTitle:@"กล้องมองหลัง / มุมอับ" forState:UIControlStateNormal];
+    self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
+    self.driveCameraButton.titleLabel.adjustsFontSizeToFitWidth = YES;
+    self.driveCameraButton.titleLabel.minimumScaleFactor = 0.78;
     self.driveCameraButton.layer.cornerRadius = 10;
-    self.driveCameraButton.layer.borderWidth = 1.3;
+    self.driveCameraButton.layer.borderWidth = 1.2;
     self.driveCameraButton.layer.borderColor = [UIColor colorWithRed:0.15 green:0.80 blue:1.0 alpha:0.65].CGColor;
     self.driveCameraButton.backgroundColor = [UIColor colorWithRed:.04 green:.09 blue:.15 alpha:1.0];
     self.driveCameraButton.showsTouchWhenHighlighted = YES;
 
+    // Row 1 Right: Engine/Inverter Temp + Compass Pill (196 x 48)
     self.compassLabel.hidden = NO;
     self.compassLabel.userInteractionEnabled = YES;
     if(self.compassLabel.gestureRecognizers.count == 0){
       [self.compassLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cycleDriveWidgetMode)]];
     }
-    self.compassLabel.frame = CGRectMake(centerX + 16, topY + 516, centerW - 32, 56);
-    self.compassLabel.font = [UIFont boldSystemFontOfSize:15.0];
+    self.compassLabel.frame = CGRectMake(centerX + 16 + halfW + halfGap, row1Y, halfW, 48);
+    self.compassLabel.numberOfLines = 1;
+    self.compassLabel.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBold];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
-    self.compassLabel.minimumScaleFactor = 0.85;
-    self.compassLabel.textColor = [UIColor colorWithRed:0 green:.92 blue:1 alpha:1];
+    self.compassLabel.minimumScaleFactor = 0.72;
+    self.compassLabel.textColor = [UIColor colorWithRed:0.62 green:0.94 blue:1 alpha:1];
     self.compassLabel.textAlignment = NSTextAlignmentCenter;
     self.compassLabel.layer.cornerRadius = 10;
     self.compassLabel.layer.borderWidth = 1.0;
-    self.compassLabel.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:1 alpha:.40].CGColor;
+    self.compassLabel.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:1 alpha:.42].CGColor;
     self.compassLabel.backgroundColor = [UIColor colorWithRed:.02 green:.07 blue:.11 alpha:1.0];
     self.compassLabel.clipsToBounds = YES;
-    if (self.compassLabel.text.length == 0) {
-      self.compassLabel.text = @"⚡ HV PACK: กำลังอ่านค่า CAN... (แตะสลับโหมด)";
+    if (self.compassLabel.text.length == 0 || [self.compassLabel.text containsString:@"HV 0.0V"]) {
+      self.compassLabel.text = @"🌡️ ECT 0° • INV 0° • 🧭 -- ▾";
+    }
+
+    // Row 2: 3 Quick-Launch Drive Shortcuts (MAPS • YOUTUBE • DRIVE MODE)
+    CGFloat row2Y = topY + 506.0;
+    CGFloat qGap = 8.0;
+    CGFloat qW = (rowW - qGap * 2.0) / 3.0;
+    CGFloat qH = 66.0;
+    NSArray *qTitles = @[
+      @"🗺️  MAPS",
+      @"▶️  YOUTUBE",
+      (TRDTheme == 0 ? @"🔥  SPORT" : (TRDTheme == 1 ? @"❄️  NORMAL" : @"🌱  ECO"))
+    ];
+    NSArray *qSubs = @[@"แผนที่นำทาง", @"วิดีโอ • เพลง", @"สลับโหมดขับ / AI"];
+    NSArray *qBorders = @[
+      [UIColor colorWithRed:0.20 green:0.88 blue:0.65 alpha:0.55],
+      [UIColor colorWithRed:1.0 green:0.32 blue:0.35 alpha:0.55],
+      [UIColor colorWithRed:0.25 green:0.82 blue:1.0 alpha:0.55]
+    ];
+    NSArray *qTitleColors = @[
+      [UIColor colorWithRed:0.30 green:1.0 blue:0.72 alpha:1.0],
+      [UIColor colorWithRed:1.0 green:0.48 blue:0.48 alpha:1.0],
+      [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1.0]
+    ];
+    SEL qSels[3] = {@selector(driveQuickOpenMap), @selector(openYouTubeSource), @selector(cycleDriveMode)};
+    for (NSInteger qi = 0; qi < 3; qi++) {
+      UIButton *qb = (UIButton *)[self.view viewWithTag:920 + qi];
+      if (!qb) {
+        qb = [UIButton buttonWithType:UIButtonTypeCustom];
+        qb.tag = 920 + qi;
+        qb.showsTouchWhenHighlighted = YES;
+        qb.layer.cornerRadius = 11;
+        qb.layer.borderWidth = 1.2;
+        qb.backgroundColor = [UIColor colorWithRed:0.03 green:0.08 blue:0.13 alpha:0.95];
+        qb.titleLabel.numberOfLines = 2;
+        qb.titleLabel.textAlignment = NSTextAlignmentCenter;
+        [qb addTarget:self action:qSels[qi] forControlEvents:UIControlEventTouchUpInside];
+        [self.view addSubview:qb];
+      }
+      qb.hidden = NO;
+      qb.frame = CGRectMake(centerX + 16 + (qW + qGap) * qi, row2Y, qW, qH);
+      qb.layer.borderColor = ((UIColor *)qBorders[qi]).CGColor;
+      NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] init];
+      [attr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%@\n", qTitles[qi]]
+                                                                 attributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:13.5],
+                                                                              NSForegroundColorAttributeName:qTitleColors[qi]}]];
+      [attr appendAttributedString:[[NSAttributedString alloc] initWithString:qSubs[qi]
+                                                                 attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.0 weight:UIFontWeightMedium],
+                                                                              NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:0.95]}]];
+      [qb setAttributedTitle:attr forState:UIControlStateNormal];
+      [self.view bringSubviewToFront:qb];
     }
 
     // Hide duplicate bottom carStatus box in Drive Mode (OBD2, 5-Door, Fuel/Range are already displayed cleanly)
@@ -5238,6 +5307,10 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.driveCameraButton];
     if (abPod) [self.view bringSubviewToFront:abPod];
     [self.view bringSubviewToFront:self.compassLabel];
+    for (NSInteger qt = 920; qt <= 922; qt++) {
+      UIView *qb = [self.view viewWithTag:qt];
+      if (qb) [self.view bringSubviewToFront:qb];
+    }
     [self.view bringSubviewToFront:self.carStatus];
     [self.view bringSubviewToFront:self.driveRightCard];
     [self.view bringSubviewToFront:self.driveClockCard];
@@ -10892,9 +10965,13 @@ static CGFloat gTRDMicSavedY = -1.0;
    NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"ชาร์จไฟเข้า" : (obd.hvPackCurrent > 1.5) ? @"จ่ายไฟขับเคลื่อน" : @"สแตนด์บาย";
    t = [NSString stringWithFormat:@"⚡ HV %.1f V • %+.2f A  │  %@ • %.2f kW ▾", obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
   } else {
-   NSString *engTag = (obd.engineRPM > 100) ? [NSString stringWithFormat:@"🔥 ICE %ld RPM", (long)obd.engineRPM] : @"🍃 EV";
-   NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"♻️ ชาร์จ" : (obd.hvPackCurrent > 1.5) ? @"⚡ จ่ายไฟ" : @"สแตนด์บาย";
-   t = [NSString stringWithFormat:@"%@ • HV %.1fV %+.1fA (%@ %.1fkW) ▾", engTag, obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
+   static NSString *const dirs[8]={@"N",@"NE",@"E",@"SE",@"S",@"SW",@"W",@"NW"};
+   NSString *compStr = @"--";
+   if (self.fix && self.fix.course >= 0 && self.fix.course < 360) {
+     NSInteger dIdx = ((NSInteger)floor((self.fix.course + 22.5) / 45.0)) % 8;
+     compStr = [NSString stringWithFormat:@"%@ %.0f°", dirs[dIdx], self.fix.course];
+   }
+   t = [NSString stringWithFormat:@"🌡️ ECT %.0f° • INV %.0f° • 🧭 %@ ▾", obd.coolantTempC, obd.inverterTempC, compStr];
   }
   if(![self.compassLabel.text isEqualToString:t]){
    if(!self.driveMode && dMode == 0){
