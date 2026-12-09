@@ -6137,6 +6137,7 @@ static NSUInteger gTRDUpdateTicks=0;
    @"clock":self.clock.text?:@"",
    @"trip":hTrip,
    @"tripKmNum":@(hTripKm),
+   @"tripSec":@(self.trip.seconds),
    @"lat":@(curLat),
    @"lon":@(curLon),
    @"weather":hWeather,
@@ -7603,6 +7604,11 @@ static NSUInteger gTRDUpdateTicks=0;
    }
    // Confirmed unplug: immediately stop background GPS/BLE & idleTimerDisabled, clean caches safely, show trip summary
    if(strongSelf.trip.meters >= 100.0){
+    [strongSelf syncTripSlotsDelta:YES];
+    NSMutableDictionary *liveSnap=[[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/hud-live.plist"] mutableCopy]?:[NSMutableDictionary dictionary];
+    liveSnap[@"tripSec"]=@(strongSelf.trip.seconds);
+    liveSnap[@"tripKmNum"]=@(strongSelf.trip.meters/1000.0);
+    [liveSnap writeToFile:@"/var/mobile/codex-car/hud-live.plist" atomically:YES];
     notify_post("com.codex.trd.telegram.park");
    }
    strongSelf.isCarSessionActive=NO;
