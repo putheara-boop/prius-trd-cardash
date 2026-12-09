@@ -3546,6 +3546,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:28.0];
   [self.voicePill addTarget:self action:@selector(toggleVoiceCommand) forControlEvents:UIControlEventTouchUpInside];
   UIPanGestureRecognizer *micPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFloatingMic:)];
+  micPan.cancelsTouchesInView = YES;
   [self.voicePill addGestureRecognizer:micPan];
   [self.view addSubview:self.voicePill];
 
@@ -9700,8 +9701,8 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   }
  });
  [self.voicePill setTitle:@"🎙️" forState:UIControlStateNormal];
- self.voicePill.backgroundColor = [UIColor colorWithRed:0.18 green:0.04 blue:0.08 alpha:0.95];
- self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.25 blue:0.35 alpha:0.85].CGColor;
+ self.voicePill.backgroundColor = [UIColor colorWithRed:0.68 green:0.08 blue:0.16 alpha:0.94];
+ self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.42 alpha:0.95].CGColor;
  if(shouldExecute && heard.length > 0){
   [self executeVoiceCommand:heard];
  } else if(shouldExecute){
@@ -9961,13 +9962,28 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  }
 }
 
+static BOOL gTRDMicDragging = NO;
+static CGFloat gTRDMicSavedX = -1.0;
+static CGFloat gTRDMicSavedY = -1.0;
+
 -(void)layoutFloatingMicInBounds:(CGRect)b{
+ if(gTRDMicDragging) return;
+ CGFloat bw = MAX(b.size.width, b.size.height);
+ CGFloat bh = MIN(b.size.width, b.size.height);
+ if(bw < 200.0 || bh < 200.0) return;
  CGFloat sz = 60.0;
- NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
- CGFloat mx = [ud objectForKey:@"TRDFloatingMicX"] ? [ud doubleForKey:@"TRDFloatingMicX"] : (b.size.width - sz - 12.0);
- CGFloat my = [ud objectForKey:@"TRDFloatingMicY"] ? [ud doubleForKey:@"TRDFloatingMicY"] : (b.size.height - sz - 84.0);
- mx = MAX(12.0, MIN(b.size.width - sz - 12.0, mx));
- my = MAX(52.0, MIN(b.size.height - sz - 16.0, my));
+ if(gTRDMicSavedX < 0 || gTRDMicSavedY < 0){
+  NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+  if([ud objectForKey:@"TRDFloatingMicX"] && [ud objectForKey:@"TRDFloatingMicY"]){
+   gTRDMicSavedX = [ud doubleForKey:@"TRDFloatingMicX"];
+   gTRDMicSavedY = [ud doubleForKey:@"TRDFloatingMicY"];
+  }else{
+   gTRDMicSavedX = bw - sz - 12.0;
+   gTRDMicSavedY = bh - sz - 84.0;
+  }
+ }
+ CGFloat mx = MAX(12.0, MIN(bw - sz - 12.0, gTRDMicSavedX));
+ CGFloat my = MAX(52.0, MIN(bh - sz - 16.0, gTRDMicSavedY));
  self.voicePill.frame = CGRectMake(mx, my, sz, sz);
  self.voicePill.layer.cornerRadius = sz * 0.5;
  self.voicePill.layer.borderWidth = 2.0;
@@ -9976,16 +9992,24 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
 }
 
 -(void)dragFloatingMic:(UIPanGestureRecognizer *)pan{
+ if(pan.state == UIGestureRecognizerStateBegan){
+  gTRDMicDragging = YES;
+ }
  CGPoint tr = [pan translationInView:self.view];
+ CGFloat bw = MAX(self.view.bounds.size.width, self.view.bounds.size.height);
+ CGFloat bh = MIN(self.view.bounds.size.width, self.view.bounds.size.height);
  CGRect f = self.voicePill.frame;
- f.origin.x = MAX(12.0, MIN(self.view.bounds.size.width - f.size.width - 12.0, f.origin.x + tr.x));
- f.origin.y = MAX(52.0, MIN(self.view.bounds.size.height - f.size.height - 16.0, f.origin.y + tr.y));
- self.voicePill.frame = f;
+ f.origin.x = MAX(12.0, MIN(bw - f.size.width - 12.0, f.origin.x + tr.x));
+ f.origin.y = MAX(52.0, MIN(bh - f.size.height - 16.0, f.origin.y + tr.y));
+ gTRDMicSavedX = f.origin.x;
+ gTRDMicSavedY = f.origin.y;
+ self.voicePill.center = CGPointMake(f.origin.x + f.size.width * 0.5, f.origin.y + f.size.height * 0.5);
  [pan setTranslation:CGPointZero inView:self.view];
- if(pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled){
+ if(pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled || pan.state == UIGestureRecognizerStateFailed){
+  gTRDMicDragging = NO;
   NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-  [ud setDouble:f.origin.x forKey:@"TRDFloatingMicX"];
-  [ud setDouble:f.origin.y forKey:@"TRDFloatingMicY"];
+  [ud setDouble:gTRDMicSavedX forKey:@"TRDFloatingMicX"];
+  [ud setDouble:gTRDMicSavedY forKey:@"TRDFloatingMicY"];
   [ud synchronize];
  }
 }
