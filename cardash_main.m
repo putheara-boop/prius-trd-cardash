@@ -1278,19 +1278,19 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   } else {
     self.speedLimitBadge.layer.cornerRadius = 12;
     self.speedLimitBadge.frame = CGRectMake(w - 28, 3, 24, 24);
-    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:56] ?: [UIFont boldSystemFontOfSize:56];
-    self.speedLabel.frame = CGRectMake(44, 34, w - 88, 46);
-    self.unitLabel.frame = CGRectMake(52, 80, w - 104, 13);
+    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:62] ?: [UIFont boldSystemFontOfSize:62];
+    self.speedLabel.frame = CGRectMake(34, 28, w - 68, 52);
+    self.unitLabel.frame = CGRectMake(52, 82, w - 104, 13);
     self.unitLabel.font = [UIFont boldSystemFontOfSize:10.5];
     self.unitLabel.adjustsFontSizeToFitWidth = YES;
     self.unitLabel.minimumScaleFactor = 0.85;
     self.unitLabel.text = @"KM / H";
     self.gearBadge.hidden = NO;
-    self.gearBadge.frame = CGRectMake((w - 92.0) / 2.0, h - 25.0, 92.0, 22.0);
+    self.gearBadge.frame = CGRectMake((w - 94.0) / 2.0, h - 24.0, 94.0, 22.0);
     UILabel *gl = (UILabel *)[self.gearBadge viewWithTag:101];
     UILabel *gw = (UILabel *)[self.gearBadge viewWithTag:102];
     if (gl) gl.frame = CGRectMake(5, 1, 20, 20);
-    if (gw) gw.frame = CGRectMake(25, 2, 62, 18);
+    if (gw) gw.frame = CGRectMake(25, 2, 64, 18);
   }
 }
 
@@ -1427,7 +1427,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     }
     [@"⛽" drawAtPoint:CGPointMake(center.x + radius - 6.0, center.y + radius * 0.42) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:9.5]}];
   } else {
-    CGPoint center = CGPointMake(w / 2.0, h - 22.0);
+    CGPoint center = CGPointMake(w / 2.0, h - 24.0);
     CGFloat radius = MIN(w / 2.0 - 38.0, h - 52.0);
     CGFloat startAngle = M_PI * 0.98;
     CGFloat endAngle = M_PI * 2.02;
@@ -3470,13 +3470,14 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
 -(void)driveModePillTapped:(UIButton *)btn{
   NSInteger idx = btn.tag - 820;
   if(idx == 0){ [self setThemeNumber:@(2)]; }
-  else if(idx == 1){ [self setThemeNumber:@(2)]; }
+  else if(idx == 1){ [self cycleDriveMode]; }
   else if(idx == 2){ [self setThemeNumber:@(0)]; }
   for(int i=0; i<self.driveModePills.count; i++){
     UIButton *b = self.driveModePills[i];
     if(i == idx){
-      b.backgroundColor = (idx==2)?[UIColor colorWithRed:.35 green:.06 blue:.10 alpha:1]:[UIColor colorWithRed:.04 green:.22 blue:.12 alpha:.95];
-      b.layer.borderColor = (idx==2)?[UIColor colorWithRed:1 green:.25 blue:.25 alpha:1].CGColor:[UIColor colorWithRed:.25 green:.85 blue:.45 alpha:.9].CGColor;
+      BOOL isSport = (idx == 2) || (idx == 1 && TRDTheme == 0);
+      b.backgroundColor = isSport ? [UIColor colorWithRed:.35 green:.06 blue:.10 alpha:1] : [UIColor colorWithRed:.04 green:.22 blue:.12 alpha:.95];
+      b.layer.borderColor = isSport ? [UIColor colorWithRed:1 green:.25 blue:.25 alpha:1].CGColor : [UIColor colorWithRed:.25 green:.85 blue:.45 alpha:.9].CGColor;
       [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     }else{
       b.backgroundColor = [UIColor colorWithWhite:.13 alpha:1];
@@ -5454,18 +5455,18 @@ static NSUInteger gTRDUpdateTicks=0;
     hTopPod.frame = CGRectMake(leftX + 10, topY + 8, leftW - 20, 224);
 
     self.readyPill.hidden = NO;
-    self.readyPill.frame = CGRectMake(leftX + (leftW - 154)/2, topY + 12, 154, 20);
+    self.readyPill.frame = CGRectMake(leftX + (leftW - 154)/2, topY + 11, 154, 19);
 
     self.homeSpeedoDial.hidden = NO;
     self.gearBadge.hidden = YES;
-    self.homeSpeedoDial.frame = CGRectMake(leftX + 12, topY + 34, leftW - 24, 122);
+    self.homeSpeedoDial.frame = CGRectMake(leftX + 12, topY + 31, leftW - 24, 124);
 
     CGFloat gw = (leftW - 36 - 4*5)/5.0;
     for (int i = 0; i < self.gearButtons.count; i++) {
       UIButton *gb = self.gearButtons[i];
       gb.hidden = NO;
-      gb.frame = CGRectMake(leftX + 18 + i*(gw + 5), topY + 160, gw, 26);
-      gb.titleLabel.font = [UIFont boldSystemFontOfSize:15.5];
+      gb.frame = CGRectMake(leftX + 18 + i*(gw + 5), topY + 159, gw, 30);
+      gb.titleLabel.font = [UIFont boldSystemFontOfSize:16.5];
     }
 
     self.hybridEcoBar.hidden = YES;
@@ -5474,10 +5475,10 @@ static NSUInteger gTRDUpdateTicks=0;
       UIButton *mb = self.driveModePills[i];
       if (i == 1) {
         mb.hidden = NO;
-        mb.frame = CGRectMake(leftX + 18, topY + 193, leftW - 36, 28);
-        NSString *mName = (TRDTheme == 0) ? @"🔥 SPORT MODE • แตะสลับ" : ((TRDTheme == 1) ? @"❄️ NORMAL MODE • แตะสลับ" : @"🌱 ECO MODE • แตะสลับ");
+        mb.frame = CGRectMake(leftX + 18, topY + 194, leftW - 36, 32);
+        NSString *mName = (TRDTheme == 0) ? @"🔥 SPORT MODE  ›" : ((TRDTheme == 1) ? @"❄️ NORMAL MODE  ›" : @"🌱 ECO MODE  ›");
         [mb setTitle:mName forState:UIControlStateNormal];
-        mb.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+        mb.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
       } else {
         mb.hidden = YES;
       }
