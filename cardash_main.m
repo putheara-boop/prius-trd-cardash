@@ -2555,6 +2555,8 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 
 @property (nonatomic, strong) UILabel *topClockLabel;
 @property (nonatomic, strong) UIButton *obdStatusPill, *dayNightPill, *thaiVoicePill, *settingsPill, *helpPill, *voicePill;
+-(void)layoutFloatingMicInBounds:(CGRect)b;
+-(void)dragFloatingMic:(UIPanGestureRecognizer *)pan;
 @property (nonatomic, strong) UILabel *voiceBanner;
 @property (nonatomic, strong) AVAudioEngine *voiceEngine;
 @property (nonatomic, strong) SFSpeechRecognizer *speechRecognizer;
@@ -3530,14 +3532,21 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   [self.view addSubview:self.helpPill];
 
   self.voicePill = [UIButton buttonWithType:UIButtonTypeCustom];
-  self.voicePill.backgroundColor = [UIColor colorWithRed:0.18 green:0.04 blue:0.08 alpha:0.95];
-  self.voicePill.layer.cornerRadius = 10;
-  self.voicePill.layer.borderWidth = 1.2;
-  self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.25 blue:0.35 alpha:0.85].CGColor;
+  self.voicePill.backgroundColor = [UIColor colorWithRed:0.68 green:0.08 blue:0.16 alpha:0.94];
+  self.voicePill.layer.cornerRadius = 30;
+  self.voicePill.layer.borderWidth = 2.0;
+  self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.42 alpha:0.95].CGColor;
+  self.voicePill.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.15 blue:0.25 alpha:1.0].CGColor;
+  self.voicePill.layer.shadowOpacity = 0.55;
+  self.voicePill.layer.shadowRadius = 10;
+  self.voicePill.layer.shadowOffset = CGSizeMake(0, 3);
+  self.voicePill.layer.zPosition = 9999;
   [self.voicePill setTitle:@"🎙️" forState:UIControlStateNormal];
   [self.voicePill setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-  self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:20.0];
+  self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:28.0];
   [self.voicePill addTarget:self action:@selector(toggleVoiceCommand) forControlEvents:UIControlEventTouchUpInside];
+  UIPanGestureRecognizer *micPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFloatingMic:)];
+  [self.voicePill addGestureRecognizer:micPan];
   [self.view addSubview:self.voicePill];
 
   self.homeCarLightBeams = [[TRDCarLightBeamsView alloc] initWithFrame:CGRectZero];
@@ -4541,7 +4550,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPill];
     }
     connPill.hidden = NO;
-    connPill.frame = CGRectMake(196, barY - 5, 186, 34);
+    connPill.frame = CGRectMake(204, 6, 200, 36);
     [self.view bringSubviewToFront:connPill];
 
     // Replace duplicate header clock in Drive Mode with live Outdoor Weather Pill (big clock is already in Right Pod)
@@ -4566,21 +4575,21 @@ static NSUInteger gTRDUpdateTicks=0;
       : (self.rainDetected ? @"ฝนตก 🌧️" : @"อากาศดี ☀️");
     [drvWxPill setTitle:wxTitle forState:UIControlStateNormal];
     drvWxPill.hidden = NO;
-    drvWxPill.frame = CGRectMake(388, barY - 5, 102, 34);
+    drvWxPill.frame = CGRectMake(412, 6, 114, 36);
     [self.view bringSubviewToFront:drvWxPill];
 
-    // Right Pills: All uniform height (34pt) & aligned on barY - 5
+    // Right Pills: Uniform 36pt height & crisp spacing (Mic is now a 60x60 floating RHD button!)
     CGFloat curRx = w - 18;
-    CGFloat pillH = 34;
-    curRx -= 112;
+    CGFloat pillH = 36;
+    curRx -= 118;
     self.thaiVoicePill.hidden = NO;
-    self.thaiVoicePill.frame = CGRectMake(curRx, barY - 5, 112, pillH);
+    self.thaiVoicePill.frame = CGRectMake(curRx, 6, 118, pillH);
     self.thaiVoicePill.layer.cornerRadius = 10;
     [self updateDrive12VPill];
 
-    curRx -= 130;
+    curRx -= 136;
     self.obdStatusPill.hidden = NO;
-    self.obdStatusPill.frame = CGRectMake(curRx, barY - 5, 124, pillH);
+    self.obdStatusPill.frame = CGRectMake(curRx, 6, 130, pillH);
     self.obdStatusPill.layer.cornerRadius = 10;
     BOOL obdLiveNow = [TRDOBDClient sharedClient].isConnected;
     UIColor *obdTint = obdLiveNow ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
@@ -4589,23 +4598,20 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.obdStatusPill setTitle:(obdLiveNow ? @"OBD2 LIVE" : @"OBD2 SCAN") forState:UIControlStateNormal];
     [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
 
-    curRx -= 98;
+    curRx -= 104;
     self.dayNightPill.hidden = NO;
-    self.dayNightPill.frame = CGRectMake(curRx, barY - 5, 92, pillH);
+    self.dayNightPill.frame = CGRectMake(curRx, 6, 98, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
     [self.dayNightPill setTitle:self.nightMode?@"🌙 กลางคืน":@"☀️ กลางวัน" forState:UIControlStateNormal];
 
-    curRx -= 70;
+    curRx -= 76;
     self.helpPill.hidden = NO;
-    self.helpPill.frame = CGRectMake(curRx, barY - 5, 64, pillH);
+    self.helpPill.frame = CGRectMake(curRx, 6, 70, pillH);
     self.helpPill.layer.cornerRadius = 10;
 
-    curRx -= 96;
+    // Floating 60x60 RHD Voice Mic Button (bottom-right driver side, draggable!)
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY - 5, 90, pillH);
-    self.voicePill.layer.cornerRadius = 10;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
-    [self.view bringSubviewToFront:self.voicePill];
+    [self layoutFloatingMicInBounds:self.view.bounds];
 
     // Balanced 3-Column Layout: Left (264px), Center (432px), Right (272px)
     CGFloat leftX = 18, leftW = 264;
@@ -5173,33 +5179,30 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat leftW = 252, centerW = 472, rightW = 252;
     CGFloat leftX = 14, centerX = 276, rightX = 758;
 
-    // Top Bar
+    // Top Bar (uniform 38pt height; Mic is now a 60x60 floating RHD button!)
     UIColor *accent = TRDAccent();
     CGFloat barY = 12;
     CGFloat curRx = w - 14;
-    CGFloat pillH = 32;
+    CGFloat pillH = 38;
 
-    curRx -= 104;
+    curRx -= 108;
     self.settingsPill.hidden = NO;
-    self.settingsPill.frame = CGRectMake(curRx, barY + 4, 104, pillH);
+    self.settingsPill.frame = CGRectMake(curRx, barY, 108, pillH);
     self.settingsPill.layer.cornerRadius = 10;
     [self.settingsPill setTitle:@"⚙️ SETTINGS" forState:UIControlStateNormal];
 
-    curRx -= 74;
+    curRx -= 78;
     self.helpPill.hidden = NO;
-    self.helpPill.frame = CGRectMake(curRx, barY + 4, 68, pillH);
+    self.helpPill.frame = CGRectMake(curRx, barY, 72, pillH);
     self.helpPill.layer.cornerRadius = 10;
 
-    curRx -= 94;
+    // Floating 60x60 RHD Voice Mic Button
     self.voicePill.hidden = NO;
-    self.voicePill.frame = CGRectMake(curRx, barY + 4, 88, pillH);
-    self.voicePill.layer.cornerRadius = 10;
-    self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
-    [self.view bringSubviewToFront:self.voicePill];
+    [self layoutFloatingMicInBounds:self.view.bounds];
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
-    curRx -= 178;
+    curRx -= 188;
     UIButton *connPillH = (UIButton *)[self.view viewWithTag:910];
     if (!connPillH) {
       connPillH = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -5215,24 +5218,24 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPillH];
     }
     connPillH.hidden = NO;
-    connPillH.frame = CGRectMake(curRx, barY + 4, 172, pillH);
+    connPillH.frame = CGRectMake(curRx, barY, 182, pillH);
 
-    curRx -= 62;
+    curRx -= 68;
     self.topClockLabel.hidden = NO;
-    self.topClockLabel.frame = CGRectMake(curRx, barY + 4, 56, pillH);
-    self.topClockLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightBold];
+    self.topClockLabel.frame = CGRectMake(curRx, barY, 62, pillH);
+    self.topClockLabel.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightBold];
     self.topClockLabel.layer.cornerRadius = 10;
     self.topClockLabel.text = [self.clockFormat stringFromDate:[NSDate date]];
 
-    curRx -= 84;
+    curRx -= 90;
     self.dayNightPill.hidden = NO;
-    self.dayNightPill.frame = CGRectMake(curRx, barY + 4, 78, pillH);
+    self.dayNightPill.frame = CGRectMake(curRx, barY, 84, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
     [self.dayNightPill setTitle:self.nightMode?@"🌙 NIGHT":@"☀️ DAY" forState:UIControlStateNormal];
 
-    curRx -= 134;
+    curRx -= 140;
     self.obdStatusPill.hidden = NO;
-    self.obdStatusPill.frame = CGRectMake(curRx, barY + 4, 128, pillH);
+    self.obdStatusPill.frame = CGRectMake(curRx, barY, 134, pillH);
     self.obdStatusPill.layer.cornerRadius = 10;
 
     CGFloat homeTitleW = MAX(220.0, curRx - 26.0);
@@ -9955,6 +9958,35 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  } @catch (NSException *ex) {
   [self stopVoiceListeningAndExecute:NO];
   [self showVoiceToast:@"⚠️ ระบบสั่งเสียงขัดข้องชั่วคราว" color:[UIColor colorWithRed:1.0 green:0.45 blue:0.35 alpha:1.0] autoHide:3.0];
+ }
+}
+
+-(void)layoutFloatingMicInBounds:(CGRect)b{
+ CGFloat sz = 60.0;
+ NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+ CGFloat mx = [ud objectForKey:@"TRDFloatingMicX"] ? [ud doubleForKey:@"TRDFloatingMicX"] : (b.size.width - sz - 12.0);
+ CGFloat my = [ud objectForKey:@"TRDFloatingMicY"] ? [ud doubleForKey:@"TRDFloatingMicY"] : (b.size.height - sz - 84.0);
+ mx = MAX(12.0, MIN(b.size.width - sz - 12.0, mx));
+ my = MAX(52.0, MIN(b.size.height - sz - 16.0, my));
+ self.voicePill.frame = CGRectMake(mx, my, sz, sz);
+ self.voicePill.layer.cornerRadius = sz * 0.5;
+ self.voicePill.layer.borderWidth = 2.0;
+ self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:28.0];
+ [self.view bringSubviewToFront:self.voicePill];
+}
+
+-(void)dragFloatingMic:(UIPanGestureRecognizer *)pan{
+ CGPoint tr = [pan translationInView:self.view];
+ CGRect f = self.voicePill.frame;
+ f.origin.x = MAX(12.0, MIN(self.view.bounds.size.width - f.size.width - 12.0, f.origin.x + tr.x));
+ f.origin.y = MAX(52.0, MIN(self.view.bounds.size.height - f.size.height - 16.0, f.origin.y + tr.y));
+ self.voicePill.frame = f;
+ [pan setTranslation:CGPointZero inView:self.view];
+ if(pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled){
+  NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+  [ud setDouble:f.origin.x forKey:@"TRDFloatingMicX"];
+  [ud setDouble:f.origin.y forKey:@"TRDFloatingMicY"];
+  [ud synchronize];
  }
 }
 
