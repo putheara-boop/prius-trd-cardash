@@ -6283,69 +6283,80 @@ static NSUInteger gTRDUpdateTicks=0;
     hCenterTopCard.frame = CGRectMake(centerX, topY, centerW, 314);
 
     self.energyFlowLabel.hidden = NO;
-    self.energyFlowLabel.frame = CGRectMake(centerX + 12, topY + 10, centerW - 24, 30);
-    self.energyFlowLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
-    self.energyFlowLabel.layer.cornerRadius = 10;
+    self.energyFlowLabel.frame = CGRectMake(centerX + 12, topY + 8, centerW - 24, 26);
+    self.energyFlowLabel.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
+    self.energyFlowLabel.layer.cornerRadius = 9;
     self.energyFlowLabel.layer.masksToBounds = YES;
     self.energyFlowLabel.layer.borderWidth = 0.85;
     self.energyFlowLabel.layer.borderColor = innerGlassBorder;
     self.energyFlowLabel.backgroundColor = innerGlassBg;
 
-    self.frontMotorBox.hidden = NO;
-    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 46, 206, 46);
-    self.frontMotorBox.layer.cornerRadius = 10;
-    self.frontMotorBox.layer.borderWidth = 0.85;
-    self.frontMotorBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
-    self.frontMotorBox.backgroundColor = innerGlassBg;
-
-    self.rearBatteryBox.hidden = NO;
-    self.rearBatteryBox.frame = CGRectMake(centerX + centerW - 218, topY + 46, 206, 46);
-    self.rearBatteryBox.layer.cornerRadius = 10;
-    self.rearBatteryBox.layer.borderWidth = 0.85;
-    self.rearBatteryBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
-    self.rearBatteryBox.backgroundColor = innerGlassBg;
-
+    // Hero Car Showroom Stage (unobstructed roofline + larger Prius + aligned 5-Door diagram)
     self.carImage.hidden = NO;
-    self.carImage.frame = CGRectMake(centerX + 14, topY + 78, 316, 152);
+    self.carImage.frame = CGRectMake(centerX + 8, topY + 36, 336, 162);
     self.homeCarLightBeams.frame = self.carImage.frame;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
 
     self.doorDiagramView.hidden = NO;
-    CGRect doorTarget = CGRectMake(centerX + centerW - 126, topY + 96, 114, 126);
+    CGRect doorTarget = CGRectMake(centerX + centerW - 122, topY + 46, 110, 128);
     if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
       self.doorDiagramView.frame = doorTarget;
       [self.doorDiagramView setNeedsDisplay];
     }
 
     self.flowBeamLine.hidden = NO;
-    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 232, centerW - 48, 2);
+    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 199, centerW - 48, 2);
     UIView *rDot = [self.flowBeamLine viewWithTag:831];
     if (rDot) rDot.frame = CGRectMake(centerW - 48 - 10, -4, 10, 10);
 
     self.compassLabel.hidden = NO;
-    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 237, centerW - 24, 22);
+    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 202, centerW - 24, 19);
     // Shared labels must shed the Drive card decoration on return to Home.
     self.compassLabel.layer.cornerRadius = 0;
     self.compassLabel.layer.borderWidth = 0;
     self.compassLabel.layer.borderColor = [UIColor clearColor].CGColor;
     self.compassLabel.backgroundColor = [UIColor clearColor];
-    self.compassLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.compassLabel.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
     self.compassLabel.minimumScaleFactor = 0.85;
     self.compassLabel.textColor = [UIColor colorWithRed:0.35 green:0.94 blue:1.0 alpha:1];
     self.compassLabel.textAlignment = NSTextAlignmentCenter;
 
+    // Compact e-CVT & Rear Axle telemetry pair cleanly BELOW the Prius
+    CGFloat subW = (centerW - 32.0) * 0.5;
+    self.frontMotorBox.hidden = NO;
+    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 224, subW, 40);
+    self.frontMotorBox.layer.cornerRadius = 10;
+    self.frontMotorBox.layer.borderWidth = 0.85;
+    self.frontMotorBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    self.frontMotorBox.backgroundColor = innerGlassBg;
+    for (UIView *sv in self.frontMotorBox.subviews) {
+      if (sv.tag == 840) sv.frame = CGRectMake(8, 2, subW - 16, 17);
+      else if (sv.tag == 841) sv.frame = CGRectMake(8, 20, subW - 16, 17);
+    }
+
+    self.rearBatteryBox.hidden = NO;
+    self.rearBatteryBox.frame = CGRectMake(centerX + 12 + subW + 8, topY + 224, subW, 40);
+    self.rearBatteryBox.layer.cornerRadius = 10;
+    self.rearBatteryBox.layer.borderWidth = 0.85;
+    self.rearBatteryBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    self.rearBatteryBox.backgroundColor = innerGlassBg;
+    for (UIView *sv in self.rearBatteryBox.subviews) {
+      if (sv.tag == 842) sv.frame = CGRectMake(8, 20, subW - 16, 17);
+      else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 2, subW - 16, 17);
+    }
+
     self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 12, topY + 266, centerW - 24, 46);
-    self.carStatus.numberOfLines = 2;
-    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    self.carStatus.frame = CGRectMake(centerX + 12, topY + 270, centerW - 24, 36);
+    self.carStatus.numberOfLines = 1;
+    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
-    self.carStatus.minimumScaleFactor = 0.85;
+    self.carStatus.minimumScaleFactor = 0.82;
     self.carStatus.textColor = [UIColor colorWithWhite:0.96 alpha:1];
     self.carStatus.textAlignment = NSTextAlignmentCenter;
     self.carStatus.layer.cornerRadius = 10;
     self.carStatus.layer.masksToBounds = YES;
-    self.carStatus.layer.borderWidth = 1.0;
+    self.carStatus.layer.borderWidth = 0.85;
     self.carStatus.layer.borderColor = innerGlassBorder;
     self.carStatus.backgroundColor = innerGlassBg;
 
