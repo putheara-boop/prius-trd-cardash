@@ -451,27 +451,26 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   return self;
 }
 - (void)drawDoorLeafFrom:(CGPoint)hinge length:(CGFloat)len swingX:(CGFloat)swingX thickness:(CGFloat)lw open:(BOOL)isOpen live:(BOOL)live ctx:(CGContextRef)ctx {
-  UIColor *col = !live ? [UIColor colorWithWhite:0.42 alpha:0.65]
-    : (isOpen ? [UIColor colorWithRed:1.0 green:0.24 blue:0.24 alpha:1.0]
-              : [UIColor colorWithRed:0.20 green:0.90 blue:0.48 alpha:0.85]);
+  UIColor *col = !live ? [UIColor colorWithWhite:0.70 alpha:0.28]
+    : (isOpen ? [UIColor colorWithRed:1.0 green:0.28 blue:0.26 alpha:1.0]
+              : [UIColor colorWithRed:0.22 green:0.94 blue:0.58 alpha:0.78]);
   CGContextSaveGState(ctx);
   if (isOpen) {
-    CGContextSetShadowWithColor(ctx, CGSizeZero, 6.0, [UIColor colorWithRed:1.0 green:0.20 blue:0.20 alpha:0.95].CGColor);
-  }
-  CGContextSetStrokeColorWithColor(ctx, col.CGColor);
-  CGContextSetLineWidth(ctx, isOpen ? lw + 0.8 : lw);
-  CGContextSetLineCap(ctx, kCGLineCapRound);
-  CGContextMoveToPoint(ctx, hinge.x, hinge.y);
-  CGContextAddLineToPoint(ctx, hinge.x + (isOpen ? swingX : 0.0), hinge.y + len);
-  CGContextStrokePath(ctx);
-  if (isOpen) {
-    CGContextSetFillColorWithColor(ctx, [UIColor colorWithRed:1.0 green:0.22 blue:0.22 alpha:0.25].CGColor);
+    // Luminous warning sweep wedge + glowing door leaf
+    CGContextSetFillColorWithColor(ctx, [UIColor colorWithRed:1.0 green:0.24 blue:0.22 alpha:0.26].CGColor);
     CGContextMoveToPoint(ctx, hinge.x, hinge.y);
-    CGContextAddLineToPoint(ctx, hinge.x + swingX, hinge.y + len);
+    CGContextAddLineToPoint(ctx, hinge.x + swingX, hinge.y + len * 0.88);
     CGContextAddLineToPoint(ctx, hinge.x, hinge.y + len);
     CGContextClosePath(ctx);
     CGContextFillPath(ctx);
+    CGContextSetShadowWithColor(ctx, CGSizeZero, 6.5, [UIColor colorWithRed:1.0 green:0.24 blue:0.22 alpha:0.95].CGColor);
   }
+  CGContextSetStrokeColorWithColor(ctx, col.CGColor);
+  CGContextSetLineWidth(ctx, isOpen ? (lw + 0.6) : MAX(1.8, lw - 0.9));
+  CGContextSetLineCap(ctx, kCGLineCapRound);
+  CGContextMoveToPoint(ctx, hinge.x, hinge.y);
+  CGContextAddLineToPoint(ctx, hinge.x + (isOpen ? swingX : 0.0), hinge.y + (isOpen ? len * 0.88 : len));
+  CGContextStrokePath(ctx);
   CGContextRestoreGState(ctx);
 }
 - (void)drawRect:(CGRect)rect {
@@ -482,110 +481,261 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
 
   BOOL anyOpen = self.doorsLive && (self.flOpen || self.frOpen || self.rlOpen || self.rrOpen || self.trunkOpen);
 
-  UIBezierPath *bg = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.bounds, 1, 1) cornerRadius:12];
+  // 1. 2026 Luxury Smoked Glass Container
+  UIBezierPath *bg = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.bounds, 0.75, 0.75) cornerRadius:12];
   UIColor *fillCol = anyOpen
-    ? [UIColor colorWithRed:0.16 green:0.03 blue:0.04 alpha:0.95]
-    : [UIColor colorWithRed:0.03 green:0.06 blue:0.11 alpha:0.92];
+    ? [UIColor colorWithRed:0.16 green:0.035 blue:0.045 alpha:0.95]
+    : [UIColor colorWithRed:0.062 green:0.080 blue:0.114 alpha:0.94];
   [fillCol setFill];
   [bg fill];
   UIColor *borderCol = anyOpen
-    ? [UIColor colorWithRed:1.0 green:0.28 blue:0.28 alpha:0.95]
-    : (self.doorsLive ? [UIColor colorWithRed:0.16 green:0.86 blue:0.55 alpha:0.55]
-                      : [UIColor colorWithRed:0.0 green:0.80 blue:1.0 alpha:0.30]);
+    ? [UIColor colorWithRed:1.0 green:0.30 blue:0.30 alpha:0.88]
+    : (self.doorsLive ? [UIColor colorWithRed:0.20 green:0.92 blue:0.58 alpha:0.38]
+                      : [UIColor colorWithWhite:1.0 alpha:0.11]);
   [borderCol setStroke];
-  bg.lineWidth = anyOpen ? 1.8 : 1.1;
+  bg.lineWidth = anyOpen ? 1.4 : 0.85;
   [bg stroke];
 
-  // Home has extra width for readable individual door positions.
   BOOL largeLabels = (w >= 128.0);
   // Top title
   NSMutableParagraphStyle *hdrPs = [[NSMutableParagraphStyle alloc] init];
   hdrPs.alignment = NSTextAlignmentCenter;
   NSDictionary *hdrAttr = @{
-    NSFontAttributeName: [UIFont systemFontOfSize:(largeLabels ? 11.0 : 9.5) weight:UIFontWeightBold],
-    NSForegroundColorAttributeName: anyOpen ? [UIColor colorWithRed:1.0 green:0.45 blue:0.45 alpha:1] : [UIColor colorWithRed:0.55 green:0.90 blue:1.0 alpha:0.9],
+    NSFontAttributeName: [UIFont systemFontOfSize:(largeLabels ? 10.5 : 9.0) weight:UIFontWeightBold],
+    NSForegroundColorAttributeName: anyOpen ? [UIColor colorWithRed:1.0 green:0.48 blue:0.46 alpha:1] : [UIColor colorWithWhite:0.74 alpha:0.95],
     NSParagraphStyleAttributeName: hdrPs
   };
-  [@"5-DOOR (RHD)" drawInRect:CGRectMake(4, 5, w - 8, largeLabels ? 16 : 13) withAttributes:hdrAttr];
+  [@"5-DOOR (RHD)" drawInRect:CGRectMake(4, 5, w - 8, largeLabels ? 15 : 13) withAttributes:hdrAttr];
 
-  // Contoured top-down Prius body silhouette scaled proportionally to widget bounds
-  CGFloat carW = largeLabels ? MAX(54.0, w * 0.44) : MAX(38.0, w * 0.37);
-  CGFloat carH = largeLabels ? MAX(108.0, h * 0.62) : MAX(72.0, h * 0.55);
+  // Sculpted top-down Prius fastback geometry
+  CGFloat carW = largeLabels ? MAX(52.0, w * 0.42) : MAX(36.0, w * 0.36);
+  CGFloat carH = largeLabels ? MAX(106.0, h * 0.62) : MAX(74.0, h * 0.56);
   CGFloat carX = (w - carW) * 0.5;
-  CGFloat carY = largeLabels ? 26.0 : (21.0 + MAX(0.0, (h - 46.0 - carH) * 0.42));
-  CGRect bodyR = CGRectMake(carX, carY, carW, carH);
+  CGFloat carY = largeLabels ? 24.0 : (20.0 + MAX(0.0, (h - 44.0 - carH) * 0.42));
+  CGFloat midX = carX + carW * 0.5;
 
-  // Subtle side mirrors
-  [[UIColor colorWithWhite:0.52 alpha:0.8] setFill];
-  CGFloat mirW = largeLabels ? 5.5 : 4.5, mirH = largeLabels ? 8.0 : 6.0;
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX - mirW, carY + carH * 0.25, mirW, mirH) cornerRadius:1.8] fill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + carW, carY + carH * 0.25, mirW, mirH) cornerRadius:1.8] fill];
+  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 
-  UIBezierPath *carBody = [UIBezierPath bezierPathWithRoundedRect:bodyR cornerRadius:carW * 0.30];
-  [[UIColor colorWithRed:0.09 green:0.14 blue:0.21 alpha:0.96] setFill];
+  // 2. Soft 3D Showroom Ambient Shadow & Aura beneath the top-down car
+  CGFloat auraR = anyOpen ? 1.0 : (self.doorsLive ? 0.16 : 0.35);
+  CGFloat auraG = anyOpen ? 0.25 : (self.doorsLive ? 0.88 : 0.72);
+  CGFloat auraB = anyOpen ? 0.25 : (self.doorsLive ? 0.58 : 1.0);
+  CGFloat auraCols[] = { auraR, auraG, auraB, (anyOpen ? 0.20 : 0.10), auraR, auraG, auraB, 0.0 };
+  CGFloat auraLocs[] = { 0.0, 1.0 };
+  CGGradientRef auraGrad = CGGradientCreateWithColorComponents(cs, auraCols, auraLocs, 2);
+  if (auraGrad) {
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, midX, carY + carH * 0.52);
+    CGContextScaleCTM(ctx, 0.72, 1.0);
+    CGContextDrawRadialGradient(ctx, auraGrad, CGPointZero, 0, CGPointZero, carH * 0.62, 0);
+    CGContextRestoreGState(ctx);
+    CGGradientRelease(auraGrad);
+  }
+
+  // Sculpted Prius Fastback Silhouette Path
+  UIBezierPath *carBody = [UIBezierPath bezierPath];
+  CGFloat noseInset = carW * 0.14;
+  CGFloat tailInset = carW * 0.12;
+  [carBody moveToPoint:CGPointMake(midX, carY)];
+  // Front-right hood curve
+  [carBody addCurveToPoint:CGPointMake(carX + carW - noseInset * 0.25, carY + carH * 0.13)
+             controlPoint1:CGPointMake(carX + carW - noseInset * 1.15, carY)
+             controlPoint2:CGPointMake(carX + carW - noseInset * 0.20, carY + carH * 0.04)];
+  // Right flank (subtle waist)
+  [carBody addCurveToPoint:CGPointMake(carX + carW - tailInset * 0.35, carY + carH * 0.88)
+             controlPoint1:CGPointMake(carX + carW + 1.0, carY + carH * 0.38)
+             controlPoint2:CGPointMake(carX + carW + 0.6, carY + carH * 0.68)];
+  // Rear-right fastback tail
+  [carBody addCurveToPoint:CGPointMake(midX, carY + carH)
+             controlPoint1:CGPointMake(carX + carW - tailInset * 0.5, carY + carH * 0.97)
+             controlPoint2:CGPointMake(carX + carW - tailInset * 1.2, carY + carH)];
+  // Rear-left fastback tail
+  [carBody addCurveToPoint:CGPointMake(carX + tailInset * 0.35, carY + carH * 0.88)
+             controlPoint1:CGPointMake(carX + tailInset * 1.2, carY + carH)
+             controlPoint2:CGPointMake(carX + tailInset * 0.5, carY + carH * 0.97)];
+  // Left flank
+  [carBody addCurveToPoint:CGPointMake(carX + noseInset * 0.25, carY + carH * 0.13)
+             controlPoint1:CGPointMake(carX - 0.6, carY + carH * 0.68)
+             controlPoint2:CGPointMake(carX - 1.0, carY + carH * 0.38)];
+  // Front-left hood curve
+  [carBody addCurveToPoint:CGPointMake(midX, carY)
+             controlPoint1:CGPointMake(carX + noseInset * 0.20, carY + carH * 0.04)
+             controlPoint2:CGPointMake(carX + noseInset * 1.15, carY)];
+  [carBody closePath];
+
+  // 3. Swept-back Aerodynamic Wing Mirrors (drawn just behind body edge)
+  CGFloat mirW = largeLabels ? 6.2 : 5.0;
+  CGFloat mirH = largeLabels ? 5.2 : 4.2;
+  CGFloat mirY = carY + carH * 0.27;
+  UIBezierPath *lMir = [UIBezierPath bezierPath];
+  [lMir moveToPoint:CGPointMake(carX + 0.5, mirY)];
+  [lMir addQuadCurveToPoint:CGPointMake(carX - mirW, mirY + mirH * 0.65) controlPoint:CGPointMake(carX - mirW * 0.7, mirY - 0.5)];
+  [lMir addQuadCurveToPoint:CGPointMake(carX + 0.5, mirY + mirH) controlPoint:CGPointMake(carX - mirW * 0.5, mirY + mirH * 1.05)];
+  [lMir closePath];
+  UIBezierPath *rMir = [UIBezierPath bezierPath];
+  [rMir moveToPoint:CGPointMake(carX + carW - 0.5, mirY)];
+  [rMir addQuadCurveToPoint:CGPointMake(carX + carW + mirW, mirY + mirH * 0.65) controlPoint:CGPointMake(carX + carW + mirW * 0.7, mirY - 0.5)];
+  [rMir addQuadCurveToPoint:CGPointMake(carX + carW - 0.5, mirY + mirH) controlPoint:CGPointMake(carX + carW + mirW * 0.5, mirY + mirH * 1.05)];
+  [rMir closePath];
+  [[UIColor colorWithRed:0.20 green:0.25 blue:0.33 alpha:0.95] setFill];
+  [lMir fill]; [rMir fill];
+  [[UIColor colorWithWhite:0.75 alpha:0.35] setStroke];
+  lMir.lineWidth = 0.7; rMir.lineWidth = 0.7;
+  [lMir stroke]; [rMir stroke];
+
+  // 4. Metallic Obsidian-Graphite Body Fill + Drop Shadow + Platinum Contour
+  CGContextSaveGState(ctx);
+  CGContextSetShadowWithColor(ctx, CGSizeMake(0, 3.0), 6.0, [UIColor colorWithWhite:0.0 alpha:0.65].CGColor);
+  [[UIColor colorWithRed:0.09 green:0.12 blue:0.17 alpha:1.0] setFill];
   [carBody fill];
-  [[UIColor colorWithWhite:0.62 alpha:0.80] setStroke];
-  carBody.lineWidth = largeLabels ? 1.8 : 1.4;
+  CGContextRestoreGState(ctx);
+
+  CGContextSaveGState(ctx);
+  [carBody addClip];
+  CGFloat bodyCols[] = {
+    0.20, 0.25, 0.33, 1.0,
+    0.11, 0.14, 0.20, 1.0,
+    0.06, 0.08, 0.12, 1.0
+  };
+  CGFloat bodyLocs[] = { 0.0, 0.45, 1.0 };
+  CGGradientRef bodyGrad = CGGradientCreateWithColorComponents(cs, bodyCols, bodyLocs, 3);
+  if (bodyGrad) {
+    CGContextDrawLinearGradient(ctx, bodyGrad, CGPointMake(carX, carY), CGPointMake(carX + carW, carY + carH), 0);
+    CGGradientRelease(bodyGrad);
+  }
+  // Subtle metallic hood character creases
+  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithWhite:1.0 alpha:0.10].CGColor);
+  CGContextSetLineWidth(ctx, 0.75);
+  CGContextMoveToPoint(ctx, carX + carW * 0.28, carY + carH * 0.05);
+  CGContextAddLineToPoint(ctx, carX + carW * 0.22, carY + carH * 0.22);
+  CGContextMoveToPoint(ctx, carX + carW * 0.72, carY + carH * 0.05);
+  CGContextAddLineToPoint(ctx, carX + carW * 0.78, carY + carH * 0.22);
+  CGContextStrokePath(ctx);
+  CGContextRestoreGState(ctx);
+
+  [[UIColor colorWithWhite:0.86 alpha:0.42] setStroke];
+  carBody.lineWidth = largeLabels ? 1.2 : 1.0;
   [carBody stroke];
 
-  // Windshield + panoramic roof + rear glass
-  UIBezierPath *wind = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + 5.5, carY + carH * 0.20, carW - 11.0, carH * 0.20) cornerRadius:4.0];
-  [[UIColor colorWithRed:0.05 green:0.28 blue:0.42 alpha:0.92] setFill];
-  [wind fill];
-  UIBezierPath *roof = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + 7.5, carY + carH * 0.43, carW - 15.0, carH * 0.18) cornerRadius:3.0];
-  [[UIColor colorWithRed:0.12 green:0.19 blue:0.27 alpha:0.90] setFill];
-  [roof fill];
-  UIBezierPath *rearGlass = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(carX + 6.5, carY + carH * 0.65, carW - 13.0, carH * 0.18) cornerRadius:3.5];
-  [[UIColor colorWithRed:0.04 green:0.22 blue:0.34 alpha:0.88] setFill];
-  [rearGlass fill];
-
-  // Clean RHD cockpit steering bar inside front-right dash (minimalist top-down look)
-  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:0.65].CGColor);
-  CGContextSetLineWidth(ctx, 2.0);
-  CGContextMoveToPoint(ctx, carX + carW - 15.0, carY + carH * 0.35);
-  CGContextAddLineToPoint(ctx, carX + carW - 8.5, carY + carH * 0.35);
+  // 5. Signature Prius Swept LED DRL Headlights (Front) & Ruby LED Taillights (Rear)
+  CGContextSaveGState(ctx);
+  CGContextSetShadowWithColor(ctx, CGSizeZero, 3.0, [UIColor colorWithRed:0.75 green:0.94 blue:1.0 alpha:0.85].CGColor);
+  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:0.88 green:0.97 blue:1.0 alpha:0.92].CGColor);
+  CGContextSetLineWidth(ctx, 1.5);
+  CGContextSetLineCap(ctx, kCGLineCapRound);
+  CGContextMoveToPoint(ctx, carX + carW * 0.14, carY + carH * 0.065);
+  CGContextAddQuadCurveToPoint(ctx, carX + carW * 0.26, carY + carH * 0.03, carX + carW * 0.35, carY + carH * 0.035);
+  CGContextMoveToPoint(ctx, carX + carW * 0.86, carY + carH * 0.065);
+  CGContextAddQuadCurveToPoint(ctx, carX + carW * 0.74, carY + carH * 0.03, carX + carW * 0.65, carY + carH * 0.035);
   CGContextStrokePath(ctx);
+  CGContextRestoreGState(ctx);
+
+  CGContextSaveGState(ctx);
+  CGContextSetShadowWithColor(ctx, CGSizeZero, 3.0, [UIColor colorWithRed:1.0 green:0.20 blue:0.24 alpha:0.80].CGColor);
+  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:1.0 green:0.26 blue:0.28 alpha:0.92].CGColor);
+  CGContextSetLineWidth(ctx, 1.6);
+  CGContextSetLineCap(ctx, kCGLineCapRound);
+  CGContextMoveToPoint(ctx, carX + carW * 0.15, carY + carH * 0.945);
+  CGContextAddQuadCurveToPoint(ctx, carX + carW * 0.25, carY + carH * 0.975, carX + carW * 0.36, carY + carH * 0.97);
+  CGContextMoveToPoint(ctx, carX + carW * 0.85, carY + carH * 0.945);
+  CGContextAddQuadCurveToPoint(ctx, carX + carW * 0.75, carY + carH * 0.975, carX + carW * 0.64, carY + carH * 0.97);
+  CGContextStrokePath(ctx);
+  CGContextRestoreGState(ctx);
+
+  // 6. Panoramic Smoked-Glass Canopy (Contoured Windshield + Tinted Glass Roof + Fastback Rear Glass)
+  UIBezierPath *canopy = [UIBezierPath bezierPath];
+  [canopy moveToPoint:CGPointMake(carX + carW * 0.17, carY + carH * 0.23)];
+  [canopy addQuadCurveToPoint:CGPointMake(carX + carW * 0.83, carY + carH * 0.23) controlPoint:CGPointMake(midX, carY + carH * 0.17)];
+  [canopy addCurveToPoint:CGPointMake(carX + carW * 0.79, carY + carH * 0.86)
+            controlPoint1:CGPointMake(carX + carW * 0.87, carY + carH * 0.45)
+            controlPoint2:CGPointMake(carX + carW * 0.84, carY + carH * 0.70)];
+  [canopy addQuadCurveToPoint:CGPointMake(carX + carW * 0.21, carY + carH * 0.86) controlPoint:CGPointMake(midX, carY + carH * 0.90)];
+  [canopy addCurveToPoint:CGPointMake(carX + carW * 0.17, carY + carH * 0.23)
+            controlPoint1:CGPointMake(carX + carW * 0.16, carY + carH * 0.70)
+            controlPoint2:CGPointMake(carX + carW * 0.13, carY + carH * 0.45)];
+  [canopy closePath];
+
+  CGContextSaveGState(ctx);
+  [canopy addClip];
+  CGFloat glassCols[] = {
+    0.08, 0.20, 0.30, 0.96,
+    0.03, 0.06, 0.10, 0.98,
+    0.06, 0.16, 0.25, 0.95
+  };
+  CGFloat glassLocs[] = { 0.0, 0.52, 1.0 };
+  CGGradientRef glassGrad = CGGradientCreateWithColorComponents(cs, glassCols, glassLocs, 3);
+  if (glassGrad) {
+    CGContextDrawLinearGradient(ctx, glassGrad, CGPointMake(midX, carY + carH * 0.18), CGPointMake(midX, carY + carH * 0.90), 0);
+    CGGradientRelease(glassGrad);
+  }
+  // Diagonal luxury glass specular sheen across windshield
+  CGFloat sheenCols[] = { 1.0, 1.0, 1.0, 0.18, 1.0, 1.0, 1.0, 0.0 };
+  CGFloat sheenLocs[] = { 0.0, 1.0 };
+  CGGradientRef sheenGrad = CGGradientCreateWithColorComponents(cs, sheenCols, sheenLocs, 2);
+  if (sheenGrad) {
+    CGContextDrawLinearGradient(ctx, sheenGrad, CGPointMake(carX + carW * 0.15, carY + carH * 0.20), CGPointMake(carX + carW * 0.75, carY + carH * 0.42), 0);
+    CGGradientRelease(sheenGrad);
+  }
+  // Subtle dark roof pillars separating windshield / panoramic roof / rear hatch glass
+  [[UIColor colorWithRed:0.12 green:0.16 blue:0.22 alpha:0.88] setFill];
+  CGContextFillRect(ctx, CGRectMake(carX, carY + carH * 0.41, carW, 2.0));
+  CGContextFillRect(ctx, CGRectMake(carX, carY + carH * 0.65, carW, 2.0));
+  CGContextRestoreGState(ctx);
+
+  [[UIColor colorWithWhite:1.0 alpha:0.16] setStroke];
+  canopy.lineWidth = 0.75;
+  [canopy stroke];
+
+  // Minimalist RHD cockpit indicator arc on right front dash
+  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:0.45 green:0.92 blue:1.0 alpha:0.62].CGColor);
+  CGContextSetLineWidth(ctx, 1.6);
+  CGContextSetLineCap(ctx, kCGLineCapRound);
+  CGContextMoveToPoint(ctx, carX + carW * 0.58, carY + carH * 0.34);
+  CGContextAddLineToPoint(ctx, carX + carW * 0.76, carY + carH * 0.34);
+  CGContextStrokePath(ctx);
+
+  CGColorSpaceRelease(cs);
 
   // Side L / R labels
   NSDictionary *lrAttr = @{
     NSFontAttributeName: [UIFont systemFontOfSize:9.0 weight:UIFontWeightBold],
-    NSForegroundColorAttributeName: [UIColor colorWithWhite:0.62 alpha:0.9]
+    NSForegroundColorAttributeName: [UIColor colorWithWhite:0.58 alpha:0.88]
   };
   if(largeLabels){
-    NSDictionary *positionAttr = @{NSFontAttributeName:[UIFont systemFontOfSize:12.0 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.90 alpha:1]};
+    NSDictionary *positionAttr = @{NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightBold], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.82 alpha:1]};
     [@"FL" drawAtPoint:CGPointMake(5, carY + carH * 0.27) withAttributes:positionAttr];
-    [@"FR" drawAtPoint:CGPointMake(w - 23, carY + carH * 0.27) withAttributes:positionAttr];
+    [@"FR" drawAtPoint:CGPointMake(w - 22, carY + carH * 0.27) withAttributes:positionAttr];
     [@"RL" drawAtPoint:CGPointMake(5, carY + carH * 0.59) withAttributes:positionAttr];
-    [@"RR" drawAtPoint:CGPointMake(w - 23, carY + carH * 0.59) withAttributes:positionAttr];
+    [@"RR" drawAtPoint:CGPointMake(w - 22, carY + carH * 0.59) withAttributes:positionAttr];
   }else{
-    [@"L" drawAtPoint:CGPointMake(6, carY + carH * 0.42) withAttributes:lrAttr];
-    [@"R" drawAtPoint:CGPointMake(w - 13, carY + carH * 0.42) withAttributes:lrAttr];
+    [@"L" drawAtPoint:CGPointMake(6, carY + carH * 0.44) withAttributes:lrAttr];
+    [@"R" drawAtPoint:CGPointMake(w - 13, carY + carH * 0.44) withAttributes:lrAttr];
   }
 
   // Draw 4 side doors (FL/FR top, RL/RR lower)
-  CGFloat fLen = carH * 0.27, rLen = carH * 0.25;
-  CGFloat fSwing = largeLabels ? 15.0 : 13.0;
-  CGFloat rSwing = largeLabels ? 14.0 : 12.0;
-  CGFloat dThick = largeLabels ? 3.8 : 3.2;
-  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.24) length:fLen swingX:-fSwing thickness:dThick open:self.flOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.24) length:fLen swingX:fSwing thickness:dThick open:self.frOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX, carY + carH * 0.54) length:rLen swingX:-rSwing thickness:dThick open:self.rlOpen live:self.doorsLive ctx:ctx];
-  [self drawDoorLeafFrom:CGPointMake(carX + carW, carY + carH * 0.54) length:rLen swingX:rSwing thickness:dThick open:self.rrOpen live:self.doorsLive ctx:ctx];
+  CGFloat fLen = carH * 0.26, rLen = carH * 0.24;
+  CGFloat fSwing = largeLabels ? 15.0 : 12.5;
+  CGFloat rSwing = largeLabels ? 14.0 : 11.5;
+  CGFloat dThick = largeLabels ? 3.2 : 2.8;
+  [self drawDoorLeafFrom:CGPointMake(carX + 0.5, carY + carH * 0.25) length:fLen swingX:-fSwing thickness:dThick open:self.flOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX + carW - 0.5, carY + carH * 0.25) length:fLen swingX:fSwing thickness:dThick open:self.frOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX + 0.5, carY + carH * 0.55) length:rLen swingX:-rSwing thickness:dThick open:self.rlOpen live:self.doorsLive ctx:ctx];
+  [self drawDoorLeafFrom:CGPointMake(carX + carW - 0.5, carY + carH * 0.55) length:rLen swingX:rSwing thickness:dThick open:self.rrOpen live:self.doorsLive ctx:ctx];
 
   // Rear Trunk / Hatch bar
-  UIColor *tCol = !self.doorsLive ? [UIColor colorWithWhite:0.42 alpha:0.65]
-    : (self.trunkOpen ? [UIColor colorWithRed:1.0 green:0.24 blue:0.24 alpha:1.0]
-                      : [UIColor colorWithRed:0.20 green:0.90 blue:0.48 alpha:0.85]);
+  UIColor *tCol = !self.doorsLive ? [UIColor colorWithWhite:0.70 alpha:0.28]
+    : (self.trunkOpen ? [UIColor colorWithRed:1.0 green:0.28 blue:0.26 alpha:1.0]
+                      : [UIColor colorWithRed:0.22 green:0.94 blue:0.58 alpha:0.78]);
   CGContextSaveGState(ctx);
   if (self.trunkOpen) {
-    CGContextSetShadowWithColor(ctx, CGSizeZero, 6.0, [UIColor colorWithRed:1.0 green:0.20 blue:0.20 alpha:0.95].CGColor);
+    CGContextSetShadowWithColor(ctx, CGSizeZero, 6.0, [UIColor colorWithRed:1.0 green:0.24 blue:0.22 alpha:0.95].CGColor);
   }
   CGContextSetStrokeColorWithColor(ctx, tCol.CGColor);
-  CGContextSetLineWidth(ctx, self.trunkOpen ? (largeLabels ? 4.6 : 4.0) : (largeLabels ? 3.6 : 3.0));
+  CGContextSetLineWidth(ctx, self.trunkOpen ? (largeLabels ? 4.0 : 3.4) : (largeLabels ? 2.4 : 2.0));
   CGContextSetLineCap(ctx, kCGLineCapRound);
-  CGFloat hatchY = self.trunkOpen ? (carY + carH + (largeLabels ? 8.0 : 7.0)) : (carY + carH);
-  CGContextMoveToPoint(ctx, carX + 8, hatchY);
-  CGContextAddLineToPoint(ctx, carX + carW - 8, hatchY);
+  CGFloat hatchY = self.trunkOpen ? (carY + carH + (largeLabels ? 7.0 : 6.0)) : (carY + carH + 1.0);
+  CGContextMoveToPoint(ctx, carX + carW * 0.24, hatchY);
+  CGContextAddLineToPoint(ctx, carX + carW * 0.76, hatchY);
   CGContextStrokePath(ctx);
   CGContextRestoreGState(ctx);
 
