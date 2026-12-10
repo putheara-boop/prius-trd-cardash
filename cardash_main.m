@@ -6280,7 +6280,7 @@ static NSUInteger gTRDUpdateTicks=0;
     hCenterTopCard.layer.borderWidth = 0.85;
     hCenterTopCard.layer.borderColor = outerGlassBorder;
     hCenterTopCard.hidden = NO;
-    hCenterTopCard.frame = CGRectMake(centerX, topY, centerW, 314);
+    hCenterTopCard.frame = CGRectMake(centerX, topY, centerW, 364);
 
     self.energyFlowLabel.hidden = NO;
     self.energyFlowLabel.frame = CGRectMake(centerX + 12, topY + 8, centerW - 24, 26);
@@ -6291,26 +6291,26 @@ static NSUInteger gTRDUpdateTicks=0;
     self.energyFlowLabel.layer.borderColor = innerGlassBorder;
     self.energyFlowLabel.backgroundColor = innerGlassBg;
 
-    // Hero Car Showroom Stage (unobstructed roofline + larger Prius + aligned 5-Door diagram)
+    // Hero Car Showroom Stage (Large 356x192 Prius + compact 92x114 5-Door icon)
     self.carImage.hidden = NO;
-    self.carImage.frame = CGRectMake(centerX + 8, topY + 36, 336, 162);
+    self.carImage.frame = CGRectMake(centerX + 8, topY + 38, 356, 192);
     self.homeCarLightBeams.frame = self.carImage.frame;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
 
     self.doorDiagramView.hidden = NO;
-    CGRect doorTarget = CGRectMake(centerX + centerW - 122, topY + 46, 110, 128);
+    CGRect doorTarget = CGRectMake(centerX + centerW - 102, topY + 62, 92, 114);
     if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
       self.doorDiagramView.frame = doorTarget;
       [self.doorDiagramView setNeedsDisplay];
     }
 
     self.flowBeamLine.hidden = NO;
-    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 199, centerW - 48, 2);
+    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 236, centerW - 48, 2);
     UIView *rDot = [self.flowBeamLine viewWithTag:831];
     if (rDot) rDot.frame = CGRectMake(centerW - 48 - 10, -4, 10, 10);
 
     self.compassLabel.hidden = NO;
-    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 202, centerW - 24, 19);
+    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 240, centerW - 24, 20);
     // Shared labels must shed the Drive card decoration on return to Home.
     self.compassLabel.layer.cornerRadius = 0;
     self.compassLabel.layer.borderWidth = 0;
@@ -6325,29 +6325,29 @@ static NSUInteger gTRDUpdateTicks=0;
     // Compact e-CVT & Rear Axle telemetry pair cleanly BELOW the Prius
     CGFloat subW = (centerW - 32.0) * 0.5;
     self.frontMotorBox.hidden = NO;
-    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 224, subW, 40);
+    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 266, subW, 42);
     self.frontMotorBox.layer.cornerRadius = 10;
     self.frontMotorBox.layer.borderWidth = 0.85;
     self.frontMotorBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     self.frontMotorBox.backgroundColor = innerGlassBg;
     for (UIView *sv in self.frontMotorBox.subviews) {
-      if (sv.tag == 840) sv.frame = CGRectMake(8, 2, subW - 16, 17);
-      else if (sv.tag == 841) sv.frame = CGRectMake(8, 20, subW - 16, 17);
+      if (sv.tag == 840) sv.frame = CGRectMake(8, 3, subW - 16, 17);
+      else if (sv.tag == 841) sv.frame = CGRectMake(8, 21, subW - 16, 17);
     }
 
     self.rearBatteryBox.hidden = NO;
-    self.rearBatteryBox.frame = CGRectMake(centerX + 12 + subW + 8, topY + 224, subW, 40);
+    self.rearBatteryBox.frame = CGRectMake(centerX + 12 + subW + 8, topY + 266, subW, 42);
     self.rearBatteryBox.layer.cornerRadius = 10;
     self.rearBatteryBox.layer.borderWidth = 0.85;
     self.rearBatteryBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     self.rearBatteryBox.backgroundColor = innerGlassBg;
     for (UIView *sv in self.rearBatteryBox.subviews) {
-      if (sv.tag == 842) sv.frame = CGRectMake(8, 20, subW - 16, 17);
-      else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 2, subW - 16, 17);
+      if (sv.tag == 842) sv.frame = CGRectMake(8, 21, subW - 16, 17);
+      else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 3, subW - 16, 17);
     }
 
     self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 12, topY + 270, centerW - 24, 36);
+    self.carStatus.frame = CGRectMake(centerX + 12, topY + 314, centerW - 24, 40);
     self.carStatus.numberOfLines = 1;
     self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
@@ -6360,9 +6360,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.carStatus.layer.borderColor = innerGlassBorder;
     self.carStatus.backgroundColor = innerGlassBg;
 
-    // Multimedia Console (Full Center Width = 472px, Y = topY + 322, H = 298 -> Bottom = topY + 620!)
-    CGFloat mTop = topY + 322;
-    CGFloat mH = colH - 322;
+    // Multimedia Console (Compact sleek 248px height -> gives +50px to Hero Car Stage above!)
+    CGFloat mTop = topY + 372;
+    CGFloat mH = colH - 372;
     self.nowPanel.hidden = NO;
     self.nowPanel.frame = CGRectMake(centerX, mTop, centerW, mH);
     self.nowPanel.layer.cornerRadius = 16;
@@ -6371,32 +6371,32 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.backgroundColor = outerGlassBg;
 
     self.artwork.hidden = NO;
-    self.artwork.frame = CGRectMake(centerX + 22, mTop + 20, 148, 148);
+    self.artwork.frame = CGRectMake(centerX + 18, mTop + 16, 128, 128);
     self.artwork.layer.cornerRadius = 14;
     self.artwork.clipsToBounds = YES;
     self.artwork.backgroundColor = innerGlassBg;
     self.artwork.layer.borderWidth = 0.9;
     self.artwork.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.artPlaceholder.frame = self.artwork.frame;
-    self.artPlaceholder.font = [UIFont boldSystemFontOfSize:48];
+    self.artPlaceholder.font = [UIFont boldSystemFontOfSize:44];
     self.artPlaceholder.textColor = accent;
     self.artPlaceholder.hidden = (self.artwork.image != nil);
 
     UILabel *mHead = (UILabel *)[self.nowPanel viewWithTag:750];
     if (!mHead) {
-      mHead = [[UILabel alloc] initWithFrame:CGRectMake(184, 18, centerW - 306, 22)];
+      mHead = [[UILabel alloc] initWithFrame:CGRectMake(160, 14, centerW - 278, 20)];
       mHead.tag = 750;
       mHead.adjustsFontSizeToFitWidth = YES;
       mHead.minimumScaleFactor = 0.75;
       [self.nowPanel addSubview:mHead];
     }
-    mHead.frame = CGRectMake(184, 18, centerW - 306, 22);
-    mHead.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+    mHead.frame = CGRectMake(160, 14, centerW - 278, 20);
+    mHead.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
     mHead.textColor = accent;
     mHead.text = @"🎵 CAR MULTIMEDIA  •  JBL AUDIO";
 
     self.searchMusicBtn.hidden = NO;
-    self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 114, mTop + 12, 98, 28);
+    self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 10, 94, 26);
     self.searchMusicBtn.backgroundColor = innerGlassBg;
     self.searchMusicBtn.layer.cornerRadius = 9;
     self.searchMusicBtn.layer.borderWidth = 0.85;
@@ -6409,39 +6409,39 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
     self.song.hidden = NO;
-    self.song.frame = CGRectMake(centerX + 184, mTop + 44, centerW - 204, 34);
-    self.song.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightHeavy];
+    self.song.frame = CGRectMake(centerX + 160, mTop + 38, centerW - 178, 30);
+    self.song.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightHeavy];
     self.song.textColor = [UIColor whiteColor];
 
     self.artist.hidden = NO;
-    self.artist.frame = CGRectMake(centerX + 184, mTop + 82, centerW - 204, 24);
-    self.artist.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightSemibold];
+    self.artist.frame = CGRectMake(centerX + 160, mTop + 72, centerW - 178, 22);
+    self.artist.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightSemibold];
     self.artist.textColor = [UIColor colorWithRed:0.75 green:0.90 blue:1.0 alpha:0.92];
 
     self.trackProgress.hidden = NO;
-    self.trackProgress.frame = CGRectMake(centerX + 184, mTop + 124, centerW - 204, 6);
-    self.trackProgress.layer.cornerRadius = 3;
+    self.trackProgress.frame = CGRectMake(centerX + 160, mTop + 106, centerW - 178, 5);
+    self.trackProgress.layer.cornerRadius = 2.5;
     self.trackProgress.clipsToBounds = YES;
     self.trackProgress.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     self.trackProgress.progressTintColor = accent;
 
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(centerX + 184, mTop + 136, centerW - 204, 22);
-    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    self.trackTime.frame = CGRectMake(centerX + 160, mTop + 116, centerW - 178, 20);
+    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
     self.trackTime.minimumScaleFactor = 0.80;
     self.trackTime.textColor = [UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1];
     self.trackTime.textAlignment = NSTextAlignmentRight;
 
-    CGFloat btnY = mTop + mH - 76; // 60px high buttons, 16px from card bottom -> bottoms align with side cards!
-    CGFloat btnH = 60;
+    CGFloat btnH = 46;
+    CGFloat btnY = mTop + mH - btnH - 14;
     self.controls.hidden = NO;
-    self.controls.frame = CGRectMake(centerX + 22, btnY, 300, btnH);
-    CGFloat cw = 290 / 3.0;
+    self.controls.frame = CGRectMake(centerX + 18, btnY, 294, btnH);
+    CGFloat cw = 284 / 3.0;
     for (int i = 0; i < 3; i++) {
       UIView *b = [self.controls viewWithTag:20 + i];
       b.frame = CGRectMake(i * (cw + 5), 0, cw, btnH);
-      b.layer.cornerRadius = 12;
+      b.layer.cornerRadius = 11;
       if (i == 1) {
         b.backgroundColor = [UIColor colorWithRed:.0 green:.74 blue:.42 alpha:1];
         b.layer.borderColor = [UIColor colorWithRed:.25 green:.95 blue:.55 alpha:0.85].CGColor;
@@ -6449,20 +6449,20 @@ static NSUInteger gTRDUpdateTicks=0;
         b.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
       }
-      [b viewWithTag:105].frame = CGRectMake((cw - 28)/2, (btnH - 28)/2, 28, 28);
+      [b viewWithTag:105].frame = CGRectMake((cw - 22)/2, (btnH - 22)/2, 22, 22);
     }
 
     self.driveEQ.hidden = NO;
-    self.driveEQ.frame = CGRectMake(centerX + 330, btnY, centerW - 352, btnH);
-    self.driveEQ.layer.cornerRadius = 12;
+    self.driveEQ.frame = CGRectMake(centerX + 320, btnY, centerW - 338, btnH);
+    self.driveEQ.layer.cornerRadius = 11;
     self.driveEQ.layer.borderWidth = 0.9;
     self.driveEQ.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
     self.driveEQ.backgroundColor = innerGlassBg;
-    [self.driveEQ setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    [self.driveEQ setImage:TRDGlassIcon(18, 20.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveEQ.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.driveEQ setTitle:@"JBL EQ" forState:UIControlStateNormal];
     [self.driveEQ setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
-    self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightBold];
+    self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
     if(mHead) mHead.hidden = NO;
 
     // 3. RIGHT ZONE (100% Symmetric with Left Zone: 224 + 8 + 178 + 8 + 186!)
