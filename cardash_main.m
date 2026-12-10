@@ -582,40 +582,91 @@ static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
   return img;
 }
 
-// 2026 Flagship Beveled Glass Top Specular Rim (1px platinum sheen along top edge, zero runtime cost)
+// 2026 Flagship Ambient Luxury Glass Card (3D smoked gradient surface + mode-tinted glowing top ambient light bar)
 static void TRDApplyGlassRim(UIView *v) {
-  if (!v || v.bounds.size.width < 48.0) return;
+  if (!v || v.bounds.size.width < 48.0 || v.bounds.size.height < 40.0) return;
+  UIColor *accent = TRDAccent();
+  CGFloat ar = 0.0, ag = 0.85, ab = 1.0, aa = 1.0;
+  [accent getRed:&ar green:&ag blue:&ab alpha:&aa];
+
+  // 1. 3D Smoked Glass Surface Gradient (subtle top light catch fading into deep obsidian)
+  CAGradientLayer *surf = nil;
+  CAGradientLayer *glow = nil;
   CAGradientLayer *rim = nil;
   for (CALayer *sub in v.layer.sublayers) {
-    if ([sub.name isEqualToString:@"TRDTopGlassRim"] && [sub isKindOfClass:[CAGradientLayer class]]) {
-      rim = (CAGradientLayer *)sub;
-      break;
-    }
+    if ([sub.name isEqualToString:@"TRDGlassSurface"] && [sub isKindOfClass:[CAGradientLayer class]]) surf = (CAGradientLayer *)sub;
+    else if ([sub.name isEqualToString:@"TRDTopAmbientGlow"] && [sub isKindOfClass:[CAGradientLayer class]]) glow = (CAGradientLayer *)sub;
+    else if ([sub.name isEqualToString:@"TRDTopGlassRim"] && [sub isKindOfClass:[CAGradientLayer class]]) rim = (CAGradientLayer *)sub;
   }
+
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+
+  if (!surf) {
+    surf = [CAGradientLayer layer];
+    surf.name = @"TRDGlassSurface";
+    surf.startPoint = CGPointMake(0.5, 0.0);
+    surf.endPoint = CGPointMake(0.5, 1.0);
+    surf.zPosition = -10;
+    [v.layer insertSublayer:surf atIndex:0];
+  }
+  surf.frame = v.bounds;
+  surf.cornerRadius = v.layer.cornerRadius;
+  surf.masksToBounds = YES;
+  surf.colors = @[
+    (id)[UIColor colorWithRed:0.065 + ar * 0.045 green:0.085 + ag * 0.045 blue:0.120 + ab * 0.045 alpha:0.96].CGColor,
+    (id)[UIColor colorWithRed:0.040 green:0.052 blue:0.075 alpha:0.96].CGColor,
+    (id)[UIColor colorWithRed:0.022 green:0.030 blue:0.046 alpha:0.98].CGColor
+  ];
+  surf.locations = @[@0.0, @0.32, @1.0];
+
+  // 2. Soft Top Ambient Light Wash (Mercedes/Lexus 2026 cabin ambient light strip)
+  if (!glow) {
+    glow = [CAGradientLayer layer];
+    glow.name = @"TRDTopAmbientGlow";
+    glow.startPoint = CGPointMake(0.5, 0.0);
+    glow.endPoint = CGPointMake(0.5, 1.0);
+    glow.zPosition = -5;
+    [v.layer insertSublayer:glow atIndex:1];
+  }
+  glow.frame = CGRectMake(0, 0, v.bounds.size.width, MIN(36.0, v.bounds.size.height * 0.25));
+  glow.cornerRadius = v.layer.cornerRadius;
+  glow.masksToBounds = YES;
+  glow.colors = @[
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.18].CGColor,
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.0].CGColor
+  ];
+
+  // 3. Crisp Luminous Top Specular Rim Bar (2px glowing accent + platinum center)
   if (!rim) {
     rim = [CAGradientLayer layer];
     rim.name = @"TRDTopGlassRim";
     rim.startPoint = CGPointMake(0.0, 0.5);
     rim.endPoint = CGPointMake(1.0, 0.5);
-    rim.colors = @[
-      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
-      (id)[UIColor colorWithWhite:1.0 alpha:0.26].CGColor,
-      (id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
-      (id)[UIColor colorWithWhite:1.0 alpha:0.26].CGColor,
-      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor
-    ];
-    rim.locations = @[@0.0, @0.22, @0.50, @0.78, @1.0];
     rim.zPosition = 500;
     [v.layer addSublayer:rim];
   }
-  CGFloat inset = MIN(22.0, v.bounds.size.width * 0.12);
-  CGRect target = CGRectMake(inset, 0.75, MAX(10.0, v.bounds.size.width - inset * 2.0), 1.0);
-  if (!CGRectEqualToRect(rim.frame, target)) {
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    rim.frame = target;
-    [CATransaction commit];
-  }
+  CGFloat inset = MIN(20.0, v.bounds.size.width * 0.10);
+  rim.frame = CGRectMake(inset, 0.5, MAX(10.0, v.bounds.size.width - inset * 2.0), 2.0);
+  rim.cornerRadius = 1.0;
+  rim.colors = @[
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.0].CGColor,
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.65].CGColor,
+    (id)[UIColor colorWithRed:MIN(1.0, ar * 0.45 + 0.55) green:MIN(1.0, ag * 0.45 + 0.55) blue:MIN(1.0, ab * 0.45 + 0.55) alpha:0.95].CGColor,
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.65].CGColor,
+    (id)[UIColor colorWithRed:ar green:ag blue:ab alpha:0.0].CGColor
+  ];
+  rim.locations = @[@0.0, @0.22, @0.50, @0.78, @1.0];
+  rim.shadowColor = accent.CGColor;
+  rim.shadowOpacity = 0.85;
+  rim.shadowRadius = 5.0;
+  rim.shadowOffset = CGSizeMake(0, 1.5);
+
+  // 4. Subtle 3D Card Elevation Border
+  v.layer.borderWidth = 1.0;
+  v.layer.borderColor = [UIColor colorWithRed:ar * 0.35 + 0.65 green:ag * 0.35 + 0.65 blue:ab * 0.35 + 0.65 alpha:0.18].CGColor;
+
+  [CATransaction commit];
 }
 static NSString *TRDFuelShortCode(NSInteger idx) {
   switch (idx) {
