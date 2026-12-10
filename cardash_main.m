@@ -1688,21 +1688,18 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.speedLimitBadge.layer.cornerRadius = 15;
     self.speedLimitBadge.frame = CGRectMake(w - 36, 4, 30, 30);
     self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:76] ?: [UIFont boldSystemFontOfSize:76];
-    self.speedLabel.frame = CGRectMake(24, 52, w - 58, 76);
+    self.speedLabel.frame = CGRectMake(24, 56, w - 58, 76);
     self.gearBadge.hidden = YES;
-    self.unitLabel.frame = CGRectMake(24, 132, w - 58, 20);
+    self.unitLabel.hidden = NO;
+    self.unitLabel.frame = CGRectMake(24, 135, w - 58, 20);
     self.unitLabel.font = [UIFont boldSystemFontOfSize:12.0];
     self.unitLabel.text = @"km/h  •  GPS";
   } else {
     self.speedLimitBadge.layer.cornerRadius = 12;
     self.speedLimitBadge.frame = CGRectMake(w - 28, 3, 24, 24);
-    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:62] ?: [UIFont boldSystemFontOfSize:62];
-    self.speedLabel.frame = CGRectMake(34, 28, w - 68, 52);
-    self.unitLabel.frame = CGRectMake(52, 82, w - 104, 13);
-    self.unitLabel.font = [UIFont boldSystemFontOfSize:10.5];
-    self.unitLabel.adjustsFontSizeToFitWidth = YES;
-    self.unitLabel.minimumScaleFactor = 0.85;
-    self.unitLabel.text = @"KM / H";
+    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:66] ?: [UIFont boldSystemFontOfSize:66];
+    self.speedLabel.frame = CGRectMake(30, 36, w - 60, 58);
+    self.unitLabel.hidden = YES;
     self.gearBadge.hidden = NO;
     self.gearBadge.frame = CGRectMake((w - 94.0) / 2.0, h - 24.0, 94.0, 22.0);
     UILabel *gl = (UILabel *)[self.gearBadge viewWithTag:101];
