@@ -86,6 +86,8 @@ extern NSString * const TRDOBDGearChangedNotification;
 // Brake & ABS Metrics (Prius ECB System)
 @property (nonatomic, assign, readonly) BOOL brakeFluidNormal;
 @property (nonatomic, assign, readonly) BOOL absSystemNormal;
+@property (nonatomic, assign, readonly) BOOL brakeSensorLive;          // YES when CAN 0x224 BRAKE_MODULE frame received
+@property (nonatomic, assign, readonly) BOOL brakePedalPressed;        // YES when brake pedal switch is pressed (even at 0 km/h)
 @property (nonatomic, assign, readonly) CGFloat brakeAccumulatorPressureMPa;
 @property (nonatomic, assign, readonly) CGFloat regenBrakingPowerKW;
 

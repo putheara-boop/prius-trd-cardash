@@ -165,6 +165,11 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 @property (nonatomic, copy) NSString *lastLoggedCAN614Hex;
 @property (nonatomic, assign) NSUInteger can614Misses;
 @property (nonatomic, strong) NSDate *lastCAN614At;
+@property (nonatomic, assign, readwrite) BOOL brakeSensorLive;
+@property (nonatomic, assign, readwrite) BOOL brakePedalPressed;
+@property (nonatomic, copy) NSString *lastLoggedCAN224Hex;
+@property (nonatomic, assign) NSUInteger can224Misses;
+@property (nonatomic, strong) NSDate *lastCAN224At;
 @property (nonatomic, assign, readwrite) BOOL autoHVFanBoostEnabled;
 @property (nonatomic, assign, readwrite) NSInteger manualHVFanSpeed;
 @property (nonatomic, assign, readwrite) NSInteger activeHVFanCommanded;
@@ -386,6 +391,11 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     self.lastCAN57FAt = nil;
     self.lastLoggedCAN57FHex = nil;
     self.can57FMisses = 0;
+    self.lastCAN224At = nil;
+    self.lastLoggedCAN224Hex = nil;
+    self.can224Misses = 0;
+    self.brakeSensorLive = NO;
+    self.brakePedalPressed = NO;
     self.doorSensorsLive = NO;
     self.doorFrontLeftOpen = NO;
     self.doorFrontRightOpen = NO;
@@ -1203,6 +1213,11 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     self.lastCAN57FAt = nil;
     self.lastLoggedCAN57FHex = nil;
     self.can57FMisses = 0;
+    self.lastCAN224At = nil;
+    self.lastLoggedCAN224Hex = nil;
+    self.can224Misses = 0;
+    self.brakeSensorLive = NO;
+    self.brakePedalPressed = NO;
     self.doorSensorsLive = NO;
     self.doorFrontLeftOpen = NO;
     self.doorFrontRightOpen = NO;
@@ -1310,6 +1325,10 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             self.can614Misses++;
             [self obdLog:@"CAN 0x614 snapshot empty (%lu/4)%@", (unsigned long)self.can614Misses,
              self.can614Misses >= 4 ? @"; pausing 0x614 turn monitor" : @""];
+        } else if ([self.canMonitorTargetID isEqualToString:@"224"]) {
+            self.can224Misses++;
+            [self obdLog:@"CAN 0x224 brake snapshot empty (%lu/4)%@", (unsigned long)self.can224Misses,
+             self.can224Misses >= 4 ? @"; pausing 0x224 brake monitor" : @""];
         }
     }
 }
@@ -1333,6 +1352,11 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             [self obdLog:@"CAN lighting stale; headlight status unavailable"];
             [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDDataDidUpdateNotification object:self];
         }
+    }
+    if (self.brakeSensorLive && (!self.lastCAN224At || [now timeIntervalSinceDate:self.lastCAN224At] >= 15.0)) {
+        self.brakeSensorLive = NO;
+        self.brakePedalPressed = NO;
+        [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDDataDidUpdateNotification object:self];
     }
 }
 
@@ -1482,12 +1506,15 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             self.activePollSchedule = nil;
             BOOL anyDoorOpen = self.doorSensorsLive && (self.doorFrontLeftOpen || self.doorFrontRightOpen || self.doorRearLeftOpen || self.doorRearRightOpen || self.trunkOpen);
             NSInteger doorStride = (self.currentSpeedKmh < 5.0 || anyDoorOpen) ? 4 : 8;
-            // Prioritize CAN 0x127 reverse/gear (~1s cycle); interleave 0x620 doors and 0x622 headlights cleanly.
+            // Prioritize CAN 0x127 reverse/gear; interleave 0x224 brake pedal, 0x620 doors, and 0x622 headlights cleanly.
             BOOL canPoll622 = (self.lastCAN622At != nil || self.can622Misses < 6);
             BOOL canPoll57F = (self.lastCAN57FAt != nil || self.can57FMisses < 3);
+            BOOL canPoll224 = (self.lastCAN224At != nil || self.can224Misses < 4);
             NSString *nextTarget = @"127";
             if (self.fastCycleCount % doorStride == 0 && (self.lastCAN620At != nil || self.can620Misses < 4)) {
                 nextTarget = @"620";
+            } else if (self.fastCycleCount % 4 == 1 && canPoll224) {
+                nextTarget = @"224";
             } else if (self.fastCycleCount % 4 == 2) {
                 if (canPoll622) {
                     nextTarget = @"622";
@@ -1651,6 +1678,28 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     }
 }
 
+- (BOOL)parseCAN224Line:(NSString *)line {
+    uint8_t raw[8];
+    NSUInteger len = 0;
+    if (![self parseVariableCANFrameLine:line expectedPrefix:@"224" outBytes:raw outLen:&len]) return NO;
+    if (len < 1) return NO;
+    self.can224Misses = 0;
+    self.lastCAN224At = [NSDate date];
+    // Toyota ZVW30 BO_ 548 (0x224) BRAKE_MODULE: raw[0] bit 5 (0x20) = BRAKE_PRESSED (Stop Light Switch)
+    BOOL pressed = (raw[0] & 0x20) != 0;
+    if (!self.lastLoggedCAN224Hex || ![self.lastLoggedCAN224Hex isEqualToString:line]) {
+        self.lastLoggedCAN224Hex = line;
+        [self obdLog:@"CAN_224 -> brakePressed=%d b0=0x%02X raw=%@", pressed ? 1 : 0, raw[0], line];
+    }
+    BOOL changed = (!self.brakeSensorLive || pressed != self.brakePedalPressed);
+    self.brakeSensorLive = YES;
+    self.brakePedalPressed = pressed;
+    if (changed) {
+        [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDDataDidUpdateNotification object:self];
+    }
+    return YES;
+}
+
 - (BOOL)parseCAN622Line:(NSString *)line {
     uint8_t raw[8];
     NSUInteger len = 0;
@@ -1764,6 +1813,7 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             NSString *candidate = [[parts[i] stringByReplacingOccurrencesOfString:@" " withString:@""] uppercaseString];
             BOOL matched = NO;
             if ([targetID isEqualToString:@"620"]) matched = [self parseCAN620Line:candidate];
+            else if ([targetID isEqualToString:@"224"]) matched = [self parseCAN224Line:candidate];
             else if ([targetID isEqualToString:@"614"]) matched = [self parseCAN614Line:candidate];
             else if ([targetID isEqualToString:@"622"]) matched = [self parseCAN622Line:candidate];
             else if ([targetID isEqualToString:@"57F"]) matched = [self parseCAN57FLine:candidate];

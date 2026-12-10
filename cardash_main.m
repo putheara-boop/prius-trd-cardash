@@ -200,6 +200,10 @@ typedef void (*NowPlayingReader)(dispatch_queue_t,void (^)(CFDictionaryRef));
 -(void)setAngle:(CGFloat)angle{_angle=angle;}
 @end
 @interface TRDCarLightBeamsView : UIView
+@property (nonatomic, assign) BOOL showHeadlights;
+@property (nonatomic, assign) BOOL highBeam;
+@property (nonatomic, assign) BOOL showTaillights;
+@property (nonatomic, assign) BOOL showBrakeLights;
 @end
 
 static UIImage *TRDAutoVectorIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
@@ -1141,54 +1145,82 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   CGFloat h = self.bounds.size.height;
   if (w <= 0 || h <= 0) return;
 
-  // 1. Sleek OEM LED Headlight projection (extends cleanly forward without bulky vertical flare)
-  CGPoint lamp = CGPointMake(w * 0.056, h * 0.45);
-  CGFloat beamTipX = -w * 0.32;
-  CGMutablePathRef cone = CGPathCreateMutable();
-  CGPathMoveToPoint(cone, NULL, lamp.x, lamp.y - 2.0);
-  CGPathAddLineToPoint(cone, NULL, beamTipX, h * 0.33);
-  CGPathAddLineToPoint(cone, NULL, beamTipX, h * 0.59);
-  CGPathAddLineToPoint(cone, NULL, lamp.x, lamp.y + 3.0);
-  CGPathCloseSubpath(cone);
+  // 1. Sleek OEM LED Headlight projection (only when Low Beam / High Beam ON)
+  if (self.showHeadlights) {
+    CGPoint lamp = CGPointMake(w * 0.056, h * 0.45);
+    CGFloat beamTipX = self.highBeam ? (-w * 0.42) : (-w * 0.30);
+    CGFloat spreadTop = self.highBeam ? 0.28 : 0.34;
+    CGFloat spreadBot = self.highBeam ? 0.64 : 0.58;
+    CGMutablePathRef cone = CGPathCreateMutable();
+    CGPathMoveToPoint(cone, NULL, lamp.x, lamp.y - 2.2);
+    CGPathAddLineToPoint(cone, NULL, beamTipX, h * spreadTop);
+    CGPathAddLineToPoint(cone, NULL, beamTipX, h * spreadBot);
+    CGPathAddLineToPoint(cone, NULL, lamp.x, lamp.y + 3.2);
+    CGPathCloseSubpath(cone);
 
-  CGContextSaveGState(ctx);
-  CGContextAddPath(ctx, cone);
-  CGContextClip(ctx);
-  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-  CGFloat colors[] = {
-    0.88, 0.99, 1.0, 0.68,
-    0.25, 0.90, 1.0, 0.28,
-    0.0,  0.72, 1.0, 0.0
-  };
-  CGFloat locs[] = {0.0, 0.48, 1.0};
-  CGGradientRef grad = CGGradientCreateWithColorComponents(cs, colors, locs, 3);
-  CGContextDrawLinearGradient(ctx, grad, lamp, CGPointMake(beamTipX, lamp.y + 5), 0);
-  CGGradientRelease(grad);
-  CGColorSpaceRelease(cs);
-  CGContextRestoreGState(ctx);
-  CGPathRelease(cone);
+    CGContextSaveGState(ctx);
+    CGContextAddPath(ctx, cone);
+    CGContextClip(ctx);
+    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+    CGFloat a0 = self.highBeam ? 0.85 : 0.66;
+    CGFloat a1 = self.highBeam ? 0.40 : 0.26;
+    CGFloat colors[] = {
+      0.90, 0.99, 1.0, a0,
+      0.28, 0.90, 1.0, a1,
+      0.0,  0.72, 1.0, 0.0
+    };
+    CGFloat locs[] = {0.0, 0.50, 1.0};
+    CGGradientRef grad = CGGradientCreateWithColorComponents(cs, colors, locs, 3);
+    CGContextDrawLinearGradient(ctx, grad, lamp, CGPointMake(beamTipX, lamp.y + 5), 0);
+    CGGradientRelease(grad);
+    CGColorSpaceRelease(cs);
+    CGContextRestoreGState(ctx);
+    CGPathRelease(cone);
 
-  // Subtle headlight lens glint matching housing contour
-  [[UIColor colorWithRed:0.75 green:0.97 blue:1.0 alpha:0.65] setFill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 5, lamp.y - 2.5, 10, 5) cornerRadius:2.5] fill];
-  [[UIColor whiteColor] setFill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 3, lamp.y - 1.5, 6, 3) cornerRadius:1.5] fill];
-
-  // Luminous Rear LED Taillight bar + soft ruby halo glow
-  CGPoint tail = CGPointMake(w * 0.916, h * 0.39);
-  CGColorSpaceRef tcs = CGColorSpaceCreateDeviceRGB();
-  CGFloat tCols[] = { 1.0, 0.14, 0.22, 0.55, 1.0, 0.08, 0.14, 0.0 };
-  CGFloat tLocs[] = { 0.0, 1.0 };
-  CGGradientRef tGrad = CGGradientCreateWithColorComponents(tcs, tCols, tLocs, 2);
-  if (tGrad) {
-    CGContextDrawRadialGradient(ctx, tGrad, tail, 1.0, tail, 18.0, 0);
-    CGGradientRelease(tGrad);
+    // Subtle headlight lens glint matching housing contour
+    [[UIColor colorWithRed:0.78 green:0.98 blue:1.0 alpha:(self.highBeam ? 0.85 : 0.65)] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 5.5, lamp.y - 2.8, 11, 5.6) cornerRadius:2.8] fill];
+    [[UIColor whiteColor] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 3, lamp.y - 1.5, 6, 3) cornerRadius:1.5] fill];
+  } else if (self.showTaillights) {
+    // Parking / DRL subtle front marker glint when only tail/parking lights are on
+    CGPoint lamp = CGPointMake(w * 0.056, h * 0.45);
+    [[UIColor colorWithRed:0.75 green:0.96 blue:1.0 alpha:0.45] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 4, lamp.y - 2, 8, 4) cornerRadius:2.0] fill];
   }
-  CGColorSpaceRelease(tcs);
-  [[UIColor colorWithRed:1.0 green:0.14 blue:0.22 alpha:0.68] setFill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 5, tail.y - 7, 9, 14) cornerRadius:3.5] fill];
-  [[UIColor colorWithRed:1.0 green:0.60 blue:0.60 alpha:0.92] setFill];
-  [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 2.5, tail.y - 4.5, 4.5, 9) cornerRadius:2.0] fill];
+
+  // 2. Rear LED Taillight & Intense Ruby Brake Light + 3rd Spoiler Brake Strip
+  if (self.showTaillights || self.showBrakeLights) {
+    CGPoint tail = CGPointMake(w * 0.916, h * 0.39);
+    CGFloat glowR = self.showBrakeLights ? 32.0 : 18.0;
+    CGFloat glowA = self.showBrakeLights ? 0.92 : 0.48;
+    CGColorSpaceRef tcs = CGColorSpaceCreateDeviceRGB();
+    CGFloat tCols[] = { 1.0, 0.08, 0.14, glowA, 1.0, 0.04, 0.08, 0.0 };
+    CGFloat tLocs[] = { 0.0, 1.0 };
+    CGGradientRef tGrad = CGGradientCreateWithColorComponents(tcs, tCols, tLocs, 2);
+    if (tGrad) {
+      CGContextDrawRadialGradient(ctx, tGrad, tail, 1.5, tail, glowR, 0);
+      CGGradientRelease(tGrad);
+    }
+    if (self.showBrakeLights) {
+      // High-mount 3rd brake light glow on Prius rear spoiler!
+      CGPoint third = CGPointMake(w * 0.875, h * 0.255);
+      CGFloat sCols[] = { 1.0, 0.12, 0.18, 0.85, 1.0, 0.05, 0.10, 0.0 };
+      CGGradientRef sGrad = CGGradientCreateWithColorComponents(tcs, sCols, tLocs, 2);
+      if (sGrad) {
+        CGContextDrawRadialGradient(ctx, sGrad, third, 1.0, third, 14.0, 0);
+        CGGradientRelease(sGrad);
+      }
+      [[UIColor colorWithRed:1.0 green:0.22 blue:0.26 alpha:0.95] setFill];
+      [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(third.x - 7, third.y - 1.8, 14, 3.6) cornerRadius:1.8] fill];
+    }
+    CGColorSpaceRelease(tcs);
+
+    [[UIColor colorWithRed:1.0 green:0.12 blue:0.18 alpha:(self.showBrakeLights ? 0.96 : 0.62)] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 5.5, tail.y - 8, 10, 16) cornerRadius:4.0] fill];
+    [[UIColor colorWithRed:1.0 green:(self.showBrakeLights ? 0.72 : 0.55) blue:(self.showBrakeLights ? 0.72 : 0.55) alpha:0.96] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 2.5, tail.y - 5, 5, 10) cornerRadius:2.2] fill];
+  }
 }
 @end
 
@@ -3884,16 +3916,23 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
 }
 
 -(void)updateHeadlightBeamsUI:(TRDOBDClient *)obd{
-  BOOL lightsActive = (obd.headlightSensorsLive && (obd.tailLightsOn || obd.headlightsOn || obd.highBeamOn));
-  BOOL brakeGlow = (obd.isConnected && obd.hvPackCurrent < -12.0 && obd.currentSpeedKmh > 2.0);
-  CGFloat beamAlpha = obd.highBeamOn ? 1.0 : (obd.headlightsOn ? 0.85 : (brakeGlow ? 0.55 : 0.38));
-  if(self.driveCar.lightBeams){
-    self.driveCar.lightBeams.hidden = !lightsActive;
-    self.driveCar.lightBeams.alpha = beamAlpha;
-  }
-  if(self.homeCarLightBeams){
-    self.homeCarLightBeams.hidden = !(lightsActive || brakeGlow);
-    self.homeCarLightBeams.alpha = beamAlpha;
+  BOOL tailOn = (obd.headlightSensorsLive && (obd.tailLightsOn || obd.headlightsOn || obd.highBeamOn));
+  BOOL headOn = (obd.headlightSensorsLive && (obd.headlightsOn || obd.highBeamOn));
+  BOOL highOn = (obd.headlightSensorsLive && obd.highBeamOn);
+  BOOL brakeOn = (obd.brakeSensorLive && obd.brakePedalPressed) || (obd.isConnected && obd.hvPackCurrent < -10.0 && obd.currentSpeedKmh > 2.0);
+  BOOL anyLight = (tailOn || headOn || brakeOn);
+  NSArray *beamViews = @[self.driveCar.lightBeams ?: [NSNull null], self.homeCarLightBeams ?: [NSNull null]];
+  for (id obj in beamViews) {
+    if (![obj isKindOfClass:[TRDCarLightBeamsView class]]) continue;
+    TRDCarLightBeamsView *bv = (TRDCarLightBeamsView *)obj;
+    BOOL changed = (bv.showHeadlights != headOn || bv.highBeam != highOn || bv.showTaillights != tailOn || bv.showBrakeLights != brakeOn);
+    bv.showHeadlights = headOn;
+    bv.highBeam = highOn;
+    bv.showTaillights = tailOn;
+    bv.showBrakeLights = brakeOn;
+    bv.hidden = !anyLight;
+    bv.alpha = 1.0;
+    if (changed && anyLight) [bv setNeedsDisplay];
   }
 }
 
@@ -7913,7 +7952,7 @@ static NSUInteger gTRDUpdateTicks=0;
  }
  double liveHVkw = filteredHVkw;
  NSInteger smoothRPM = (NSInteger)llround(filteredRPM);
- BOOL instantBraking = obdLive ? ((liveHVkw < -0.9 && smoothRPM < 1350) || obdSpd.regenBrakingPowerKW > 0.6 || filteredDvDt < -2.0) : (filteredDvDt < -2.0);
+ BOOL instantBraking = obdLive ? ((obdSpd.brakeSensorLive && obdSpd.brakePedalPressed) || (liveHVkw < -0.9 && smoothRPM < 1350) || obdSpd.regenBrakingPowerKW > 0.6 || filteredDvDt < -2.0) : (filteredDvDt < -2.0);
  BOOL instantAccel = obdLive ? (smoothRPM > 1850 || liveHVkw > 12.0 || filteredDvDt > 2.2) : (filteredDvDt > 2.2);
  if(self.hybridEcoBar&&!self.hybridEcoBar.hidden){
   double curSpeed=(valid||obdLive)?kmh:0;
