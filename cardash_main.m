@@ -2212,34 +2212,79 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 
   // Hairline divider
   [[UIColor colorWithWhite:0.16 alpha:1.0] setFill];
-  UIRectFill(CGRectMake(card.origin.x + 12, 40, card.size.width - 24, 1));
+  UIRectFill(CGRectMake(card.origin.x + 12, 36, card.size.width - 24, 1));
 
-  // 2. Prius 2026 Remaining Driving Range Showcase (~398 km) — centered to align with Speedometer above
-  [@"EST. RANGE" drawInRect:CGRectMake(card.origin.x + 8, 48, card.size.width - 16, 14)
-            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.5],
+  // 2. Prius 2026 Remaining Driving Range + 10-Bar E — ½ — F Digital Fuel Gauge
+  [@"EST. RANGE" drawInRect:CGRectMake(card.origin.x + 8, 40, card.size.width - 16, 13)
+            withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:10.0],
                              NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1.0],
                              NSParagraphStyleAttributeName:centerPs}];
 
   NSString *rngVal = [NSString stringWithFormat:@"%.0f", MAX(0.0, self.rangeKm)];
-  NSDictionary *rngAttr = @{NSFontAttributeName:([UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44]),
+  NSDictionary *rngAttr = @{NSFontAttributeName:([UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:40] ?: [UIFont boldSystemFontOfSize:40]),
                             NSForegroundColorAttributeName:[UIColor whiteColor]};
-  NSDictionary *kmAttr = @{NSFontAttributeName:[UIFont boldSystemFontOfSize:15.5],
+  NSDictionary *kmAttr = @{NSFontAttributeName:[UIFont boldSystemFontOfSize:14.5],
                            NSForegroundColorAttributeName:[UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0]};
   CGSize rSz = [rngVal sizeWithAttributes:rngAttr];
   CGSize kmSz = [@"km" sizeWithAttributes:kmAttr];
   CGFloat pairX = card.origin.x + (card.size.width - (rSz.width + 6.0 + kmSz.width)) * 0.5;
-  [rngVal drawAtPoint:CGPointMake(pairX, 62) withAttributes:rngAttr];
-  [@"km" drawAtPoint:CGPointMake(pairX + rSz.width + 6.0, 84) withAttributes:kmAttr];
+  [rngVal drawAtPoint:CGPointMake(pairX, 51) withAttributes:rngAttr];
+  [@"km" drawAtPoint:CGPointMake(pairX + rSz.width + 6.0, 71) withAttributes:kmAttr];
 
-  NSString *fuelSub = [NSString stringWithFormat:@"⛽ %.1f L left • %.1f km/L", self.fuelLiters, self.avgKmL];
-  [fuelSub drawInRect:CGRectMake(card.origin.x + 6, 114, card.size.width - 12, 16)
-       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.5],
-                        NSForegroundColorAttributeName:[UIColor colorWithWhite:0.88 alpha:1.0],
+  // Authentic Prius 10-Segment Fuel Gauge (E — ½ — F)
+  double fuelPct = MAX(0.0, MIN(1.0, self.fuelLiters / 45.0));
+  BOOL fuelCritical = (self.fuelLiters > 0.05 && self.fuelLiters <= 7.0);
+  BOOL fuelWarn = (!fuelCritical && self.fuelLiters > 0.05 && self.fuelLiters <= 12.5);
+  NSInteger litBars = (self.fuelLiters > 0.2) ? MAX(1, MIN(10, (NSInteger)llround(fuelPct * 10.0))) : 0;
+  UIColor *fuelCol = fuelCritical ? [UIColor colorWithRed:1.0 green:0.26 blue:0.26 alpha:1.0]
+                   : (fuelWarn ? [UIColor colorWithRed:1.0 green:0.74 blue:0.18 alpha:1.0]
+                               : [UIColor colorWithRed:0.24 green:0.92 blue:0.98 alpha:1.0]);
+  CGFloat fgY = 98.0;
+  CGFloat fgPadX = card.origin.x + 12.0;
+  CGFloat fgTotalW = card.size.width - 24.0;
+  UIFont *efFont = [UIFont boldSystemFontOfSize:10.5];
+  [@"E" drawInRect:CGRectMake(fgPadX, fgY - 2.0, 12.0, 13.0)
+    withAttributes:@{NSFontAttributeName:efFont,
+                     NSForegroundColorAttributeName:(fuelCritical ? fuelCol : [UIColor colorWithWhite:0.72 alpha:1.0])}];
+  [@"F" drawInRect:CGRectMake(fgPadX + fgTotalW - 11.0, fgY - 2.0, 11.0, 13.0)
+    withAttributes:@{NSFontAttributeName:efFont,
+                     NSForegroundColorAttributeName:[UIColor colorWithWhite:0.86 alpha:1.0]}];
+  CGFloat barsX = fgPadX + 14.0;
+  CGFloat barsW = fgTotalW - 28.0;
+  CGFloat segGap = 2.5;
+  CGFloat segW = (barsW - segGap * 9.0) / 10.0;
+  CGFloat segH = 9.0;
+  for (NSInteger b = 0; b < 10; b++) {
+    CGRect segR = CGRectMake(barsX + b * (segW + segGap), fgY, segW, segH);
+    UIBezierPath *sp = [UIBezierPath bezierPathWithRoundedRect:segR cornerRadius:2.2];
+    if (b < litBars) {
+      [fuelCol setFill];
+      [sp fill];
+    } else {
+      [[UIColor colorWithWhite:1.0 alpha:0.12] setFill];
+      [sp fill];
+    }
+  }
+  // Subtle center ½ mark right between segment 5 and 6
+  CGFloat midTickX = barsX + 5.0 * (segW + segGap) - segGap * 0.5;
+  [[UIColor colorWithWhite:1.0 alpha:0.55] setFill];
+  UIRectFill(CGRectMake(midTickX - 0.5, fgY - 2.0, 1.0, segH + 4.0));
+  [@"½" drawInRect:CGRectMake(midTickX - 8.0, fgY + segH + 1.0, 16.0, 11.0)
+    withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:8.5],
+                     NSForegroundColorAttributeName:[UIColor colorWithWhite:0.65 alpha:1.0],
+                     NSParagraphStyleAttributeName:centerPs}];
+
+  NSString *fuelSub = fuelCritical
+    ? [NSString stringWithFormat:@"⚠️ LOW FUEL • %.1f L left", self.fuelLiters]
+    : [NSString stringWithFormat:@"⛽ %.1f L left • %.1f km/L", self.fuelLiters, self.avgKmL];
+  [fuelSub drawInRect:CGRectMake(card.origin.x + 6, 121, card.size.width - 12, 16)
+       withAttributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:11.0],
+                        NSForegroundColorAttributeName:(fuelCritical ? fuelCol : [UIColor colorWithWhite:0.88 alpha:1.0]),
                         NSParagraphStyleAttributeName:centerPs}];
 
   // Hairline divider 2
   [[UIColor colorWithWhite:0.16 alpha:1.0] setFill];
-  UIRectFill(CGRectMake(card.origin.x + 12, 138, card.size.width - 24, 1));
+  UIRectFill(CGRectMake(card.origin.x + 12, 141, card.size.width - 24, 1));
 
   // 3. Clean 3-column Engine / Motor / HV kW readout — centered per column
   CGFloat colW = (card.size.width - 16.0) / 3.0;
