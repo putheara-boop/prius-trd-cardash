@@ -1197,7 +1197,7 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
 
   CGFloat batW = MAX(28.0, imgR.size.width * 0.098);
   CGFloat batH = 13.0;
-  CGRect batR = CGRectMake(imgR.origin.x + imgR.size.width * 0.748, imgR.origin.y + imgR.size.height * 0.285, batW, batH);
+  CGRect batR = CGRectMake(imgR.origin.x + imgR.size.width * 0.768, imgR.origin.y + imgR.size.height * 0.355, batW, batH);
   CGPoint batIn = CGPointMake(CGRectGetMinX(batR) - 2, CGRectGetMidY(batR) + 1.0);
 
   // Authentic Toyota THS-II Prius Gen 3 energy flow logic
@@ -1323,6 +1323,17 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     [(b < lit ? [batCol colorWithAlphaComponent:batGlowing ? 0.96 : 0.74] : [UIColor colorWithWhite:1.0 alpha:0.14]) setFill];
     [[UIBezierPath bezierPathWithRoundedRect:cell cornerRadius:1.0] fill];
   }
+  // Crisp micro SOC % readout cleanly beneath the rear battery capsule (zero roofline overlap)
+  NSString *socPctTxt = (self.hvSOC > 0.5) ? [NSString stringWithFormat:@"%.0f%%", self.hvSOC] : @"--%";
+  NSDictionary *socAttrs = @{
+    NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold],
+    NSForegroundColorAttributeName: [batCol colorWithAlphaComponent:0.95]
+  };
+  CGSize socSz = [socPctTxt sizeWithAttributes:socAttrs];
+  CGRect socPill = CGRectMake(CGRectGetMidX(batR) - (socSz.width + 6.0) * 0.5, CGRectGetMaxY(batR) + 2.5, socSz.width + 6.0, socSz.height + 1.5);
+  [[UIColor colorWithRed:0.03 green:0.05 blue:0.08 alpha:0.78] setFill];
+  [[UIBezierPath bezierPathWithRoundedRect:socPill cornerRadius:3.5] fill];
+  [socPctTxt drawAtPoint:CGPointMake(socPill.origin.x + 3.0, socPill.origin.y + 0.5) withAttributes:socAttrs];
   CGColorSpaceRelease(glassCS);
   // SOC is displayed cleanly in the HV SOC card; omit tiny roofline overlay that clips the Prius silhouette.
 
