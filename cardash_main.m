@@ -1745,40 +1745,67 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   CGFloat clamped = MAX(-1.0, MIN(1.0, self.powerRatio));
   BOOL isCHG = (clamped < -0.48);
   BOOL isPWR = (clamped > 0.36);
-  CGFloat rCol = isPWR ? 1.00 : (isCHG ? 0.00 : 0.12);
-  CGFloat gCol = isPWR ? 0.30 : (isCHG ? 0.88 : 0.92);
-  CGFloat bCol = isPWR ? 0.25 : (isCHG ? 1.00 : 0.68);
+  CGFloat rCol = isPWR ? 1.00 : (isCHG ? 0.12 : 0.10);
+  CGFloat gCol = isPWR ? 0.32 : (isCHG ? 0.78 : 0.90);
+  CGFloat bCol = isPWR ? 0.28 : (isCHG ? 1.00 : 0.70);
 
-  CGFloat horizonY = h * 0.42;
-  CGPoint vp = CGPointMake(w * 0.42, horizonY - 8);
-  CGFloat span = MAX(1.0, h - horizonY);
+  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 
-  CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:rCol green:gCol blue:bCol alpha:0.20].CGColor);
-  CGContextSetLineWidth(ctx, 1.0);
-  NSInteger numLines = 12;
-  for (NSInteger i = 0; i <= numLines; i++) {
-    CGFloat bottomX = (w / (CGFloat)numLines) * i;
-    CGContextMoveToPoint(ctx, vp.x, vp.y);
-    CGContextAddLineToPoint(ctx, bottomX, h);
-    CGContextStrokePath(ctx);
+  // 1. 2026 Luxury Showroom Radial Ambient Floor Glow directly beneath the Prius
+  CGPoint glowCenter = CGPointMake(w * 0.42, h * 0.78);
+  CGFloat glowRadius = w * 0.46;
+  CGFloat glowColors[] = {
+    rCol, gCol, bCol, (self.isMoving ? 0.22 : 0.15),
+    rCol, gCol, bCol, (self.isMoving ? 0.08 : 0.05),
+    rCol, gCol, bCol, 0.0
+  };
+  CGFloat glowLocs[] = {0.0, 0.48, 1.0};
+  CGGradientRef floorGrad = CGGradientCreateWithColorComponents(cs, glowColors, glowLocs, 3);
+  if (floorGrad) {
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, glowCenter.x, glowCenter.y);
+    CGContextScaleCTM(ctx, 1.0, 0.30);
+    CGContextDrawRadialGradient(ctx, floorGrad, CGPointZero, 0, CGPointZero, glowRadius, 0);
+    CGContextRestoreGState(ctx);
+    CGGradientRelease(floorGrad);
   }
 
-  // Animated perspective depth cross-bars reflecting EV / ECO / PWR / CHG motion
-  NSInteger numHoriz = 7;
+  // 2. Subtle Horizon Light Line behind vehicle silhouette
+  CGFloat horizonY = h * 0.56;
+  CGFloat hColors[] = {
+    rCol, gCol, bCol, 0.0,
+    rCol, gCol, bCol, 0.22,
+    rCol, gCol, bCol, 0.0
+  };
+  CGFloat hLocs[] = {0.0, 0.45, 1.0};
+  CGGradientRef hGrad = CGGradientCreateWithColorComponents(cs, hColors, hLocs, 3);
+  if (hGrad) {
+    CGContextSaveGState(ctx);
+    CGContextClipToRect(ctx, CGRectMake(w * 0.04, horizonY, w * 0.84, 1.2));
+    CGContextDrawLinearGradient(ctx, hGrad, CGPointMake(w * 0.04, horizonY), CGPointMake(w * 0.88, horizonY), 0);
+    CGContextRestoreGState(ctx);
+    CGGradientRelease(hGrad);
+  }
+
+  // 3. Whisper-subtle luxury floor reflection arcs (animated softly only when moving)
+  CGFloat span = MAX(1.0, h - horizonY);
+  NSInteger numHoriz = 4;
   CGFloat phase = self.isMoving ? fmod(fabs(self.flowPhase), 1.0) : 0.0;
   for (NSInteger i = 0; i < numHoriz; i++) {
     CGFloat rawT = ((CGFloat)i + phase) / (CGFloat)numHoriz;
     if (rawT > 1.0) rawT -= 1.0;
     CGFloat t = rawT * rawT;
-    CGFloat y = horizonY + span * t;
-    CGFloat hw = (w * 0.48) * t + (w * 0.18);
-    CGFloat alpha = (self.isMoving ? 0.16 : 0.10) + (isPWR ? 0.42 : 0.26) * t;
+    CGFloat y = horizonY + 8.0 + span * 0.85 * t;
+    CGFloat hw = (w * 0.36) * t + (w * 0.16);
+    CGFloat alpha = (self.isMoving ? 0.10 : 0.04) + (isPWR ? 0.16 : 0.09) * t;
     CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:rCol green:gCol blue:bCol alpha:alpha].CGColor);
-    CGContextSetLineWidth(ctx, isPWR ? (1.2 + 1.4 * t) : (1.0 + 0.8 * t));
-    CGContextMoveToPoint(ctx, w * 0.5 - hw, y);
-    CGContextAddLineToPoint(ctx, w * 0.5 + hw, y);
+    CGContextSetLineWidth(ctx, 0.85);
+    CGContextMoveToPoint(ctx, w * 0.42 - hw, y);
+    CGContextAddLineToPoint(ctx, w * 0.42 + hw, y);
     CGContextStrokePath(ctx);
   }
+
+  CGColorSpaceRelease(cs);
 }
 @end
 
@@ -4614,6 +4641,8 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat connW = MAX(180.0, (w - 18.0) - px - fixedRightW - topPillGap * 5.0);
 
     // 1. Live Connectivity Pill (Wi-Fi/Hotspot + Bluetooth/Speaker Audio Output)
+    UIColor *luxPillBg = [UIColor colorWithRed:0.062 green:0.078 blue:0.112 alpha:0.95];
+    CGColorRef luxPillBorder = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
     UIButton *connPill = (UIButton *)[self.view viewWithTag:910];
     if (!connPill) {
       connPill = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -4623,13 +4652,16 @@ static NSUInteger gTRDUpdateTicks=0;
       connPill.titleLabel.minimumScaleFactor = 0.78;
       connPill.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 8);
       connPill.layer.cornerRadius = 10;
-      connPill.layer.borderWidth = 1.0;
-      connPill.backgroundColor = [UIColor colorWithRed:0.04 green:0.08 blue:0.13 alpha:0.95];
+      connPill.layer.borderWidth = 0.85;
+      connPill.backgroundColor = luxPillBg;
       [connPill addTarget:self action:@selector(audioOutputSettings) forControlEvents:UIControlEventTouchUpInside];
       [self.view addSubview:connPill];
     }
     connPill.hidden = NO;
     connPill.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    connPill.backgroundColor = luxPillBg;
+    connPill.layer.borderWidth = 0.85;
+    connPill.layer.borderColor = luxPillBorder;
     connPill.frame = CGRectMake(px, 6, connW, pillH);
     [self.view bringSubviewToFront:connPill];
     px += connW + topPillGap;
@@ -4643,13 +4675,16 @@ static NSUInteger gTRDUpdateTicks=0;
       drvWxPill.tag = 915;
       drvWxPill.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightBold];
       drvWxPill.layer.cornerRadius = 10;
-      drvWxPill.layer.borderWidth = 1.0;
-      drvWxPill.layer.borderColor = [UIColor colorWithRed:0.35 green:0.82 blue:1.0 alpha:0.40].CGColor;
-      drvWxPill.backgroundColor = [UIColor colorWithRed:0.04 green:0.08 blue:0.13 alpha:0.95];
-      [drvWxPill setTitleColor:[UIColor colorWithRed:0.85 green:0.96 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+      drvWxPill.layer.borderWidth = 0.85;
+      drvWxPill.layer.borderColor = luxPillBorder;
+      drvWxPill.backgroundColor = luxPillBg;
+      [drvWxPill setTitleColor:[UIColor colorWithWhite:0.94 alpha:1.0] forState:UIControlStateNormal];
       [drvWxPill addTarget:self action:@selector(weatherSettings) forControlEvents:UIControlEventTouchUpInside];
       [self.view addSubview:drvWxPill];
     }
+    drvWxPill.layer.borderWidth = 0.85;
+    drvWxPill.layer.borderColor = luxPillBorder;
+    drvWxPill.backgroundColor = luxPillBg;
     double wxTemp = (self.currentTemperature > 0.5) ? self.currentTemperature : [TRDOBDClient sharedClient].cabinTempC;
     NSString *wxTitle = (wxTemp > 0.5)
       ? [NSString stringWithFormat:@"%.0f°C %@", wxTemp, self.rainDetected ? @"🌧️" : @"☀️"]
@@ -4664,12 +4699,18 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.hidden = NO;
     self.helpPill.frame = CGRectMake(px, 6, helpW, pillH);
     self.helpPill.layer.cornerRadius = 10;
+    self.helpPill.layer.borderWidth = 0.85;
+    self.helpPill.layer.borderColor = luxPillBorder;
+    self.helpPill.backgroundColor = luxPillBg;
     px += helpW + topPillGap;
 
     // 4. DAY / NIGHT Pill (English, consistent with Home & Map)
     self.dayNightPill.hidden = NO;
     self.dayNightPill.frame = CGRectMake(px, 6, dnW, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
+    self.dayNightPill.layer.borderWidth = 0.85;
+    self.dayNightPill.layer.borderColor = luxPillBorder;
+    self.dayNightPill.backgroundColor = luxPillBg;
     [self.dayNightPill setTitle:(self.nightMode ? @"🌙 NIGHT" : @"☀️ DAY") forState:UIControlStateNormal];
     px += dnW + topPillGap;
 
@@ -4702,12 +4743,16 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat topY = 48, podH = 590;
 
     // 1. LEFT POD (Speedo + Vertical Shifter + Hybrid Power Meter)
+    UIColor *drvPodBg = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.95];
+    UIColor *drvInnerBg = [UIColor colorWithRed:0.070 green:0.090 blue:0.128 alpha:0.94];
+    CGColorRef drvPodBorder = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    CGColorRef drvInnerBorder = [UIColor colorWithWhite:1.0 alpha:0.09].CGColor;
     self.driveLeftCard.hidden = NO;
     self.driveLeftCard.frame = CGRectMake(leftX, topY, leftW, podH);
-    self.driveLeftCard.layer.cornerRadius = 14;
-    self.driveLeftCard.layer.borderWidth = 1.2;
-    self.driveLeftCard.layer.borderColor = [UIColor colorWithWhite:0.20 alpha:1].CGColor;
-    self.driveLeftCard.backgroundColor = [UIColor colorWithRed:0.03 green:0.05 blue:0.08 alpha:0.96];
+    self.driveLeftCard.layer.cornerRadius = 16;
+    self.driveLeftCard.layer.borderWidth = 0.85;
+    self.driveLeftCard.layer.borderColor = drvPodBorder;
+    self.driveLeftCard.backgroundColor = drvPodBg;
 
     self.driveSpeedoDial.hidden = NO;
     self.driveSpeedoDial.frame = CGRectMake(leftX + 8, topY + 8, leftW - 16, 178);
@@ -4788,23 +4833,23 @@ static NSUInteger gTRDUpdateTicks=0;
       cPod = [[UIView alloc] init];
       cPod.tag = 890;
       cPod.userInteractionEnabled = NO;
-      cPod.layer.cornerRadius = 14;
-      cPod.layer.borderWidth = 1.2;
-      cPod.layer.borderColor = [UIColor colorWithWhite:0.20 alpha:1].CGColor;
-      cPod.backgroundColor = [UIColor colorWithRed:0.025 green:0.045 blue:0.07 alpha:0.92];
       [self.view addSubview:cPod];
     }
     cPod.hidden = NO;
     cPod.frame = CGRectMake(centerX, topY, centerW, podH);
+    cPod.layer.cornerRadius = 16;
+    cPod.layer.borderWidth = 0.85;
+    cPod.layer.borderColor = drvPodBorder;
+    cPod.backgroundColor = drvPodBg;
 
     self.energyFlowLabel.hidden = NO;
     self.energyFlowLabel.frame = CGRectMake(centerX + 16, topY + 10, centerW - 32, 32);
     self.energyFlowLabel.font = [UIFont boldSystemFontOfSize:13.0];
-    self.energyFlowLabel.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
-    self.energyFlowLabel.layer.cornerRadius = 8;
-    self.energyFlowLabel.layer.borderWidth = 1.0;
-    self.energyFlowLabel.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.45].CGColor;
-    self.energyFlowLabel.backgroundColor = [UIColor colorWithRed:.02 green:.08 blue:.12 alpha:.92];
+    self.energyFlowLabel.textColor = [UIColor colorWithRed:0.78 green:0.94 blue:1.0 alpha:0.96];
+    self.energyFlowLabel.layer.cornerRadius = 10;
+    self.energyFlowLabel.layer.borderWidth = 0.85;
+    self.energyFlowLabel.layer.borderColor = drvInnerBorder;
+    self.energyFlowLabel.backgroundColor = drvInnerBg;
     if (self.energyFlowLabel.text.length == 0) {
       self.energyFlowLabel.text = @"🍃 โหมดขับขี่อัจฉริยะ EV / HYBRID  •  CRUISE READY";
     }
@@ -4833,10 +4878,10 @@ static NSUInteger gTRDUpdateTicks=0;
       abPod = [UIButton buttonWithType:UIButtonTypeCustom];
       abPod.tag = 895;
       abPod.showsTouchWhenHighlighted = YES;
-      abPod.layer.cornerRadius = 12;
-      abPod.layer.borderWidth = 1.3;
-      abPod.layer.borderColor = [UIColor colorWithRed:0.0 green:0.92 blue:0.68 alpha:0.65].CGColor;
-      abPod.backgroundColor = [UIColor colorWithRed:0.02 green:0.07 blue:0.11 alpha:0.96];
+      abPod.layer.cornerRadius = 13;
+      abPod.layer.borderWidth = 0.9;
+      abPod.layer.borderColor = [UIColor colorWithRed:0.18 green:0.92 blue:0.65 alpha:0.28].CGColor;
+      abPod.backgroundColor = drvInnerBg;
       [abPod addTarget:self action:@selector(quickResetABTrip) forControlEvents:UIControlEventTouchUpInside];
 
       UIView *abBar = [[UIView alloc] initWithFrame:CGRectMake(0, 12, 4, 108)];
@@ -4961,16 +5006,16 @@ static NSUInteger gTRDUpdateTicks=0;
     // Row 1 Left: Compact Rear/Blindspot Camera Button (196 x 48)
     self.driveCameraButton.hidden = NO;
     self.driveCameraButton.frame = CGRectMake(centerX + 16, row1Y, halfW, 48);
-    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 19.0, [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 19.0, [UIColor colorWithRed:0.45 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 7);
     [self.driveCameraButton setTitle:@"กล้องมองหลัง / มุมอับ" forState:UIControlStateNormal];
     self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
     self.driveCameraButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.driveCameraButton.titleLabel.minimumScaleFactor = 0.78;
-    self.driveCameraButton.layer.cornerRadius = 10;
-    self.driveCameraButton.layer.borderWidth = 1.2;
-    self.driveCameraButton.layer.borderColor = [UIColor colorWithRed:0.15 green:0.80 blue:1.0 alpha:0.65].CGColor;
-    self.driveCameraButton.backgroundColor = [UIColor colorWithRed:.04 green:.09 blue:.15 alpha:1.0];
+    self.driveCameraButton.layer.cornerRadius = 11;
+    self.driveCameraButton.layer.borderWidth = 0.9;
+    self.driveCameraButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
+    self.driveCameraButton.backgroundColor = drvInnerBg;
     self.driveCameraButton.showsTouchWhenHighlighted = YES;
 
     // Row 1 Right: Engine/Inverter Temp + Compass Pill (196 x 48)
@@ -4984,12 +5029,12 @@ static NSUInteger gTRDUpdateTicks=0;
     self.compassLabel.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBold];
     self.compassLabel.adjustsFontSizeToFitWidth = YES;
     self.compassLabel.minimumScaleFactor = 0.72;
-    self.compassLabel.textColor = [UIColor colorWithRed:0.62 green:0.94 blue:1 alpha:1];
+    self.compassLabel.textColor = [UIColor colorWithWhite:0.92 alpha:1.0];
     self.compassLabel.textAlignment = NSTextAlignmentCenter;
-    self.compassLabel.layer.cornerRadius = 10;
-    self.compassLabel.layer.borderWidth = 1.0;
-    self.compassLabel.layer.borderColor = [UIColor colorWithRed:0 green:.80 blue:1 alpha:.42].CGColor;
-    self.compassLabel.backgroundColor = [UIColor colorWithRed:.02 green:.07 blue:.11 alpha:1.0];
+    self.compassLabel.layer.cornerRadius = 11;
+    self.compassLabel.layer.borderWidth = 0.9;
+    self.compassLabel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    self.compassLabel.backgroundColor = drvInnerBg;
     self.compassLabel.clipsToBounds = YES;
     if (self.compassLabel.text.length == 0 || [self.compassLabel.text containsString:@"HV 0.0V"]) {
       self.compassLabel.text = @"🌡️ ECT 0° • INV 0° • 🧭 -- ▾";
@@ -5007,14 +5052,14 @@ static NSUInteger gTRDUpdateTicks=0;
     ];
     NSArray *qSubs = @[@"แผนที่นำทาง", @"วิดีโอ • เพลง", @"สลับโหมดขับ / AI"];
     NSArray *qBorders = @[
-      [UIColor colorWithRed:0.20 green:0.88 blue:0.65 alpha:0.55],
-      [UIColor colorWithRed:1.0 green:0.32 blue:0.35 alpha:0.55],
-      [UIColor colorWithRed:0.25 green:0.82 blue:1.0 alpha:0.55]
+      [UIColor colorWithWhite:1.0 alpha:0.13],
+      [UIColor colorWithWhite:1.0 alpha:0.13],
+      [UIColor colorWithWhite:1.0 alpha:0.13]
     ];
     NSArray *qTitleColors = @[
-      [UIColor colorWithRed:0.30 green:1.0 blue:0.72 alpha:1.0],
-      [UIColor colorWithRed:1.0 green:0.48 blue:0.48 alpha:1.0],
-      [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1.0]
+      [UIColor colorWithRed:0.35 green:0.98 blue:0.74 alpha:1.0],
+      [UIColor colorWithRed:1.0 green:0.50 blue:0.50 alpha:1.0],
+      [UIColor colorWithRed:0.60 green:0.92 blue:1.0 alpha:1.0]
     ];
     SEL qSels[3] = {@selector(driveQuickOpenMap), @selector(openYouTubeSource), @selector(cycleDriveMode)};
     for (NSInteger qi = 0; qi < 3; qi++) {
@@ -5023,9 +5068,9 @@ static NSUInteger gTRDUpdateTicks=0;
         qb = [UIButton buttonWithType:UIButtonTypeCustom];
         qb.tag = 920 + qi;
         qb.showsTouchWhenHighlighted = YES;
-        qb.layer.cornerRadius = 11;
-        qb.layer.borderWidth = 1.2;
-        qb.backgroundColor = [UIColor colorWithRed:0.03 green:0.08 blue:0.13 alpha:0.95];
+        qb.layer.cornerRadius = 12;
+        qb.layer.borderWidth = 0.9;
+        qb.backgroundColor = drvInnerBg;
         qb.titleLabel.numberOfLines = 2;
         qb.titleLabel.textAlignment = NSTextAlignmentCenter;
         [qb addTarget:self action:qSels[qi] forControlEvents:UIControlEventTouchUpInside];
@@ -5033,6 +5078,8 @@ static NSUInteger gTRDUpdateTicks=0;
       }
       qb.hidden = NO;
       qb.frame = CGRectMake(centerX + 16 + (qW + qGap) * qi, row2Y, qW, qH);
+      qb.backgroundColor = drvInnerBg;
+      qb.layer.borderWidth = 0.9;
       qb.layer.borderColor = ((UIColor *)qBorders[qi]).CGColor;
       NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] init];
       [attr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%@\n", qTitles[qi]]
@@ -5051,14 +5098,18 @@ static NSUInteger gTRDUpdateTicks=0;
     // 3. RIGHT POD (Width: 268, X: 738, Y: 48, Height: 590)
     self.driveRightCard.hidden = NO;
     self.driveRightCard.frame = CGRectMake(rightX, topY, rightW, podH);
-    self.driveRightCard.layer.cornerRadius = 14;
-    self.driveRightCard.layer.borderWidth = 1.2;
-    self.driveRightCard.layer.borderColor = [UIColor colorWithWhite:0.20 alpha:1].CGColor;
-    self.driveRightCard.backgroundColor = [UIColor colorWithRed:0.03 green:0.05 blue:0.08 alpha:1.0];
+    self.driveRightCard.layer.cornerRadius = 16;
+    self.driveRightCard.layer.borderWidth = 0.85;
+    self.driveRightCard.layer.borderColor = drvPodBorder;
+    self.driveRightCard.backgroundColor = drvPodBg;
 
     // Right Card 1: Clock & Date (Reserve right 68pt clearance so floating mic NEVER overlaps text!)
     self.driveClockCard.hidden = NO;
     self.driveClockCard.frame = CGRectMake(rightX + 10, topY + 10, rightW - 20, 96);
+    self.driveClockCard.backgroundColor = drvInnerBg;
+    self.driveClockCard.layer.cornerRadius = 13;
+    self.driveClockCard.layer.borderWidth = 0.85;
+    self.driveClockCard.layer.borderColor = drvInnerBorder;
     CGFloat clkAvailW = (rightW - 20) - 78.0;
     UILabel *cBig = (UILabel *)[self.driveClockCard viewWithTag:801];
     if (!cBig) {
@@ -5092,6 +5143,10 @@ static NSUInteger gTRDUpdateTicks=0;
     // Right Card 2: Hybrid Traction Battery
     self.driveBatteryCard.hidden = NO;
     self.driveBatteryCard.frame = CGRectMake(rightX + 10, topY + 114, rightW - 20, 108);
+    self.driveBatteryCard.backgroundColor = drvInnerBg;
+    self.driveBatteryCard.layer.cornerRadius = 13;
+    self.driveBatteryCard.layer.borderWidth = 0.85;
+    self.driveBatteryCard.layer.borderColor = drvInnerBorder;
     UILabel *bH = (UILabel *)[self.driveBatteryCard viewWithTag:811];
     if (!bH) {
       bH = [[UILabel alloc] initWithFrame:CGRectMake(12, 8, rightW - 44, 20)];
@@ -5140,6 +5195,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveTripCard.hidden = NO;
     self.driveTripCard.userInteractionEnabled = YES;
     self.driveTripCard.frame = CGRectMake(rightX + 10, topY + 230, rightW - 20, 348);
+    self.driveTripCard.backgroundColor = drvInnerBg;
+    self.driveTripCard.layer.cornerRadius = 13;
+    self.driveTripCard.layer.borderWidth = 0.85;
+    self.driveTripCard.layer.borderColor = drvInnerBorder;
     CGFloat tcW = rightW - 20;
 
     // Remove old tiny labels if present
@@ -5257,9 +5316,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.hidden = NO;
     self.nowPanel.frame = CGRectMake(18, consoleY, w - 36, consoleH);
     self.nowPanel.layer.cornerRadius = 14;
-    self.nowPanel.layer.borderWidth = 1.2;
-    self.nowPanel.layer.borderColor = [UIColor colorWithWhite:.20 alpha:1].CGColor;
-    self.nowPanel.backgroundColor = [UIColor colorWithRed:.03 green:.05 blue:.08 alpha:1.0];
+    self.nowPanel.layer.borderWidth = 0.85;
+    self.nowPanel.layer.borderColor = drvPodBorder;
+    self.nowPanel.backgroundColor = drvPodBg;
+    self.nowPanel.layer.cornerRadius = 16;
 
     self.artwork.hidden = NO;
     self.artwork.frame = CGRectMake(28, consoleY + 12, consoleH - 24, consoleH - 24);
@@ -5313,8 +5373,8 @@ static NSUInteger gTRDUpdateTicks=0;
     }
 
     UIColor *drvAccent = TRDAccent();
-    UIColor *dockPillBg = [UIColor colorWithRed:0.05 green:0.085 blue:0.13 alpha:0.96];
-    CGColorRef dockPillBorder = [drvAccent colorWithAlphaComponent:0.52].CGColor;
+    UIColor *dockPillBg = [UIColor colorWithRed:0.075 green:0.095 blue:0.135 alpha:0.96];
+    CGColorRef dockPillBorder = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
     CGFloat btnY = consoleY + 20;
     CGFloat btnH = 56;
     self.driveExitBtn.hidden = NO;
@@ -5322,18 +5382,18 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveExitBtn.frame = CGRectMake(w - 28 - 114, btnY, 114, btnH);
     [self.driveExitBtn setTitle:@"🏠 EXIT HOME" forState:UIControlStateNormal];
     self.driveExitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
-    self.driveExitBtn.layer.cornerRadius = 10;
-    self.driveExitBtn.layer.borderWidth = 1.2;
-    self.driveExitBtn.layer.borderColor = [UIColor colorWithRed:0.95 green:0.28 blue:0.32 alpha:0.80].CGColor;
-    self.driveExitBtn.backgroundColor = [UIColor colorWithRed:0.20 green:0.04 blue:0.06 alpha:0.96];
+    self.driveExitBtn.layer.cornerRadius = 11;
+    self.driveExitBtn.layer.borderWidth = 0.9;
+    self.driveExitBtn.layer.borderColor = [UIColor colorWithRed:0.95 green:0.30 blue:0.34 alpha:0.55].CGColor;
+    self.driveExitBtn.backgroundColor = [UIColor colorWithRed:0.20 green:0.05 blue:0.07 alpha:0.96];
 
     self.driveEqBtn.hidden = NO;
     self.driveEqBtn.showsTouchWhenHighlighted = YES;
     self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - 96, btnY, 96, btnH);
     [self.driveEqBtn setTitle:@"🎚️ EQ" forState:UIControlStateNormal];
     self.driveEqBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
-    self.driveEqBtn.layer.cornerRadius = 10;
-    self.driveEqBtn.layer.borderWidth = 1.2;
+    self.driveEqBtn.layer.cornerRadius = 11;
+    self.driveEqBtn.layer.borderWidth = 0.9;
     self.driveEqBtn.layer.borderColor = dockPillBorder;
     self.driveEqBtn.backgroundColor = dockPillBg;
 
@@ -5341,10 +5401,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.showsTouchWhenHighlighted = YES;
     self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 8 - 102, btnY, 102, btnH);
     self.searchMusicBtn.backgroundColor = dockPillBg;
-    self.searchMusicBtn.layer.cornerRadius = 10;
-    self.searchMusicBtn.layer.borderWidth = 1.2;
+    self.searchMusicBtn.layer.cornerRadius = 11;
+    self.searchMusicBtn.layer.borderWidth = 0.9;
     self.searchMusicBtn.layer.borderColor = dockPillBorder;
-    [self.searchMusicBtn setTitleColor:drvAccent forState:UIControlStateNormal];
+    [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
     self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
 
     self.radioButton.hidden = NO;
@@ -5352,10 +5412,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 8 - 102, btnY, 102, btnH);
     [self.radioButton setTitle:@"📻 RADIO" forState:UIControlStateNormal];
     self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
-    self.radioButton.layer.cornerRadius = 10;
-    self.radioButton.layer.borderWidth = 1.2;
+    self.radioButton.layer.cornerRadius = 11;
+    self.radioButton.layer.borderWidth = 0.9;
     self.radioButton.layer.borderColor = dockPillBorder;
     self.radioButton.backgroundColor = dockPillBg;
+    (void)drvAccent;
 
     self.driveEQ.hidden = YES;
     self.miniPlayer.hidden = YES;
@@ -5427,8 +5488,8 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat barY = 12;
     CGFloat curRx = w - 14;
     CGFloat pillH = 38;
-    UIColor *homePillBg = [UIColor colorWithRed:0.045 green:0.075 blue:0.115 alpha:0.96];
-    CGColorRef homePillBorder = [accent colorWithAlphaComponent:0.42].CGColor;
+    UIColor *homePillBg = [UIColor colorWithRed:0.062 green:0.078 blue:0.112 alpha:0.95];
+    CGColorRef homePillBorder = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
 
     curRx -= 108;
     self.settingsPill.hidden = NO;
@@ -5514,16 +5575,16 @@ static NSUInteger gTRDUpdateTicks=0;
     self.owner.textColor = [UIColor colorWithRed:0.68 green:0.90 blue:1.0 alpha:0.92];
     self.owner.text = @"HYBRID COCKPIT \u2022 OBD2 TELEMETRY";
 
-    UIColor *outerGlassBg = [UIColor colorWithRed:0.032 green:0.050 blue:0.080 alpha:1.0];
-    UIColor *innerGlassBg = [UIColor colorWithRed:0.055 green:0.085 blue:0.130 alpha:1.0];
-    CGColorRef outerGlassBorder = [accent colorWithAlphaComponent:0.40].CGColor;
-    CGColorRef innerGlassBorder = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    UIColor *outerGlassBg = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.96];
+    UIColor *innerGlassBg = [UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.95];
+    CGColorRef outerGlassBorder = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    CGColorRef innerGlassBorder = [UIColor colorWithWhite:1.0 alpha:0.085].CGColor;
 
     // 1. LEFT ZONE
     self.driveLeftCard.hidden = NO;
     self.driveLeftCard.frame = CGRectMake(leftX, topY, leftW, colH);
     self.driveLeftCard.layer.cornerRadius = 16;
-    self.driveLeftCard.layer.borderWidth = 1.25;
+    self.driveLeftCard.layer.borderWidth = 0.85;
     self.driveLeftCard.layer.borderColor = outerGlassBorder;
     self.driveLeftCard.backgroundColor = outerGlassBg;
 
@@ -5653,7 +5714,7 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     hCenterTopCard.backgroundColor = outerGlassBg;
     hCenterTopCard.layer.cornerRadius = 16;
-    hCenterTopCard.layer.borderWidth = 1.25;
+    hCenterTopCard.layer.borderWidth = 0.85;
     hCenterTopCard.layer.borderColor = outerGlassBorder;
     hCenterTopCard.hidden = NO;
     hCenterTopCard.frame = CGRectMake(centerX, topY, centerW, 314);
@@ -5663,17 +5724,23 @@ static NSUInteger gTRDUpdateTicks=0;
     self.energyFlowLabel.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     self.energyFlowLabel.layer.cornerRadius = 10;
     self.energyFlowLabel.layer.masksToBounds = YES;
-    self.energyFlowLabel.layer.borderWidth = 1.0;
-    self.energyFlowLabel.layer.borderColor = [accent colorWithAlphaComponent:0.35].CGColor;
+    self.energyFlowLabel.layer.borderWidth = 0.85;
+    self.energyFlowLabel.layer.borderColor = innerGlassBorder;
     self.energyFlowLabel.backgroundColor = innerGlassBg;
 
     self.frontMotorBox.hidden = NO;
     self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 46, 206, 46);
     self.frontMotorBox.layer.cornerRadius = 10;
+    self.frontMotorBox.layer.borderWidth = 0.85;
+    self.frontMotorBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    self.frontMotorBox.backgroundColor = innerGlassBg;
 
     self.rearBatteryBox.hidden = NO;
     self.rearBatteryBox.frame = CGRectMake(centerX + centerW - 218, topY + 46, 206, 46);
     self.rearBatteryBox.layer.cornerRadius = 10;
+    self.rearBatteryBox.layer.borderWidth = 0.85;
+    self.rearBatteryBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    self.rearBatteryBox.backgroundColor = innerGlassBg;
 
     self.carImage.hidden = NO;
     self.carImage.frame = CGRectMake(centerX + 14, topY + 78, 316, 152);
@@ -5725,7 +5792,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.hidden = NO;
     self.nowPanel.frame = CGRectMake(centerX, mTop, centerW, mH);
     self.nowPanel.layer.cornerRadius = 16;
-    self.nowPanel.layer.borderWidth = 1.25;
+    self.nowPanel.layer.borderWidth = 0.85;
     self.nowPanel.layer.borderColor = outerGlassBorder;
     self.nowPanel.backgroundColor = outerGlassBg;
 
@@ -5734,8 +5801,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.artwork.layer.cornerRadius = 14;
     self.artwork.clipsToBounds = YES;
     self.artwork.backgroundColor = innerGlassBg;
-    self.artwork.layer.borderWidth = 1.2;
-    self.artwork.layer.borderColor = [accent colorWithAlphaComponent:0.45].CGColor;
+    self.artwork.layer.borderWidth = 0.9;
+    self.artwork.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.artPlaceholder.frame = self.artwork.frame;
     self.artPlaceholder.font = [UIFont boldSystemFontOfSize:48];
     self.artPlaceholder.textColor = accent;
@@ -5756,11 +5823,11 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 114, mTop + 12, 98, 28);
-    self.searchMusicBtn.backgroundColor = [accent colorWithAlphaComponent:0.16];
-    self.searchMusicBtn.layer.cornerRadius = 8;
-    self.searchMusicBtn.layer.borderWidth = 1.1;
-    self.searchMusicBtn.layer.borderColor = [accent colorWithAlphaComponent:0.65].CGColor;
-    [self.searchMusicBtn setTitleColor:accent forState:UIControlStateNormal];
+    self.searchMusicBtn.backgroundColor = innerGlassBg;
+    self.searchMusicBtn.layer.cornerRadius = 9;
+    self.searchMusicBtn.layer.borderWidth = 0.85;
+    self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
     self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
@@ -5811,11 +5878,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveEQ.hidden = NO;
     self.driveEQ.frame = CGRectMake(centerX + 330, btnY, centerW - 352, btnH);
     self.driveEQ.layer.cornerRadius = 12;
-    self.driveEQ.layer.borderWidth = 1.2;
-    self.driveEQ.layer.borderColor = [accent colorWithAlphaComponent:0.55].CGColor;
-    self.driveEQ.backgroundColor = [accent colorWithAlphaComponent:0.12];
+    self.driveEQ.layer.borderWidth = 0.9;
+    self.driveEQ.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    self.driveEQ.backgroundColor = innerGlassBg;
     [self.driveEQ setTitle:@"🎚️ JBL EQ" forState:UIControlStateNormal];
-    [self.driveEQ setTitleColor:accent forState:UIControlStateNormal];
+    [self.driveEQ setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
     self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
     if(mHead) mHead.hidden = NO;
 
@@ -5823,7 +5890,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveRightCard.hidden = NO;
     self.driveRightCard.frame = CGRectMake(rightX, topY, rightW, colH);
     self.driveRightCard.layer.cornerRadius = 16;
-    self.driveRightCard.layer.borderWidth = 1.25;
+    self.driveRightCard.layer.borderWidth = 0.85;
     self.driveRightCard.layer.borderColor = outerGlassBorder;
     self.driveRightCard.backgroundColor = outerGlassBg;
 
