@@ -307,6 +307,243 @@ static UIImage *TRDAutoVectorIcon(NSInteger kind, CGFloat ptSize, UIColor *tint)
   if (img) cache[key] = img;
   return img;
 }
+
+// 2026 Liquid Glass Frosted Crystal Icon Renderer (cached per kind/size/tint — zero runtime overhead)
+// Kinds: 10=Mic, 11=Stop, 12=Sun(Day), 13=Moon(Night), 14=Help, 15=Settings, 16=Radio,
+//        17=Search, 18=EQ, 19=Home, 20=Maps, 21=YouTube, 22=DriveMode, 23=Battery12V,
+//        24=Weather, 25=Camera, 26=OBD2
+static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
+  static NSMutableDictionary *gCache = nil;
+  if (!gCache) gCache = [NSMutableDictionary dictionary];
+  CGFloat r = 1, g = 1, b = 1, a = 1;
+  [tint getRed:&r green:&g blue:&b alpha:&a];
+  NSString *key = [NSString stringWithFormat:@"gl_%ld_%.0f_%.2f_%.2f_%.2f", (long)kind, ptSize, r, g, b];
+  UIImage *hit = gCache[key];
+  if (hit) return hit;
+
+  UIGraphicsBeginImageContextWithOptions(CGSizeMake(ptSize, ptSize), NO, 0.0);
+  CGContextRef ctx = UIGraphicsGetCurrentContext();
+  CGFloat s = ptSize;
+  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+
+  BOOL isOrb = (kind == 10 || kind == 11);
+  CGRect lensR = CGRectInset(CGRectMake(0, 0, s, s), 0.75, 0.75);
+  UIBezierPath *lens = isOrb
+    ? [UIBezierPath bezierPathWithOvalInRect:lensR]
+    : [UIBezierPath bezierPathWithRoundedRect:lensR cornerRadius:s * 0.28];
+
+  // 1. Translucent Frosted Glass Body Gradient
+  CGContextSaveGState(ctx);
+  [lens addClip];
+  CGFloat bgCols[] = {
+    MIN(1.0, r * 0.85 + 0.15), MIN(1.0, g * 0.85 + 0.15), MIN(1.0, b * 0.85 + 0.15), isOrb ? 0.42 : 0.30,
+    r * 0.55, g * 0.55, b * 0.55, isOrb ? 0.22 : 0.14,
+    r * 0.25, g * 0.25, b * 0.25, isOrb ? 0.32 : 0.22
+  };
+  CGFloat bgLocs[] = { 0.0, 0.55, 1.0 };
+  CGGradientRef bgGrad = CGGradientCreateWithColorComponents(cs, bgCols, bgLocs, 3);
+  if (bgGrad) {
+    CGContextDrawLinearGradient(ctx, bgGrad, CGPointMake(0, 0), CGPointMake(s, s), 0);
+    CGGradientRelease(bgGrad);
+  }
+  // 2. Curved Liquid Glass Specular Sheen on upper half
+  CGFloat shCols[] = { 1.0, 1.0, 1.0, 0.38, 1.0, 1.0, 1.0, 0.0 };
+  CGFloat shLocs[] = { 0.0, 1.0 };
+  CGGradientRef shGrad = CGGradientCreateWithColorComponents(cs, shCols, shLocs, 2);
+  if (shGrad) {
+    UIBezierPath *dome = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(-s * 0.15, -s * 0.28, s * 1.30, s * 0.78)];
+    [dome addClip];
+    CGContextDrawLinearGradient(ctx, shGrad, CGPointMake(s * 0.5, 0), CGPointMake(s * 0.5, s * 0.50), 0);
+    CGGradientRelease(shGrad);
+  }
+  CGContextRestoreGState(ctx);
+
+  // 3. Crisp Luminous Glass Rim
+  [[UIColor colorWithRed:MIN(1.0, r * 0.55 + 0.45) green:MIN(1.0, g * 0.55 + 0.45) blue:MIN(1.0, b * 0.55 + 0.45) alpha:0.55] setStroke];
+  lens.lineWidth = isOrb ? 1.15 : 0.85;
+  [lens stroke];
+
+  // 4. Luminous Vector Glyph inside Glass Lens
+  UIColor *glyphCol = isOrb ? [UIColor whiteColor]
+    : [UIColor colorWithRed:MIN(1.0, r * 0.65 + 0.35) green:MIN(1.0, g * 0.65 + 0.35) blue:MIN(1.0, b * 0.65 + 0.35) alpha:1.0];
+  CGContextSaveGState(ctx);
+  CGContextSetShadowWithColor(ctx, CGSizeZero, s * 0.08, [tint colorWithAlphaComponent:0.55].CGColor);
+  [glyphCol setStroke];
+  [glyphCol setFill];
+  CGFloat lw = MAX(1.25, s * 0.075);
+  CGContextSetLineWidth(ctx, lw);
+  CGContextSetLineCap(ctx, kCGLineCapRound);
+  CGContextSetLineJoin(ctx, kCGLineJoinRound);
+
+  if (kind == 10) {
+    // Sleek Modern Microphone
+    UIBezierPath *cap = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.37, s * 0.19, s * 0.26, s * 0.38) cornerRadius:s * 0.13];
+    [cap fill];
+    UIBezierPath *arc = [UIBezierPath bezierPathWithArcCenter:CGPointMake(s * 0.50, s * 0.46) radius:s * 0.22 startAngle:0.12 endAngle:M_PI - 0.12 clockwise:YES];
+    arc.lineWidth = MAX(1.8, s * 0.068);
+    [arc stroke];
+    CGContextSetLineWidth(ctx, MAX(1.8, s * 0.068));
+    CGContextMoveToPoint(ctx, s * 0.50, s * 0.68);
+    CGContextAddLineToPoint(ctx, s * 0.50, s * 0.80);
+    CGContextMoveToPoint(ctx, s * 0.36, s * 0.80);
+    CGContextAddLineToPoint(ctx, s * 0.64, s * 0.80);
+    CGContextStrokePath(ctx);
+  } else if (kind == 11) {
+    // Stop Listening Jewel
+    UIBezierPath *sq = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.31, s * 0.31, s * 0.38, s * 0.38) cornerRadius:s * 0.09];
+    [sq fill];
+  } else if (kind == 12) {
+    // Sun (DAY)
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.35, s * 0.35, s * 0.30, s * 0.30));
+    for (int i = 0; i < 8; i++) {
+      CGFloat ang = i * (M_PI / 4.0);
+      CGContextMoveToPoint(ctx, s * 0.50 + cos(ang) * s * 0.22, s * 0.50 + sin(ang) * s * 0.22);
+      CGContextAddLineToPoint(ctx, s * 0.50 + cos(ang) * s * 0.32, s * 0.50 + sin(ang) * s * 0.32);
+    }
+    CGContextStrokePath(ctx);
+  } else if (kind == 13) {
+    // Crescent Moon (NIGHT)
+    UIBezierPath *moon = [UIBezierPath bezierPath];
+    [moon addArcWithCenter:CGPointMake(s * 0.50, s * 0.50) radius:s * 0.26 startAngle:-M_PI * 0.42 endAngle:M_PI * 0.82 clockwise:YES];
+    [moon addQuadCurveToPoint:CGPointMake(s * 0.50 + cos(-M_PI * 0.42) * s * 0.26, s * 0.50 + sin(-M_PI * 0.42) * s * 0.26)
+                 controlPoint:CGPointMake(s * 0.52, s * 0.46)];
+    [moon closePath];
+    [moon fill];
+  } else if (kind == 14) {
+    // Help Spark / Question Crystal
+    UIBezierPath *q = [UIBezierPath bezierPath];
+    [q addArcWithCenter:CGPointMake(s * 0.50, s * 0.36) radius:s * 0.13 startAngle:M_PI * 1.05 endAngle:M_PI * 0.25 clockwise:YES];
+    [q addQuadCurveToPoint:CGPointMake(s * 0.50, s * 0.59) controlPoint:CGPointMake(s * 0.50, s * 0.52)];
+    q.lineWidth = MAX(1.5, s * 0.085);
+    [q stroke];
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.455, s * 0.68, s * 0.09, s * 0.09));
+  } else if (kind == 15) {
+    // Precision Gear (SETTINGS)
+    UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(s * 0.32, s * 0.32, s * 0.36, s * 0.36)];
+    ring.lineWidth = MAX(1.4, s * 0.085);
+    [ring stroke];
+    for (int i = 0; i < 6; i++) {
+      CGFloat ang = i * (M_PI / 3.0);
+      CGContextMoveToPoint(ctx, s * 0.50 + cos(ang) * s * 0.21, s * 0.50 + sin(ang) * s * 0.21);
+      CGContextAddLineToPoint(ctx, s * 0.50 + cos(ang) * s * 0.31, s * 0.50 + sin(ang) * s * 0.31);
+    }
+    CGContextStrokePath(ctx);
+  } else if (kind == 16) {
+    // Radio Broadcast Waves
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.43, s * 0.44, s * 0.14, s * 0.14));
+    for (int i = 0; i < 2; i++) {
+      CGFloat rad = s * (0.19 + i * 0.11);
+      UIBezierPath *la = [UIBezierPath bezierPathWithArcCenter:CGPointMake(s * 0.50, s * 0.51) radius:rad startAngle:M_PI * 0.72 endAngle:M_PI * 1.28 clockwise:YES];
+      UIBezierPath *ra = [UIBezierPath bezierPathWithArcCenter:CGPointMake(s * 0.50, s * 0.51) radius:rad startAngle:-M_PI * 0.28 endAngle:M_PI * 0.28 clockwise:YES];
+      la.lineWidth = lw; ra.lineWidth = lw;
+      [la stroke]; [ra stroke];
+    }
+  } else if (kind == 17) {
+    // Search Magnifying Glass
+    UIBezierPath *circ = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(s * 0.24, s * 0.24, s * 0.38, s * 0.38)];
+    circ.lineWidth = MAX(1.5, s * 0.085);
+    [circ stroke];
+    CGContextMoveToPoint(ctx, s * 0.57, s * 0.57);
+    CGContextAddLineToPoint(ctx, s * 0.76, s * 0.76);
+    CGContextStrokePath(ctx);
+  } else if (kind == 18) {
+    // 3-Band Glass Equalizer
+    CGFloat xs[3] = { 0.30, 0.50, 0.70 };
+    CGFloat knobs[3] = { 0.36, 0.62, 0.44 };
+    for (int i = 0; i < 3; i++) {
+      CGContextMoveToPoint(ctx, s * xs[i], s * 0.24);
+      CGContextAddLineToPoint(ctx, s * xs[i], s * 0.76);
+      CGContextStrokePath(ctx);
+      CGContextFillEllipseInRect(ctx, CGRectMake(s * xs[i] - s * 0.07, s * knobs[i] - s * 0.07, s * 0.14, s * 0.14));
+    }
+  } else if (kind == 19) {
+    // Home Prism
+    UIBezierPath *hm = [UIBezierPath bezierPath];
+    [hm moveToPoint:CGPointMake(s * 0.22, s * 0.50)];
+    [hm addLineToPoint:CGPointMake(s * 0.50, s * 0.24)];
+    [hm addLineToPoint:CGPointMake(s * 0.78, s * 0.50)];
+    hm.lineWidth = MAX(1.5, s * 0.085);
+    [hm stroke];
+    UIBezierPath *base = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.30, s * 0.48, s * 0.40, s * 0.28) cornerRadius:s * 0.04];
+    base.lineWidth = MAX(1.3, s * 0.075);
+    [base stroke];
+  } else if (kind == 20) {
+    // Maps Navigation Arrow
+    UIBezierPath *nav = [UIBezierPath bezierPath];
+    [nav moveToPoint:CGPointMake(s * 0.75, s * 0.25)];
+    [nav addLineToPoint:CGPointMake(s * 0.23, s * 0.48)];
+    [nav addLineToPoint:CGPointMake(s * 0.48, s * 0.53)];
+    [nav addLineToPoint:CGPointMake(s * 0.53, s * 0.77)];
+    [nav closePath];
+    [nav fill];
+  } else if (kind == 21) {
+    // YouTube / Video Play Prism
+    UIBezierPath *tri = [UIBezierPath bezierPath];
+    [tri moveToPoint:CGPointMake(s * 0.36, s * 0.28)];
+    [tri addLineToPoint:CGPointMake(s * 0.73, s * 0.50)];
+    [tri addLineToPoint:CGPointMake(s * 0.36, s * 0.72)];
+    [tri closePath];
+    [tri fill];
+  } else if (kind == 22) {
+    // Drive Mode Crystal Gauge
+    UIBezierPath *arc = [UIBezierPath bezierPathWithArcCenter:CGPointMake(s * 0.50, s * 0.58) radius:s * 0.26 startAngle:M_PI * 0.92 endAngle:M_PI * 2.08 clockwise:YES];
+    arc.lineWidth = MAX(1.5, s * 0.085);
+    [arc stroke];
+    CGContextMoveToPoint(ctx, s * 0.50, s * 0.58);
+    CGContextAddLineToPoint(ctx, s * 0.66, s * 0.40);
+    CGContextStrokePath(ctx);
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.44, s * 0.52, s * 0.12, s * 0.12));
+  } else if (kind == 23) {
+    // 12V Battery Crystal
+    UIBezierPath *bat = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.20, s * 0.33, s * 0.54, s * 0.34) cornerRadius:s * 0.07];
+    bat.lineWidth = lw;
+    [bat stroke];
+    UIRectFill(CGRectMake(s * 0.76, s * 0.42, s * 0.07, s * 0.16));
+    UIRectFill(CGRectMake(s * 0.27, s * 0.40, s * 0.36, s * 0.20));
+  } else if (kind == 24) {
+    // Weather Cloud + Sun Glow
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.48, s * 0.24, s * 0.24, s * 0.24));
+    UIBezierPath *cl = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.22, s * 0.48, s * 0.54, s * 0.24) cornerRadius:s * 0.12];
+    [cl fill];
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.30, s * 0.36, s * 0.28, s * 0.28));
+  } else if (kind == 25) {
+    // Rear Camera Lens
+    UIBezierPath *body = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(s * 0.18, s * 0.32, s * 0.42, s * 0.36) cornerRadius:s * 0.08];
+    body.lineWidth = lw;
+    [body stroke];
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.32, s * 0.43, s * 0.14, s * 0.14));
+    UIBezierPath *fov = [UIBezierPath bezierPath];
+    [fov moveToPoint:CGPointMake(s * 0.63, s * 0.44)];
+    [fov addLineToPoint:CGPointMake(s * 0.83, s * 0.32)];
+    [fov addLineToPoint:CGPointMake(s * 0.83, s * 0.68)];
+    [fov addLineToPoint:CGPointMake(s * 0.63, s * 0.56)];
+    [fov closePath];
+    fov.lineWidth = lw;
+    [fov stroke];
+  } else if (kind == 26) {
+    // OBD2 Connector Glass
+    UIBezierPath *trap = [UIBezierPath bezierPath];
+    [trap moveToPoint:CGPointMake(s * 0.20, s * 0.32)];
+    [trap addLineToPoint:CGPointMake(s * 0.80, s * 0.32)];
+    [trap addLineToPoint:CGPointMake(s * 0.72, s * 0.68)];
+    [trap addLineToPoint:CGPointMake(s * 0.28, s * 0.68)];
+    [trap closePath];
+    trap.lineWidth = lw;
+    [trap stroke];
+    for (int col = 0; col < 3; col++) {
+      CGFloat px = s * (0.36 + col * 0.14);
+      CGContextFillEllipseInRect(ctx, CGRectMake(px - s * 0.032, s * 0.42, s * 0.064, s * 0.064));
+      CGContextFillEllipseInRect(ctx, CGRectMake(px - s * 0.032, s * 0.54, s * 0.064, s * 0.064));
+    }
+  }
+  CGContextRestoreGState(ctx);
+  CGColorSpaceRelease(cs);
+
+  UIImage *img = [UIGraphicsGetImageFromCurrentImageContext() imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+  UIGraphicsEndImageContext();
+  if (img) gCache[key] = img;
+  return img;
+}
 static NSString *TRDFuelShortCode(NSInteger idx) {
   switch (idx) {
     case 1: return @"GSH91";
@@ -3722,7 +3959,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.dayNightPill.layer.cornerRadius = 6;
   self.dayNightPill.layer.borderWidth = 1.0;
   self.dayNightPill.layer.borderColor = [UIColor colorWithWhite:.22 alpha:1].CGColor;
-  [self.dayNightPill setTitle:self.nightMode?@"🌙 NIGHT":@"☀️ DAY" forState:UIControlStateNormal];
+  [self.dayNightPill setTitle:self.nightMode?@"NIGHT":@"DAY" forState:UIControlStateNormal];
   [self.dayNightPill setTitleColor:[UIColor colorWithRed:1.0 green:.82 blue:.25 alpha:1] forState:UIControlStateNormal];
   self.dayNightPill.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
   [self.dayNightPill addTarget:self action:@selector(toggleNight) forControlEvents:UIControlEventTouchUpInside];
@@ -3762,18 +3999,17 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   [self.view addSubview:self.helpPill];
 
   self.voicePill = [UIButton buttonWithType:UIButtonTypeCustom];
-  self.voicePill.backgroundColor = [UIColor colorWithRed:0.68 green:0.08 blue:0.16 alpha:0.94];
+  self.voicePill.backgroundColor = [UIColor colorWithRed:0.55 green:0.06 blue:0.14 alpha:0.88];
   self.voicePill.layer.cornerRadius = 30;
-  self.voicePill.layer.borderWidth = 2.0;
-  self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.42 alpha:0.95].CGColor;
-  self.voicePill.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.15 blue:0.25 alpha:1.0].CGColor;
-  self.voicePill.layer.shadowOpacity = 0.55;
-  self.voicePill.layer.shadowRadius = 10;
+  self.voicePill.layer.borderWidth = 1.1;
+  self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.55 blue:0.60 alpha:0.65].CGColor;
+  self.voicePill.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.16 blue:0.26 alpha:1.0].CGColor;
+  self.voicePill.layer.shadowOpacity = 0.58;
+  self.voicePill.layer.shadowRadius = 11;
   self.voicePill.layer.shadowOffset = CGSizeMake(0, 3);
   self.voicePill.layer.zPosition = 9999;
-  [self.voicePill setTitle:@"🎙️" forState:UIControlStateNormal];
-  [self.voicePill setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-  self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:28.0];
+  [self.voicePill setTitle:@"" forState:UIControlStateNormal];
+  [self.voicePill setImage:TRDGlassIcon(10, 56.0, [UIColor colorWithRed:1.0 green:0.24 blue:0.32 alpha:1.0]) forState:UIControlStateNormal];
   [self.voicePill addTarget:self action:@selector(toggleVoiceCommand) forControlEvents:UIControlEventTouchUpInside];
   UIPanGestureRecognizer *micPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFloatingMic:)];
   micPan.cancelsTouchesInView = YES;
@@ -4666,7 +4902,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.dayNightPill.hidden = NO;
     self.dayNightPill.frame = CGRectMake(curRx, barTop, 96, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
-    [self.dayNightPill setTitle:self.nightMode?@"🌙 NIGHT":@"☀️ DAY" forState:UIControlStateNormal];
+    [self.dayNightPill setTitle:self.nightMode?@"NIGHT":@"DAY" forState:UIControlStateNormal];
 
     curRx -= 154;
     self.obdStatusPill.hidden = NO;
@@ -4837,8 +5073,11 @@ static NSUInteger gTRDUpdateTicks=0;
     drvWxPill.backgroundColor = luxPillBg;
     double wxTemp = (self.currentTemperature > 0.5) ? self.currentTemperature : [TRDOBDClient sharedClient].cabinTempC;
     NSString *wxTitle = (wxTemp > 0.5)
-      ? [NSString stringWithFormat:@"%.0f°C %@", wxTemp, self.rainDetected ? @"🌧️" : @"☀️"]
-      : (self.rainDetected ? @"RAIN 🌧️" : @"CLEAR ☀️");
+      ? [NSString stringWithFormat:@"%.0f°C", wxTemp]
+      : (self.rainDetected ? @"RAIN" : @"CLEAR");
+    UIColor *wxTint = self.rainDetected ? [UIColor colorWithRed:0.35 green:0.82 blue:1.0 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
+    [drvWxPill setImage:TRDGlassIcon(24, 20.0, wxTint) forState:UIControlStateNormal];
+    drvWxPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [drvWxPill setTitle:wxTitle forState:UIControlStateNormal];
     drvWxPill.hidden = NO;
     drvWxPill.frame = CGRectMake(px, 6, wxW, pillH);
@@ -4852,6 +5091,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.layer.borderWidth = 0.85;
     self.helpPill.layer.borderColor = luxPillBorder;
     self.helpPill.backgroundColor = luxPillBg;
+    [self.helpPill setImage:TRDGlassIcon(14, 20.0, [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.helpPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.helpPill setTitle:@"HELP" forState:UIControlStateNormal];
     px += helpW + topPillGap;
 
     // 4. DAY / NIGHT Pill (English, consistent with Home & Map)
@@ -4861,7 +5103,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.dayNightPill.layer.borderWidth = 0.85;
     self.dayNightPill.layer.borderColor = luxPillBorder;
     self.dayNightPill.backgroundColor = luxPillBg;
-    [self.dayNightPill setTitle:(self.nightMode ? @"🌙 NIGHT" : @"☀️ DAY") forState:UIControlStateNormal];
+    UIColor *dnTint = self.nightMode ? [UIColor colorWithRed:0.55 green:0.82 blue:1.0 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.80 blue:0.28 alpha:1.0];
+    [self.dayNightPill setImage:TRDGlassIcon(self.nightMode ? 13 : 12, 20.0, dnTint) forState:UIControlStateNormal];
+    self.dayNightPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.dayNightPill setTitle:(self.nightMode ? @"NIGHT" : @"DAY") forState:UIControlStateNormal];
     px += dnW + topPillGap;
 
     // 5. OBD2 Status Pill
@@ -4870,7 +5115,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.obdStatusPill.layer.cornerRadius = 10;
     BOOL obdLiveNow = [TRDOBDClient sharedClient].isConnected;
     UIColor *obdTint = obdLiveNow ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
-    [self.obdStatusPill setImage:TRDAutoVectorIcon(1, 16.0, obdTint) forState:UIControlStateNormal];
+    [self.obdStatusPill setImage:TRDGlassIcon(26, 20.0, obdTint) forState:UIControlStateNormal];
     self.obdStatusPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.obdStatusPill setTitle:(obdLiveNow ? @"OBD2 LIVE" : @"OBD2 SCAN") forState:UIControlStateNormal];
     [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
@@ -5156,8 +5401,8 @@ static NSUInteger gTRDUpdateTicks=0;
     // Row 1 Left: Compact Rear/Blindspot Camera Button (196 x 48)
     self.driveCameraButton.hidden = NO;
     self.driveCameraButton.frame = CGRectMake(centerX + 16, row1Y, halfW, 48);
-    [self.driveCameraButton setImage:TRDAutoVectorIcon(2, 19.0, [UIColor colorWithRed:0.45 green:0.92 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
-    self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 7);
+    [self.driveCameraButton setImage:TRDGlassIcon(25, 24.0, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
     [self.driveCameraButton setTitle:@"กล้องมองหลัง / มุมอับ" forState:UIControlStateNormal];
     self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
     self.driveCameraButton.titleLabel.adjustsFontSizeToFitWidth = YES;
@@ -5190,17 +5435,17 @@ static NSUInteger gTRDUpdateTicks=0;
       self.compassLabel.text = @"🌡️ ECT 0° • INV 0° • 🧭 -- ▾";
     }
 
-    // Row 2: 3 Quick-Launch Drive Shortcuts (MAPS • YOUTUBE • DRIVE MODE)
+    // Row 2: 3 Quick-Launch Drive Shortcuts (MAPS • YOUTUBE • DRIVE MODE) with 2026 Liquid Glass Badges
     CGFloat row2Y = topY + 506.0;
     CGFloat qGap = 8.0;
     CGFloat qW = (rowW - qGap * 2.0) / 3.0;
     CGFloat qH = 66.0;
     NSArray *qTitles = @[
-      @"🗺️  MAPS",
-      @"▶️  YOUTUBE",
-      (TRDTheme == 0 ? @"🔥  SPORT" : (TRDTheme == 1 ? @"❄️  NORMAL" : @"🌱  ECO"))
+      @"MAPS",
+      @"YOUTUBE",
+      (TRDTheme == 0 ? @"SPORT" : (TRDTheme == 1 ? @"NORMAL" : @"ECO"))
     ];
-    NSArray *qSubs = @[@"แผนที่นำทาง", @"วิดีโอ • เพลง", @"สลับโหมดขับ / AI"];
+    NSArray *qSubs = @[@"แผนที่นำทาง", @"วิดีโอ • เพลง", @"สลับโหมดขับ"];
     NSArray *qBorders = @[
       [UIColor colorWithWhite:1.0 alpha:0.13],
       [UIColor colorWithWhite:1.0 alpha:0.13],
@@ -5208,9 +5453,10 @@ static NSUInteger gTRDUpdateTicks=0;
     ];
     NSArray *qTitleColors = @[
       [UIColor colorWithRed:0.35 green:0.98 blue:0.74 alpha:1.0],
-      [UIColor colorWithRed:1.0 green:0.50 blue:0.50 alpha:1.0],
-      [UIColor colorWithRed:0.60 green:0.92 blue:1.0 alpha:1.0]
+      [UIColor colorWithRed:1.0 green:0.46 blue:0.48 alpha:1.0],
+      [UIColor colorWithRed:0.55 green:0.90 blue:1.0 alpha:1.0]
     ];
+    NSInteger qKinds[3] = { 20, 21, 22 };
     SEL qSels[3] = {@selector(driveQuickOpenMap), @selector(openYouTubeSource), @selector(cycleDriveMode)};
     for (NSInteger qi = 0; qi < 3; qi++) {
       UIButton *qb = (UIButton *)[self.view viewWithTag:920 + qi];
@@ -5222,7 +5468,8 @@ static NSUInteger gTRDUpdateTicks=0;
         qb.layer.borderWidth = 0.9;
         qb.backgroundColor = drvInnerBg;
         qb.titleLabel.numberOfLines = 2;
-        qb.titleLabel.textAlignment = NSTextAlignmentCenter;
+        qb.titleLabel.textAlignment = NSTextAlignmentLeft;
+        qb.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
         [qb addTarget:self action:qSels[qi] forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:qb];
       }
@@ -5231,13 +5478,16 @@ static NSUInteger gTRDUpdateTicks=0;
       qb.backgroundColor = drvInnerBg;
       qb.layer.borderWidth = 0.9;
       qb.layer.borderColor = ((UIColor *)qBorders[qi]).CGColor;
+      [qb setImage:TRDGlassIcon(qKinds[qi], 26.0, qTitleColors[qi]) forState:UIControlStateNormal];
+      qb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
+      qb.titleLabel.textAlignment = NSTextAlignmentLeft;
       NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] init];
       [attr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%@\n", qTitles[qi]]
-                                                                 attributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:13.5],
+                                                                 attributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:13.0],
                                                                               NSForegroundColorAttributeName:qTitleColors[qi]}]];
       [attr appendAttributedString:[[NSAttributedString alloc] initWithString:qSubs[qi]
-                                                                 attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.0 weight:UIFontWeightMedium],
-                                                                              NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:0.95]}]];
+                                                                 attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium],
+                                                                              NSForegroundColorAttributeName:[UIColor colorWithWhite:0.74 alpha:0.95]}]];
       [qb setAttributedTitle:attr forState:UIControlStateNormal];
       [self.view bringSubviewToFront:qb];
     }
@@ -5530,8 +5780,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveExitBtn.hidden = NO;
     self.driveExitBtn.showsTouchWhenHighlighted = YES;
     self.driveExitBtn.frame = CGRectMake(w - 28 - 114, btnY, 114, btnH);
-    [self.driveExitBtn setTitle:@"🏠 EXIT HOME" forState:UIControlStateNormal];
-    self.driveExitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    [self.driveExitBtn setImage:TRDGlassIcon(19, 22.0, [UIColor colorWithRed:1.0 green:0.42 blue:0.45 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveExitBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.driveExitBtn setTitle:@"HOME" forState:UIControlStateNormal];
+    self.driveExitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
     self.driveExitBtn.layer.cornerRadius = 11;
     self.driveExitBtn.layer.borderWidth = 0.9;
     self.driveExitBtn.layer.borderColor = [UIColor colorWithRed:0.95 green:0.30 blue:0.34 alpha:0.55].CGColor;
@@ -5540,7 +5792,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveEqBtn.hidden = NO;
     self.driveEqBtn.showsTouchWhenHighlighted = YES;
     self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - 96, btnY, 96, btnH);
-    [self.driveEqBtn setTitle:@"🎚️ EQ" forState:UIControlStateNormal];
+    [self.driveEqBtn setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveEqBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.driveEqBtn setTitle:@"EQ" forState:UIControlStateNormal];
     self.driveEqBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
     self.driveEqBtn.layer.cornerRadius = 11;
     self.driveEqBtn.layer.borderWidth = 0.9;
@@ -5554,14 +5808,20 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.layer.cornerRadius = 11;
     self.searchMusicBtn.layer.borderWidth = 0.9;
     self.searchMusicBtn.layer.borderColor = dockPillBorder;
+    [self.searchMusicBtn setImage:TRDGlassIcon(17, 22.0, [UIColor colorWithWhite:0.95 alpha:1.0]) forState:UIControlStateNormal];
+    self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
     [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+    self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
 
     self.radioButton.hidden = NO;
     self.radioButton.showsTouchWhenHighlighted = YES;
     self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 8 - 102, btnY, 102, btnH);
-    [self.radioButton setTitle:@"📻 RADIO" forState:UIControlStateNormal];
-    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+    [self.radioButton setImage:TRDGlassIcon(16, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.radioButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.radioButton setTitle:@"RADIO" forState:UIControlStateNormal];
+    [self.radioButton setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
+    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
     self.radioButton.layer.cornerRadius = 11;
     self.radioButton.layer.borderWidth = 0.9;
     self.radioButton.layer.borderColor = dockPillBorder;
@@ -5645,18 +5905,23 @@ static NSUInteger gTRDUpdateTicks=0;
     self.settingsPill.hidden = NO;
     self.settingsPill.frame = CGRectMake(curRx, barY, 108, pillH);
     self.settingsPill.layer.cornerRadius = 10;
-    self.settingsPill.layer.borderWidth = 1.0;
+    self.settingsPill.layer.borderWidth = 0.85;
     self.settingsPill.layer.borderColor = homePillBorder;
     self.settingsPill.backgroundColor = homePillBg;
-    [self.settingsPill setTitle:@"⚙️ SETTINGS" forState:UIControlStateNormal];
+    [self.settingsPill setImage:TRDGlassIcon(15, 20.0, [UIColor colorWithWhite:0.88 alpha:1.0]) forState:UIControlStateNormal];
+    self.settingsPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.settingsPill setTitle:@"SETTINGS" forState:UIControlStateNormal];
 
     curRx -= 78;
     self.helpPill.hidden = NO;
     self.helpPill.frame = CGRectMake(curRx, barY, 72, pillH);
     self.helpPill.layer.cornerRadius = 10;
-    self.helpPill.layer.borderWidth = 1.0;
+    self.helpPill.layer.borderWidth = 0.85;
     self.helpPill.layer.borderColor = homePillBorder;
     self.helpPill.backgroundColor = homePillBg;
+    [self.helpPill setImage:TRDGlassIcon(14, 19.0, [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.helpPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
+    [self.helpPill setTitle:@"HELP" forState:UIControlStateNormal];
 
     // Floating 60x60 RHD Voice Mic Button
     self.voicePill.hidden = NO;
@@ -5699,10 +5964,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.dayNightPill.hidden = NO;
     self.dayNightPill.frame = CGRectMake(curRx, barY, 84, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
-    self.dayNightPill.layer.borderWidth = 1.0;
+    self.dayNightPill.layer.borderWidth = 0.85;
     self.dayNightPill.layer.borderColor = homePillBorder;
     self.dayNightPill.backgroundColor = homePillBg;
-    [self.dayNightPill setTitle:self.nightMode?@"🌙 NIGHT":@"☀️ DAY" forState:UIControlStateNormal];
+    UIColor *hDnTint = self.nightMode ? [UIColor colorWithRed:0.55 green:0.82 blue:1.0 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.80 blue:0.28 alpha:1.0];
+    [self.dayNightPill setImage:TRDGlassIcon(self.nightMode ? 13 : 12, 19.0, hDnTint) forState:UIControlStateNormal];
+    self.dayNightPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.dayNightPill setTitle:self.nightMode?@"NIGHT":@"DAY" forState:UIControlStateNormal];
 
     curRx -= 140;
     self.obdStatusPill.hidden = NO;
@@ -5977,6 +6245,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.layer.cornerRadius = 9;
     self.searchMusicBtn.layer.borderWidth = 0.85;
     self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    [self.searchMusicBtn setImage:TRDGlassIcon(17, 17.0, [UIColor colorWithWhite:0.95 alpha:1.0]) forState:UIControlStateNormal];
+    self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
     [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
     self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
     [self.view bringSubviewToFront:self.searchMusicBtn];
@@ -6031,9 +6302,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveEQ.layer.borderWidth = 0.9;
     self.driveEQ.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
     self.driveEQ.backgroundColor = innerGlassBg;
-    [self.driveEQ setTitle:@"🎚️ JBL EQ" forState:UIControlStateNormal];
+    [self.driveEQ setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.driveEQ.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    [self.driveEQ setTitle:@"JBL EQ" forState:UIControlStateNormal];
     [self.driveEQ setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
-    self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
+    self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightBold];
     if(mHead) mHead.hidden = NO;
 
     // 3. RIGHT ZONE (100% Symmetric with Left Zone: 224 + 8 + 178 + 8 + 186!)
@@ -6346,7 +6619,7 @@ static NSUInteger gTRDUpdateTicks=0;
     NSString *obdTitle = live ? @"OBD2 LIVE" : @"OBD2 SCAN";
     UIColor *obdTint = live ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
     if(![self.obdStatusPill.currentTitle isEqualToString:obdTitle]){
-      [self.obdStatusPill setImage:TRDAutoVectorIcon(1, 16.0, obdTint) forState:UIControlStateNormal];
+      [self.obdStatusPill setImage:TRDGlassIcon(26, 20.0, obdTint) forState:UIControlStateNormal];
       self.obdStatusPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
       [self.obdStatusPill setTitle:obdTitle forState:UIControlStateNormal];
       [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
@@ -6359,8 +6632,11 @@ static NSUInteger gTRDUpdateTicks=0;
     }
   }
   if(self.dayNightPill && !self.dayNightPill.hidden){
-    NSString *dnTitle = (self.nightMode ? @"🌙 NIGHT" : @"☀️ DAY");
+    NSString *dnTitle = (self.nightMode ? @"NIGHT" : @"DAY");
     if(![self.dayNightPill.currentTitle isEqualToString:dnTitle]){
+      UIColor *dnT = self.nightMode ? [UIColor colorWithRed:0.55 green:0.82 blue:1.0 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.80 blue:0.28 alpha:1.0];
+      [self.dayNightPill setImage:TRDGlassIcon(self.nightMode ? 13 : 12, 19.0, dnT) forState:UIControlStateNormal];
+      self.dayNightPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
       [self.dayNightPill setTitle:dnTitle forState:UIControlStateNormal];
     }
   }
@@ -6847,10 +7123,12 @@ static NSUInteger gTRDUpdateTicks=0;
  NSDictionary *src=cachedSrc;NSString *b=src[@"bundle"];NSString *badgeText=@"MUSIC";if(self.youtubeSource||[b isEqualToString:@"com.himais0giiiin.ytnine"])badgeText=@"YOUTUBE";else if([b isEqualToString:@"com.codex.poddash"])badgeText=@"PODCAST";else if([b isEqualToString:@"com.legacymusic.app"])badgeText=@"NINJA";
  if(![self.sourceBadge.text isEqualToString:badgeText])self.sourceBadge.text=badgeText;
  NSDictionary *cfg=cachedCfg;NSString *pName=src[@"preset"]?:(cfg[@"profiles"][b?:(self.youtubeSource?@"com.himais0giiiin.ytnine":@"com.legacymusic.app")]?:@"Flat");
- NSString *eqTitle=[NSString stringWithFormat:@"🎚️ EQ • %@",[pName uppercaseString]];
+ NSString *eqTitle=[NSString stringWithFormat:@"EQ • %@",[pName uppercaseString]];
  if(![self.driveEQ.currentTitle isEqualToString:eqTitle]){
+  [self.driveEQ setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+  self.driveEQ.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
   [self.driveEQ setTitle:eqTitle forState:UIControlStateNormal];
-  [self.driveEQ setTitleColor:[UIColor colorWithRed:0 green:.92 blue:1 alpha:1] forState:UIControlStateNormal];
+  [self.driveEQ setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
  }
  id rawData=info[@"kMRMediaRemoteNowPlayingInfoArtworkData"];NSData *data=[rawData isKindOfClass:[NSData class]]&&[rawData length]<=8*1024*1024?rawData:nil;
  NSUInteger newLen=data.length, newSig=0;
@@ -10278,9 +10556,10 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
    [[TRDFrontGestureEngine sharedEngine] ensureRunning];
   }
  });
- [self.voicePill setTitle:@"🎙️" forState:UIControlStateNormal];
- self.voicePill.backgroundColor = [UIColor colorWithRed:0.68 green:0.08 blue:0.16 alpha:0.94];
- self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.42 alpha:0.95].CGColor;
+ [self.voicePill setTitle:@"" forState:UIControlStateNormal];
+ [self.voicePill setImage:TRDGlassIcon(10, 56.0, [UIColor colorWithRed:1.0 green:0.24 blue:0.32 alpha:1.0]) forState:UIControlStateNormal];
+ self.voicePill.backgroundColor = [UIColor colorWithRed:0.55 green:0.06 blue:0.14 alpha:0.88];
+ self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.55 blue:0.60 alpha:0.65].CGColor;
  if(shouldExecute && heard.length > 0){
   __weak Dashboard *weakExecSelf = self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -10444,8 +10723,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  self.voiceSessionGen++;
  NSUInteger gen = self.voiceSessionGen;
 
- [self.voicePill setTitle:@"⏹" forState:UIControlStateNormal];
- self.voicePill.backgroundColor = [UIColor colorWithRed:0.85 green:0.08 blue:0.16 alpha:0.98];
+ [self.voicePill setTitle:@"" forState:UIControlStateNormal];
+ [self.voicePill setImage:TRDGlassIcon(11, 56.0, [UIColor colorWithRed:1.0 green:0.18 blue:0.26 alpha:1.0]) forState:UIControlStateNormal];
+ self.voicePill.backgroundColor = [UIColor colorWithRed:0.78 green:0.08 blue:0.16 alpha:0.96];
  self.voicePill.layer.borderColor = [UIColor whiteColor].CGColor;
  [self showVoiceToast:@"🎙️ กำลังฟัง... พูดชื่อเพลงหรือคำสั่งได้เลย" color:[UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1.0] autoHide:0];
 
@@ -11002,7 +11282,7 @@ static CGFloat gTRDMicSavedY = -1.0;
  if(!self.driveMode || !self.thaiVoicePill || self.thaiVoicePill.hidden) return;
  TRDOBDClient *obd=[TRDOBDClient sharedClient];
  double v12 = obd.auxBatteryVoltage;
- NSString *title = [NSString stringWithFormat:@"🔋 12V: %.2fV", v12];
+ NSString *title = [NSString stringWithFormat:@"12V: %.2fV", v12];
  if(![self.thaiVoicePill.currentTitle isEqualToString:title]){
   [self.thaiVoicePill setTitle:title forState:UIControlStateNormal];
  }
@@ -11011,9 +11291,11 @@ static CGFloat gTRDMicSavedY = -1.0;
   self.thaiVoicePill.tag = 900 + band;
   UIColor *fg = (band == 0) ? [UIColor colorWithRed:1.0 green:0.35 blue:0.35 alpha:1.0]
                             : ((band == 2) ? [UIColor colorWithRed:0.30 green:0.98 blue:0.58 alpha:1.0]
-                                           : [UIColor colorWithRed:0.0 green:0.90 blue:1.0 alpha:1.0]);
+                                           : [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0]);
+  [self.thaiVoicePill setImage:TRDGlassIcon(23, 20.0, fg) forState:UIControlStateNormal];
+  self.thaiVoicePill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
   [self.thaiVoicePill setTitleColor:fg forState:UIControlStateNormal];
-  self.thaiVoicePill.layer.borderColor = [fg colorWithAlphaComponent:0.55].CGColor;
+  self.thaiVoicePill.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
  }
 }
 
@@ -11084,7 +11366,7 @@ static CGFloat gTRDMicSavedY = -1.0;
    NSString *obdT = obd.isConnected ? @"OBD2 LIVE" : @"OBD2 SCAN";
    UIColor *obdTint = obd.isConnected ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
    if(![[self.obdStatusPill titleForState:UIControlStateNormal] isEqualToString:obdT]){
-    [self.obdStatusPill setImage:TRDAutoVectorIcon(1, 16.0, obdTint) forState:UIControlStateNormal];
+    [self.obdStatusPill setImage:TRDGlassIcon(26, 20.0, obdTint) forState:UIControlStateNormal];
     self.obdStatusPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.obdStatusPill setTitle:obdT forState:UIControlStateNormal];
     [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
@@ -11192,7 +11474,7 @@ static CGFloat gTRDMicSavedY = -1.0;
   NSString *obdT = obd.isConnected ? @"OBD2 LIVE" : @"OBD2 SCAN";
   UIColor *obdTint = obd.isConnected ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0];
   if(![[self.obdStatusPill titleForState:UIControlStateNormal] isEqualToString:obdT]){
-   [self.obdStatusPill setImage:TRDAutoVectorIcon(1, 16.0, obdTint) forState:UIControlStateNormal];
+   [self.obdStatusPill setImage:TRDGlassIcon(26, 20.0, obdTint) forState:UIControlStateNormal];
    self.obdStatusPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
    [self.obdStatusPill setTitle:obdT forState:UIControlStateNormal];
    [self.obdStatusPill setTitleColor:obdTint forState:UIControlStateNormal];
