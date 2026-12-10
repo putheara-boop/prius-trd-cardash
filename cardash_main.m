@@ -4020,13 +4020,20 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   // Only claim remote control when CarDash's own radioPlayer (Offline/Radio) is actively playing.
   [self setCarDashRemoteControlEnabled:NO];
 
-  static int sMobileCmdTok = 0, sMobileGpsTok = 0;
+  static int sMobileCmdTok = 0, sMobileGpsTok = 0, sMusicNeedFgTok = 0;
   __weak typeof(self) weakMobileSelf = self;
   notify_register_dispatch("com.codex.trd.mobile.cmd", &sMobileCmdTok, dispatch_get_main_queue(), ^(int t){
    [weakMobileSelf handleMobileCommandPlist];
   });
   notify_register_dispatch("com.codex.trd.mobile.gps", &sMobileGpsTok, dispatch_get_main_queue(), ^(int t){
    [weakMobileSelf handleMobileGPSPlist];
+  });
+  notify_register_dispatch("com.codex.trd.music.needfg", &sMusicNeedFgTok, dispatch_get_main_queue(), ^(int t){
+   Dashboard *d = weakMobileSelf;
+   if(d && !d.isReverseActive && !d.voiceListening){
+    [[TRDOBDClient sharedClient] obdLog:@"AUDIO needfg -> waking audioNINJA"];
+    [d launchBundleApp:@"com.legacymusic.app"];
+   }
   });
 
   __weak typeof(self) weakGestureSelf = self;
@@ -9873,8 +9880,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  self.voiceSessionGen++;
  if(self.voiceEngine){
   @try {
-   if(self.voiceEngine.isRunning)[self.voiceEngine stop];
    [self.voiceEngine.inputNode removeTapOnBus:0];
+   if(self.voiceEngine.isRunning)[self.voiceEngine stop];
+   [self.voiceEngine reset];
   } @catch (NSException *ex) {}
   self.voiceEngine = nil;
  }
@@ -9886,11 +9894,27 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   @try { [self.speechTask cancel]; } @catch (NSException *ex) {}
   self.speechTask = nil;
  }
- // Cleanly reset category to Ambient (no HFP/Duck) BEFORE deactivating so audioNINJA keeps 100% stereo volume & never cuts off!
+ // Cleanly reset category to Ambient (no HFP/Duck) BEFORE deactivating so audioNINJA keeps 100% stereo volume & never hits 560557684!
  @try {
   AVAudioSession *sess = [AVAudioSession sharedInstance];
-  [sess setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
-  [sess setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+  NSError *catErr = nil, *actErr = nil;
+  [sess setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&catErr];
+  BOOL deactOk = [sess setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:&actErr];
+  if(!deactOk || actErr){
+   [[TRDOBDClient sharedClient] obdLog:@"VOICE deactivate err=%@ (%ld)", actErr.localizedDescription?:@"none", (long)actErr.code];
+   __weak Dashboard *weakDeactSelf = self;
+   for(NSNumber *delaySec in @[@0.12, @0.32]){
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delaySec.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+     Dashboard *ds = weakDeactSelf;
+     if(!ds || ds.voiceListening || ds.radioPlayer || ds.ownsSpeechAudioSession) return;
+     @try {
+      AVAudioSession *s2 = [AVAudioSession sharedInstance];
+      [s2 setCategory:AVAudioSessionCategoryAmbient withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+      [s2 setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+     } @catch (NSException *ex) {}
+    });
+   }
+  }
  } @catch (NSException *ex) {}
  [[TRDFrontGestureEngine sharedEngine] cooldownFor:4.5];
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -9902,7 +9926,10 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  self.voicePill.backgroundColor = [UIColor colorWithRed:0.68 green:0.08 blue:0.16 alpha:0.94];
  self.voicePill.layer.borderColor = [UIColor colorWithRed:1.0 green:0.35 blue:0.42 alpha:0.95].CGColor;
  if(shouldExecute && heard.length > 0){
-  [self executeVoiceCommand:heard];
+  __weak Dashboard *weakExecSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   [weakExecSelf executeVoiceCommand:heard];
+  });
  } else if(shouldExecute){
   [self showVoiceToast:@"🎙️ ไม่ได้ยินคำสั่ง ลองแตะไมค์แล้วพูดใหม่ครับ" color:[UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0] autoHide:2.8];
  } else {

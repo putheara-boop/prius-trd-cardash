@@ -1254,6 +1254,7 @@ static void TRDWaitAndReturnToCarDash(id<TRDLTPlayerController> player, int trie
  });
 }
 
+static void TRDEnsurePlaybackAudioSession(id player, int retriesLeft);
 static BOOL gVoiceSearchHandling = NO;
 static void TRDHandleVoiceSearchIfPending(void){
  dispatch_async(dispatch_get_main_queue(),^{
@@ -1351,18 +1352,15 @@ static void TRDHandleVoiceSearchIfPending(void){
     }
     if(finalTracks.count > 0){
      if(mappedStart >= (NSInteger)finalTracks.count) mappedStart = 0;
-     @try {
-      AVAudioSession *sess = [AVAudioSession sharedInstance];
-      [sess setCategory:AVAudioSessionCategoryPlayback error:nil];
-      [sess setActive:YES error:nil];
-     } @catch(NSException *e){}
      TRDNormalizeNinjaOutput();
      Class plCls=NSClassFromString(@"LTPlayerController");
      id<TRDLTPlayerController> player=(plCls && [plCls respondsToSelector:@selector(sharedController)])?[plCls sharedController]:nil;
+     TRDEnsurePlaybackAudioSession(player, 3);
      if(player && [player respondsToSelector:@selector(playQueue:atIndex:)]){
       TRDVoiceSearchInFlight = YES;
       [player playQueue:finalTracks atIndex:mappedStart];
       TRDVoiceSearchInFlight = NO;
+      TRDEnsurePlaybackAudioSession(player, 3);
       TRDSaveQueue();
       [@{@"status":@"playing_queue",@"count":@(finalTracks.count),@"index":@(mappedStart),@"at":[NSDate date]} writeToFile:VoiceSearchLog atomically:YES];
       TRDWaitAndReturnToCarDash(player, 28, bgTask);
@@ -1389,18 +1387,15 @@ static void TRDHandleVoiceSearchIfPending(void){
     searchFinished = YES;
     gVoiceSearchHandling = NO;
     if(tracks && tracks.count > 0){
-     @try {
-      AVAudioSession *sess = [AVAudioSession sharedInstance];
-      [sess setCategory:AVAudioSessionCategoryPlayback error:nil];
-      [sess setActive:YES error:nil];
-     } @catch(NSException *e) {}
      TRDNormalizeNinjaOutput();
      Class plCls=NSClassFromString(@"LTPlayerController");
      id<TRDLTPlayerController> player=(plCls && [plCls respondsToSelector:@selector(sharedController)])?[plCls sharedController]:nil;
+     TRDEnsurePlaybackAudioSession(player, 3);
      if(player && [player respondsToSelector:@selector(playQueue:atIndex:)]){
       TRDVoiceSearchInFlight = YES;
       [player playQueue:tracks atIndex:0];
       TRDVoiceSearchInFlight = NO;
+      TRDEnsurePlaybackAudioSession(player, 3);
       TRDSaveQueue();
       [@{@"status":@"playing",@"query":q,@"count":@(tracks.count),@"at":[NSDate date]} writeToFile:VoiceSearchLog atomically:YES];
       TRDWaitAndReturnToCarDash(player, 28, bgTask);
@@ -1420,12 +1415,16 @@ static NSURLSessionDataTask *gTRDActiveChunkTask = nil;
 static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, NSUInteger gen, dispatch_queue_t sq, long long offset, long long knownTotal){
  dispatch_async(sq, ^{
   if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
-  long long chunkSize = 524288; // 512 KB chunks pass googlevideo c=ANDROID range gate with 206
+  // 0.15s fast start on chunk 0, 1MB chunks afterward for muxed itag=18 (512KB for non-muxed fallback)
+  BOOL isMuxed = NO;
+  @try { isMuxed = [[player valueForKey:@"pendingMuxed"] boolValue]; } @catch(NSException *e) {}
+  long long chunkSize = (offset == 0 || !isMuxed) ? 524288 : 1048576;
   long long endByte = (knownTotal > 0) ? MIN(knownTotal - 1, offset + chunkSize - 1) : (offset + chunkSize - 1);
   NSURL *u = [NSURL URLWithString:urlString];
   if(!u) return;
   NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30.0];
   [req setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", offset, endByte] forHTTPHeaderField:@"Range"];
+  [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
   NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
    NSInteger status = [resp isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)resp statusCode] : 0;
    long long totalLen = knownTotal;
@@ -1443,6 +1442,16 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
    dispatch_async(sq, ^{
     if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
     if(err || status >= 400 || !data.length){
+     NSMutableData *curSd = [player valueForKey:@"streamData"];
+     if(!isMuxed && status == 403 && curSd && curSd.length >= 524288){
+      [player setValue:@((long long)curSd.length) forKey:@"streamExpectedLength"];
+      [player setValue:@YES forKey:@"streamDownloadFinished"];
+      if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
+       [player performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
+      }
+      return;
+     }
+     [@{@"status":@(status ?: -1), @"offset":@(offset), @"started":@([[player valueForKey:@"streamPlayerStarted"] boolValue]), @"vid":vid?:@"", @"err":err.localizedDescription?:@"http", @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-error.plist" atomically:YES];
      [player setValue:@(status ?: -1) forKey:@"streamHTTPStatus"];
      NSError *dlErr = err ?: [NSError errorWithDomain:NSURLErrorDomain code:(status ?: -1) userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithFormat:@"Stream HTTP %ld", (long)status]}];
      [player setValue:dlErr forKey:@"streamDownloadError"];
@@ -1490,7 +1499,10 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
     if(sd) [sd appendData:data];
     long long nextOffset = offset + (long long)data.length;
     BOOL done = (status == 200) || (totalLen > 0 && nextOffset >= totalLen) || (data.length < chunkSize && totalLen <= 0);
-    if(done) [player setValue:@YES forKey:@"streamDownloadFinished"];
+    if(done){
+     [player setValue:@YES forKey:@"streamDownloadFinished"];
+     [@{@"vid":vid?:@"", @"bytes":@(sd.length), @"expected":@(totalLen), @"status":@(status), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-ok.plist" atomically:YES];
+    }
     if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
      [player performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
     }
@@ -1557,25 +1569,182 @@ static void Hook_LTPlayer_downloadAndPlayURL(id self, SEL _cmd, NSString *urlStr
  TRDFetchStreamChunk(self, urlString, vid, gen, sq, 0, 0);
 }
 
+static void TRDEnsurePlaybackAudioSession(id player, int retriesLeft){
+ @try {
+  AVAudioSession *sess = [AVAudioSession sharedInstance];
+  NSError *catErr = nil, *actErr = nil;
+  [sess setCategory:AVAudioSessionCategoryPlayback error:&catErr];
+  BOOL ok = [sess setActive:YES error:&actErr];
+  AVPlayer *mp = nil;
+  @try { mp = [player valueForKey:@"moviePlayer"]; } @catch(NSException *e) {}
+  AVAudioPlayer *ap = nil;
+  @try { ap = [player valueForKey:@"audioPlayer"]; } @catch(NSException *e) {}
+  if(mp){
+   if([mp respondsToSelector:@selector(setVolume:)]) mp.volume = 1.0f;
+   if([mp respondsToSelector:@selector(setMuted:)]) mp.muted = NO;
+  }
+  if(ap) ap.volume = 1.0f;
+  [@{
+   @"ok":@(ok),
+   @"code":@(actErr ? actErr.code : 0),
+   @"catErr":catErr.localizedDescription?:@"",
+   @"actErr":actErr.localizedDescription?:@"",
+   @"category":sess.category?:@"",
+   @"outVol":@(sess.outputVolume),
+   @"mpVol":@(mp ? mp.volume : -1.0f),
+   @"mpMuted":@(mp ? mp.muted : NO),
+   @"mpRate":@(mp ? mp.rate : -1.0f),
+   @"appState":@((long)[UIApplication sharedApplication].applicationState),
+   @"at":[NSDate date]
+  } writeToFile:@"/var/mobile/codex-car/ninja-audio-session.plist" atomically:YES];
+  if(!ok){
+   if(retriesLeft > 0){
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.25*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+     TRDEnsurePlaybackAudioSession(player, retriesLeft - 1);
+    });
+   } else if([UIApplication sharedApplication].applicationState != UIApplicationStateActive){
+    notify_post("com.codex.trd.music.needfg");
+   }
+  }
+ } @catch(NSException *e) {}
+}
+
+static void (*orig_LTPlayer_configureAudioSession)(id, SEL) = NULL;
+static void Hook_LTPlayer_configureAudioSession(id self, SEL _cmd){
+ if(orig_LTPlayer_configureAudioSession) orig_LTPlayer_configureAudioSession(self, _cmd);
+ TRDEnsurePlaybackAudioSession(self, 3);
+}
+
+static void (*orig_LTPlayer_playMovie)(id, SEL) = NULL;
+static void Hook_LTPlayer_playMovie(id self, SEL _cmd){
+ if(orig_LTPlayer_playMovie) orig_LTPlayer_playMovie(self, _cmd);
+ TRDEnsurePlaybackAudioSession(self, 3);
+}
+
+static NSURLSession *gTRDAndroidPlayerSession = nil;
+static void (*orig_LTYouTube_postToHost)(id, SEL, NSString *, NSString *, NSDictionary *, void (^)(id, NSError *)) = NULL;
+static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSString *path, NSDictionary *body, void (^completion)(id, NSError *)){
+ if([path isEqualToString:@"player"] && completion){
+  NSString *cliName = [body isKindOfClass:[NSDictionary class]] ? (body[@"context"][@"client"][@"clientName"] ?: @"") : @"";
+  void (^origComp)(id, NSError *) = [completion copy];
+  void (^processPlayerJson)(id, NSError *) = ^(id json, NSError *err){
+   id outJson = json;
+   NSUInteger fmCount = 0;
+   BOOL hasItag18 = NO;
+   BOOL stripped = NO;
+   NSString *reqVid = [body isKindOfClass:[NSDictionary class]] ? (body[@"videoId"] ?: @"") : @"";
+   if(!err && [json isKindOfClass:[NSDictionary class]]){
+    NSDictionary *sd = json[@"streamingData"];
+    if([sd isKindOfClass:[NSDictionary class]]){
+     NSArray *formats = sd[@"formats"];
+     if([formats isKindOfClass:[NSArray class]]){
+      fmCount = formats.count;
+      for(NSDictionary *f in formats){
+       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] length] > 0){
+        hasItag18 = YES;
+        break;
+       }
+      }
+     }
+     // YouTube ANDROID adaptiveFormats (itag=140) returns HTTP 403 past 1 MB without PO-token,
+     // whereas progressive muxed itag=18 downloads 100% cleanly over Range 206! Prefer itag=18 whenever present.
+     if(hasItag18){
+      NSMutableDictionary *mj = [json mutableCopy];
+      NSMutableDictionary *msd = [sd mutableCopy];
+      [msd removeObjectForKey:@"adaptiveFormats"];
+      mj[@"streamingData"] = msd;
+      outJson = mj;
+      stripped = YES;
+     }
+    }
+   }
+   [@{@"vid":reqVid, @"client":cliName, @"fmCount":@(fmCount), @"has18":@(hasItag18), @"stripped":@(stripped), @"host":([cliName isEqualToString:@"ANDROID"] ? @"youtubei.googleapis.com" : (host ?: @"")), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-player-hook.plist" atomically:YES];
+   origComp(outJson, err);
+  };
+
+  if([cliName isEqualToString:@"ANDROID"]){
+   if(!gTRDAndroidPlayerSession){
+    NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    cfg.HTTPMaximumConnectionsPerHost = 6;
+    cfg.timeoutIntervalForRequest = 12.0;
+    cfg.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
+    gTRDAndroidPlayerSession = [NSURLSession sessionWithConfiguration:cfg];
+   }
+   NSMutableDictionary *sendBody = [body mutableCopy];
+   @try {
+    NSMutableDictionary *mc = [body[@"context"] mutableCopy];
+    NSMutableDictionary *ml = [body[@"context"][@"client"] mutableCopy];
+    [ml removeObjectForKey:@"visitorData"];
+    mc[@"client"] = ml;
+    sendBody[@"context"] = mc;
+   } @catch(NSException *e) {}
+
+   void (^sendGapi)(NSDictionary *, void (^)(id, NSError *)) = ^(NSDictionary *reqDict, void (^cb)(id, NSError *)){
+    NSData *payload = [NSJSONSerialization dataWithJSONObject:reqDict options:0 error:nil];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12.0];
+    req.HTTPMethod = @"POST";
+    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"3" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+    [req setValue:@"20.10.38" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+    req.HTTPBody = payload;
+    [[gTRDAndroidPlayerSession dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *connErr){
+     id obj = (!connErr && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+     dispatch_async(dispatch_get_main_queue(), ^{
+      cb(obj, connErr);
+     });
+    }] resume];
+   };
+
+   sendGapi(sendBody, ^(id obj, NSError *connErr){
+    BOOL has18 = NO;
+    if([obj isKindOfClass:[NSDictionary class]]){
+     for(NSDictionary *f in (obj[@"streamingData"][@"formats"] ?: @[])){
+      if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ has18 = YES; break; }
+     }
+    }
+    if(has18 || connErr || !obj){
+     processPlayerJson(obj, connErr);
+     return;
+    }
+    // Retry once with gl=US if gl=TH had fm=0 (and vice versa)
+    NSMutableDictionary *altBody = [sendBody mutableCopy];
+    NSMutableDictionary *altCtx = [sendBody[@"context"] mutableCopy];
+    NSMutableDictionary *altCli = [sendBody[@"context"][@"client"] mutableCopy];
+    altCli[@"gl"] = [altCli[@"gl"] isEqualToString:@"TH"] ? @"US" : @"TH";
+    altCtx[@"client"] = altCli;
+    altBody[@"context"] = altCtx;
+    sendGapi(altBody, ^(id obj2, NSError *connErr2){
+     BOOL altHas18 = NO;
+     if([obj2 isKindOfClass:[NSDictionary class]]){
+      for(NSDictionary *f in (obj2[@"streamingData"][@"formats"] ?: @[])){
+       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ altHas18 = YES; break; }
+      }
+     }
+     processPlayerJson((altHas18 && obj2) ? obj2 : obj, connErr);
+    });
+   });
+   return;
+  }
+
+  if(orig_LTYouTube_postToHost) orig_LTYouTube_postToHost(self, _cmd, host, path, body, processPlayerJson);
+  return;
+ }
+ if(orig_LTYouTube_postToHost) orig_LTYouTube_postToHost(self, _cmd, host, path, body, completion);
+}
+
 static id (*orig_LTYouTube_androidContext)(id, SEL) = NULL;
 static id Hook_LTYouTube_androidContext(id self, SEL _cmd){
- NSMutableDictionary *client = [NSMutableDictionary dictionaryWithDictionary:@{
+ return @{@"client": @{
   @"clientName": @"ANDROID",
   @"clientVersion": @"20.10.38",
-  @"gl": @"US",
-  @"hl": @"en",
+  @"gl": @"TH",
+  @"hl": @"th",
   @"androidSdkVersion": @34,
   @"osName": @"Android",
   @"osVersion": @"14",
   @"userAgent": @"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
- }];
- @try {
-  NSString *vd = [self valueForKey:@"visitorData"];
-  if([vd isKindOfClass:[NSString class]] && vd.length > 0){
-   client[@"visitorData"] = vd;
-  }
- } @catch(NSException *e){}
- return @{@"client": client};
+ }};
 }
 
 __attribute__((constructor))static void Install(void){@autoreleasepool{
@@ -1695,6 +1864,18 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   Method mAndroidCtx = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"androidContext")) : NULL;
   if(mAndroidCtx){
    orig_LTYouTube_androidContext = (id (*)(id, SEL))method_setImplementation(mAndroidCtx, (IMP)Hook_LTYouTube_androidContext);
+  }
+  Method mPostToHost = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"postToHost:path:body:completion:")) : NULL;
+  if(mPostToHost){
+   orig_LTYouTube_postToHost = (void (*)(id, SEL, NSString *, NSString *, NSDictionary *, void (^)(id, NSError *)))method_setImplementation(mPostToHost, (IMP)Hook_LTYouTube_postToHost);
+  }
+  Method mCfgAudio = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"configureAudioSession")) : NULL;
+  if(mCfgAudio){
+   orig_LTPlayer_configureAudioSession = (void (*)(id, SEL))method_setImplementation(mCfgAudio, (IMP)Hook_LTPlayer_configureAudioSession);
+  }
+  Method mPlayMovie = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"playMovie")) : NULL;
+  if(mPlayMovie){
+   orig_LTPlayer_playMovie = (void (*)(id, SEL))method_setImplementation(mPlayMovie, (IMP)Hook_LTPlayer_playMovie);
   }
   Method mDlPlay = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"downloadAndPlayURL:videoId:")) : NULL;
   if(mDlPlay){
