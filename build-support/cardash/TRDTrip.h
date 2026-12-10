@@ -31,6 +31,7 @@ static BOOL TRDTripModelFixIsReliable(CLLocation *fix,NSDate *now){
  if(self.lastFixTimestamp&&[fix.timestamp timeIntervalSinceDate:self.lastFixTimestamp]<=0)return;
  self.lastFixTimestamp=fix.timestamp;
  // Start at 3 km/h; pause below 1.8 km/h. Separate thresholds avoid GPS chatter.
+ // Note: trip.seconds is now driven by the continuous car-start session clock in Dashboard.
  if(fix.speed<.5||(!self.running&&fix.speed<3.0/3.6)){[self breakSegment];return;}
  CLLocation *old=self.previous;
  self.running=YES;
@@ -39,7 +40,7 @@ static BOOL TRDTripModelFixIsReliable(CLLocation *fix,NSDate *now){
  if(dt>10){self.previous=fix;return;}
  double displacement=[fix distanceFromLocation:old];
  if(!isfinite(displacement)||displacement>80*dt+old.horizontalAccuracy+fix.horizontalAccuracy){[self breakSegment];return;}
- self.previous=fix;self.seconds+=dt;self.meters+=(old.speed+fix.speed)*.5*dt;
+ self.previous=fix;self.meters+=(old.speed+fix.speed)*.5*dt;
  self.maximum=MAX(self.maximum,MAX(old.speed,fix.speed)*3.6);
 }
 -(NSDictionary *)summary{return @{@"meters":@(self.meters),@"seconds":@(self.seconds),@"maximum":@(self.maximum),@"manuallyPaused":@(self.manuallyPaused)};}
