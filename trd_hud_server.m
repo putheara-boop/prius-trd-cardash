@@ -2150,11 +2150,15 @@ static NSString *formatPriusReportText(NSString *kind) {
     if (slot0) tripSec = [slot0[@"sec"] doubleValue];
   }
   NSInteger totalMin = (tripSec > 0.0 && tripSec < 60.0) ? 1 : (NSInteger)llround(tripSec / 60.0);
-  NSString *durStr = (totalMin >= 60)
+  NSString *baseDurStr = (totalMin >= 60)
     ? ((totalMin % 60 > 0)
         ? [NSString stringWithFormat:@"%ld ชม. %ld นาที", (long)(totalMin / 60), (long)(totalMin % 60)]
         : [NSString stringWithFormat:@"%ld ชม.", (long)(totalMin / 60)])
     : [NSString stringWithFormat:@"%ld นาที", (long)MAX(0, totalMin)];
+  NSString *startClk = [live[@"startClock"] isKindOfClass:[NSString class]] ? live[@"startClock"] : @"";
+  NSString *durStr = startClk.length
+    ? [NSString stringWithFormat:@"%@ • สตาร์ท %@ น.", baseDurStr, startClk]
+    : baseDurStr;
   NSString *hdr = [kind isEqualToString:@"park"] ? @"🏁 สรุปทริปหลังจอดรถ PRIUS TRD" : @"🚗 สถานะ PRIUS TRD ล่าสุด";
   return [NSString stringWithFormat:
     @"%@\n"

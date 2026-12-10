@@ -2668,6 +2668,11 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property CarWelcome *welcome;
 @property BOOL didShowWelcome;
 @property BOOL isCarSessionActive;
+@property (nonatomic, assign) NSTimeInterval carSessionStartTs;
+@property (nonatomic, assign) NSTimeInterval powerOnCandidateTs;
+@property (nonatomic, assign) NSTimeInterval lastCarClockTickTs;
+@property (nonatomic, assign) BOOL carSessionConfirmed;
+-(NSString *)carStartClockString;
 -(void)showWelcome;
 -(void)previewWelcome;
 -(void)showWelcomeWaitingForCar:(BOOL)waitForCar;
@@ -3154,6 +3159,18 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   }
 }
 
+-(NSString *)carStartClockString{
+  if(self.carSessionStartTs <= 1000000.0) return @"";
+  static NSDateFormatter *sStartFmt = nil;
+  static dispatch_once_t onceTok;
+  dispatch_once(&onceTok, ^{
+    sStartFmt = [[NSDateFormatter alloc] init];
+    sStartFmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    sStartFmt.dateFormat = @"HH:mm";
+  });
+  return [sStartFmt stringFromDate:[NSDate dateWithTimeIntervalSince1970:self.carSessionStartTs]] ?: @"";
+}
+
 -(void)resetTripSlot:(NSInteger)slot{
   if(slot < 0 || slot > 2) slot = 0;
   // Always flush pending live trip deltas to all other slots & daily history BEFORE clearing the chosen slot!
@@ -3174,6 +3191,12 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     [ud setDouble:0.0 forKey:@"TRDLastSyncedTripFuel"];
     [ud setDouble:0.0 forKey:@"TRDLastSyncedTripCost"];
     self.sessionLoggedToday = NO;
+    NSTimeInterval resetNow = [[NSDate date] timeIntervalSince1970];
+    if(self.carSessionConfirmed){
+      self.carSessionStartTs = resetNow;
+      self.lastCarClockTickTs = resetNow;
+      [ud setDouble:resetNow forKey:@"TRDCarSessionStartTs"];
+    }
   }
   [ud synchronize];
   [self refreshTrip];
@@ -3277,7 +3300,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     if(subL){
       subL.adjustsFontSizeToFitWidth = YES;
       subL.minimumScaleFactor = 0.80;
-      if(slot == 0) subL.text = @"📍 TRIP A • ทริปนี้";
+      NSString *startStr = (slot == 0) ? [self carStartClockString] : @"";
+      if(slot == 0) subL.text = startStr.length ? [NSString stringWithFormat:@"📍 TRIP A • เริ่ม %@ น.", startStr] : @"📍 TRIP A • ทริปนี้";
       else if(slot == 1) subL.text = @"⛽ TRIP B • ถังน้ำมันนี้";
       else subL.text = @"🏁 TRIP C • ระยะยาว";
       subL.accessibilityHint = (@[@"ทริปนี้ A ไป B คำนวณแยกอิสระ", @"ทริปถังน้ำมันนี้ B สะสมต่อเนื่อง", @"ทริประยะยาว C สะสมต่อเนื่อง"])[slot];
@@ -3325,7 +3349,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     }
     UILabel *htbL = (UILabel *)[hTripCard viewWithTag:713];
     if(htbL){
-      NSString *slotTitle = (slot == 0) ? @"📍 TRIP A • ทริปนี้" : (slot == 1) ? @"⛽ TRIP B • ถังน้ำมันนี้" : @"🏁 TRIP C • สะสมระยะยาว";
+      NSString *hStartStr = (slot == 0) ? [self carStartClockString] : @"";
+      NSString *slotTitle = (slot == 0) ? (hStartStr.length ? [NSString stringWithFormat:@"📍 TRIP A • เริ่ม %@ น.", hStartStr] : @"📍 TRIP A • ทริปนี้") : (slot == 1) ? @"⛽ TRIP B • ถังน้ำมันนี้" : @"🏁 TRIP C • สะสมระยะยาว";
       NSString *distFmt = (dist < 100.0) ? [NSString stringWithFormat:@"%.2f km", dist] : [NSString stringWithFormat:@"%.1f km", dist];
       NSString *fuelTag = TRDFuelShortCode(obd.selectedFuelTypeIndex);
       NSString *kmlShort = hasRealFuel
@@ -4015,7 +4040,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   UISwipeGestureRecognizer *dockSwR=[[UISwipeGestureRecognizer alloc]initWithTarget:self action:@selector(homePage)];dockSwR.direction=UISwipeGestureRecognizerDirectionRight;dockSwR.delegate=self;dockSwR.cancelsTouchesInView=NO;dockSwR.delaysTouchesBegan=NO;[self.carplayDock addGestureRecognizer:dockSwR];
   UISwipeGestureRecognizer *gridSwR=[[UISwipeGestureRecognizer alloc]initWithTarget:self action:@selector(homePage)];gridSwR.direction=UISwipeGestureRecognizerDirectionRight;gridSwR.delegate=self;gridSwR.cancelsTouchesInView=NO;gridSwR.delaysTouchesBegan=NO;[self.carplayAppGrid addGestureRecognizer:gridSwR];
   self.edgeR=[[UIScreenEdgePanGestureRecognizer alloc]initWithTarget:self action:@selector(handleEdgePan:)];self.edgeR.edges=UIRectEdgeLeft;self.edgeR.delegate=self;self.edgeR.cancelsTouchesInView=NO;self.edgeR.delaysTouchesBegan=NO;[self.view addGestureRecognizer:self.edgeR];
- self.returnTap=[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(leaveClock)];self.returnTap.enabled=NO;self.returnTap.cancelsTouchesInView=NO;self.returnTap.delegate=self;[self.view addGestureRecognizer:self.returnTap];[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(ensureActiveRunLoopHealth) name:UIApplicationDidBecomeActiveNotification object:nil];[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(ensureActiveRunLoopHealth) name:UIApplicationWillEnterForegroundNotification object:nil];[UIDevice currentDevice].batteryMonitoringEnabled=YES;UIDeviceBatteryState initBat=[UIDevice currentDevice].batteryState;self.isCarSessionActive=(initBat==UIDeviceBatteryStateCharging||initBat==UIDeviceBatteryStateFull);[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(batteryStateChanged:) name:UIDeviceBatteryStateDidChangeNotification object:nil];dlopen("/System/Library/PrivateFrameworks/BluetoothManager.framework/BluetoothManager",RTLD_LAZY);Class manager=NSClassFromString(@"BluetoothManager");if([manager respondsToSelector:@selector(sharedInstance)])self.bluetooth=[manager performSelector:@selector(sharedInstance)];dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote",RTLD_LAZY);[self update];NSUserDefaults *ud=[NSUserDefaults standardUserDefaults];BOOL skipWelcome=[ud boolForKey:@"TRDSkipNextLaunchWelcome"];BOOL sessionWelcomeShown=[ud boolForKey:@"TRDWelcomeShownForSession"];NSTimeInterval lastActive=[ud doubleForKey:@"TRDLastActiveTimestamp"];NSTimeInterval nowTs=[[NSDate date] timeIntervalSince1970];BOOL recentSession=(lastActive>0&&(nowTs-lastActive)<1800);if(skipWelcome){[ud setBool:NO forKey:@"TRDSkipNextLaunchWelcome"];[ud synchronize];self.didShowWelcome=YES;}else if((self.isCarSessionActive&&sessionWelcomeShown)||recentSession){self.didShowWelcome=YES;}if(!self.didShowWelcome){self.didShowWelcome=YES;if(self.isCarSessionActive){[ud setBool:YES forKey:@"TRDWelcomeShownForSession"];}[ud setDouble:nowTs forKey:@"TRDLastActiveTimestamp"];[ud synchronize];[self showWelcome];}
+ self.returnTap=[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(leaveClock)];self.returnTap.enabled=NO;self.returnTap.cancelsTouchesInView=NO;self.returnTap.delegate=self;[self.view addGestureRecognizer:self.returnTap];[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(ensureActiveRunLoopHealth) name:UIApplicationDidBecomeActiveNotification object:nil];[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(ensureActiveRunLoopHealth) name:UIApplicationWillEnterForegroundNotification object:nil];[UIDevice currentDevice].batteryMonitoringEnabled=YES;UIDeviceBatteryState initBat=[UIDevice currentDevice].batteryState;self.isCarSessionActive=(initBat==UIDeviceBatteryStateCharging||initBat==UIDeviceBatteryStateFull);{NSUserDefaults *initUd=[NSUserDefaults standardUserDefaults];NSTimeInterval bootNow=[[NSDate date] timeIntervalSince1970];if(self.isCarSessionActive){self.powerOnCandidateTs=bootNow;BOOL savedConf=[initUd boolForKey:@"TRDCarSessionConfirmed"];NSTimeInterval savedStart=[initUd doubleForKey:@"TRDCarSessionStartTs"];NSTimeInterval savedAct=[initUd doubleForKey:@"TRDLastActiveTimestamp"];if(savedConf && savedStart>0 && savedAct>0 && (bootNow-savedAct)<1800.0){self.carSessionConfirmed=YES;self.carSessionStartTs=savedStart;self.lastCarClockTickTs=bootNow;if(self.trip && (bootNow-savedStart)>self.trip.seconds)self.trip.seconds=(bootNow-savedStart);}}}[[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(batteryStateChanged:) name:UIDeviceBatteryStateDidChangeNotification object:nil];dlopen("/System/Library/PrivateFrameworks/BluetoothManager.framework/BluetoothManager",RTLD_LAZY);Class manager=NSClassFromString(@"BluetoothManager");if([manager respondsToSelector:@selector(sharedInstance)])self.bluetooth=[manager performSelector:@selector(sharedInstance)];dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote",RTLD_LAZY);[self update];NSUserDefaults *ud=[NSUserDefaults standardUserDefaults];BOOL skipWelcome=[ud boolForKey:@"TRDSkipNextLaunchWelcome"];BOOL sessionWelcomeShown=[ud boolForKey:@"TRDWelcomeShownForSession"];NSTimeInterval lastActive=[ud doubleForKey:@"TRDLastActiveTimestamp"];NSTimeInterval nowTs=[[NSDate date] timeIntervalSince1970];BOOL recentSession=(lastActive>0&&(nowTs-lastActive)<1800);if(skipWelcome){[ud setBool:NO forKey:@"TRDSkipNextLaunchWelcome"];[ud synchronize];self.didShowWelcome=YES;}else if((self.isCarSessionActive&&sessionWelcomeShown)||recentSession){self.didShowWelcome=YES;}if(!self.didShowWelcome){self.didShowWelcome=YES;if(self.isCarSessionActive){[ud setBool:YES forKey:@"TRDWelcomeShownForSession"];}[ud setDouble:nowTs forKey:@"TRDLastActiveTimestamp"];[ud synchronize];[self showWelcome];}
   // Do NOT claim MPRemoteCommandCenter / NowPlaying at launch when audioNINJA/YouTube owns Bluetooth AVRCP!
   // Only claim remote control when CarDash's own radioPlayer (Offline/Radio) is actively playing.
   [self setCarDashRemoteControlEnabled:NO];
@@ -6190,6 +6215,36 @@ static NSUInteger gTRDUpdateTicks=0;
   TRDOBDClient *hObd=[TRDOBDClient sharedClient];
   double gpsKmh=(self.fix && self.fix.speed>=0)?(self.fix.speed*3.6):0.0;
   double hSpd=(hObd.isConnected && hObd.obdInitialized)?MAX(0.0,hObd.currentSpeedKmh):gpsKmh;
+  {
+   NSTimeInterval tickNow = [[NSDate date] timeIntervalSince1970];
+   BOOL obdLive = (hObd.isConnected && hObd.obdInitialized);
+   if(!self.carSessionConfirmed && (obdLive || hSpd >= 2.5 || (self.trip && self.trip.meters >= 15.0))){
+    self.carSessionConfirmed = YES;
+    NSTimeInterval cand = (self.powerOnCandidateTs > 0 && (tickNow - self.powerOnCandidateTs) >= 0 && (tickNow - self.powerOnCandidateTs) <= 1200.0)
+     ? self.powerOnCandidateTs : tickNow;
+    self.carSessionStartTs = cand;
+    self.lastCarClockTickTs = tickNow;
+    if(self.trip && (tickNow - cand) > self.trip.seconds){
+     self.trip.seconds = (tickNow - cand);
+    }
+    NSUserDefaults *cud = [NSUserDefaults standardUserDefaults];
+    [cud setDouble:self.carSessionStartTs forKey:@"TRDCarSessionStartTs"];
+    [cud setBool:YES forKey:@"TRDCarSessionConfirmed"];
+   } else if(self.carSessionConfirmed && self.trip && !self.trip.manuallyPaused && (self.isCarSessionActive || obdLive || hSpd >= 2.0)){
+    if(self.lastCarClockTickTs > 0){
+     double dtClock = tickNow - self.lastCarClockTickTs;
+     if(dtClock > 0 && dtClock <= 7200.0){
+      self.trip.seconds += dtClock;
+     }
+    }
+    self.lastCarClockTickTs = tickNow;
+    if(self.ticks % 10 == 0){
+     [[NSUserDefaults standardUserDefaults] setDouble:tickNow forKey:@"TRDLastActiveTimestamp"];
+    }
+   } else {
+    self.lastCarClockTickTs = 0;
+   }
+  }
   [hObd evaluateAutoDoorLockForSpeed:(CGFloat)MAX(hSpd, gpsKmh)];
   NSString *hGear=hObd.currentGear.length?hObd.currentGear:(hSpd>=1.0?@"D":@"P");
   double hSoc=(hObd.hybridBatterySOC>0.5)?hObd.hybridBatterySOC:72.0;
@@ -6348,6 +6403,7 @@ static NSUInteger gTRDUpdateTicks=0;
    @"trip":hTrip,
    @"tripKmNum":@(hTripKm),
    @"tripSec":@(self.trip.seconds),
+   @"startClock":[self carStartClockString],
    @"lat":@(curLat),
    @"lon":@(curLon),
    @"weather":hWeather,
@@ -7363,13 +7419,18 @@ static NSUInteger gTRDUpdateTicks=0;
     [card addSubview:heroBox];
 
     CGFloat hColW=(cardW-40)/3;
+    NSString *sumDurStr = (min >= 60)
+      ? ((min % 60 > 0) ? [NSString stringWithFormat:@"%ldh %02ldm", min / 60, min % 60] : [NSString stringWithFormat:@"%ld hr", min / 60])
+      : [NSString stringWithFormat:@"%ld min", min];
+    NSString *sumStartClk = [self carStartClockString];
+    NSString *sumTimeSub = sumStartClk.length ? [NSString stringWithFormat:@"เริ่มสตาร์ท %@ น.", sumStartClk] : @"เวลารวมตั้งแต่สตาร์ทรถ";
     NSArray *hTitles = @[@"TOTAL DISTANCE", @"DRIVING TIME", @"REAL FUEL COST"];
     NSArray *hVals = @[
       [NSString stringWithFormat:@"%.2f km", km],
-      [NSString stringWithFormat:@"%ld min", min],
+      sumDurStr,
       [NSString stringWithFormat:@"฿ %.2f", fuelCost]
     ];
-    NSArray *hSubs = @[@"ระยะทางรวมรอบนี้", @"เวลาในการขับขี่", obd.isConnected ? @"ค่าน้ำมันจริง (MAF)" : @"ค่าน้ำมันคำนวณจริง (GPS)"];
+    NSArray *hSubs = @[@"ระยะทางรวมรอบนี้", sumTimeSub, obd.isConnected ? @"ค่าน้ำมันจริง (MAF)" : @"ค่าน้ำมันคำนวณจริง (GPS)"];
     NSArray *hColors = @[
       [UIColor whiteColor],
       [UIColor colorWithRed:0.22 green:0.74 blue:0.97 alpha:1.0],
@@ -7814,15 +7875,20 @@ static NSUInteger gTRDUpdateTicks=0;
     return;
    }
    // Confirmed unplug: immediately stop background GPS/BLE & idleTimerDisabled, clean caches safely, show trip summary
-   if(strongSelf.trip.meters >= 100.0){
+   if(strongSelf.trip.meters >= 100.0 || (strongSelf.carSessionConfirmed && strongSelf.trip.seconds >= 60.0)){
     [strongSelf syncTripSlotsDelta:YES];
     NSMutableDictionary *liveSnap=[[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/hud-live.plist"] mutableCopy]?:[NSMutableDictionary dictionary];
     liveSnap[@"tripSec"]=@(strongSelf.trip.seconds);
     liveSnap[@"tripKmNum"]=@(strongSelf.trip.meters/1000.0);
+    NSString *sClk = [strongSelf carStartClockString];
+    if(sClk.length) liveSnap[@"startClock"] = sClk;
     [liveSnap writeToFile:@"/var/mobile/codex-car/hud-live.plist" atomically:YES];
     notify_post("com.codex.trd.telegram.park");
    }
    strongSelf.isCarSessionActive=NO;
+   strongSelf.carSessionConfirmed=NO;
+   strongSelf.powerOnCandidateTs=0;
+   strongSelf.lastCarClockTickTs=0;
    [UIApplication sharedApplication].idleTimerDisabled=NO;
    if([strongSelf.gps respondsToSelector:@selector(setAllowsBackgroundLocationUpdates:)])strongSelf.gps.allowsBackgroundLocationUpdates=NO;
    [strongSelf.gps stopUpdatingLocation];
@@ -7830,6 +7896,7 @@ static NSUInteger gTRDUpdateTicks=0;
    NSUserDefaults *ud=[NSUserDefaults standardUserDefaults];
    [ud setBool:NO forKey:@"TRDWelcomeShownForSession"];
    [ud setBool:NO forKey:@"TRDSkipNextLaunchWelcome"];
+   [ud setBool:NO forKey:@"TRDCarSessionConfirmed"];
    [ud setDouble:0 forKey:@"TRDLastActiveTimestamp"];
    [ud synchronize];
    [[NSURLCache sharedURLCache] removeAllCachedResponses];
@@ -7868,6 +7935,20 @@ static NSUInteger gTRDUpdateTicks=0;
    self.tripSummaryCard=nil;
   }
   self.trip=[TRDTrip new];
+  NSTimeInterval pNow = [[NSDate date] timeIntervalSince1970];
+  self.powerOnCandidateTs = pNow;
+  TRDOBDClient *pObd = [TRDOBDClient sharedClient];
+  if(pObd.isConnected && pObd.obdInitialized){
+   self.carSessionConfirmed = YES;
+   self.carSessionStartTs = pNow;
+   self.lastCarClockTickTs = pNow;
+  } else {
+   self.carSessionConfirmed = NO;
+   self.carSessionStartTs = 0;
+   self.lastCarClockTickTs = 0;
+  }
+  [ud setDouble:self.carSessionStartTs forKey:@"TRDCarSessionStartTs"];
+  [ud setBool:self.carSessionConfirmed forKey:@"TRDCarSessionConfirmed"];
   [self saveTrip];
   [[TRDOBDClient sharedClient] resetTripFuel];
   self.lastSlotMeters = 0.0;
