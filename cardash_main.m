@@ -12075,9 +12075,9 @@ static CGFloat gTRDCacheSavedY = -1.0;
     if(![ecoS.text isEqualToString:t]) ecoS.text = t;
    }
    if(ecoD){
-    NSString *thrState = (obd.engineRPM > 1850) ? @"เร่งแรง (PWR)" : (obd.engineRPM > 100) ? @"ขับปกติ (Hybrid)" : @"ไฟฟ้าเงียบ (EV)";
-    NSString *regState = (obd.hvPackCurrent < -0.5) ? [NSString stringWithFormat:@"ชาร์จคืน %.1f kW", obd.regenBrakingPowerKW] : @"พร้อมปั่นไฟชะลอ";
-    NSString *t = [NSString stringWithFormat:@"• HYBRID: %@\n• THROTTLE: %@\n• REGEN: %@\n• TAP TO SWITCH ▸", obd.isConnected ? @"LIVE OBD2" : @"STANDBY", thrState, regState];
+    NSString *thrState = (obd.engineRPM > 1850) ? @"POWER BOOST" : (obd.engineRPM > 100) ? @"HYBRID ECO" : @"EV SILENT";
+    NSString *regState = (obd.hvPackCurrent < -0.5) ? [NSString stringWithFormat:@"CHARGING %.1f kW", obd.regenBrakingPowerKW] : @"READY";
+    NSString *t = [NSString stringWithFormat:@"• HYBRID: %@\n• DRIVE: %@\n• REGEN: %@\n• TAP TO SWITCH ▸", obd.isConnected ? @"OBD2 LIVE" : @"STANDBY", thrState, regState];
     if(![ecoD.text isEqualToString:t]){
      NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
      ps.lineSpacing = 9.0;
@@ -12090,11 +12090,11 @@ static CGFloat gTRDCacheSavedY = -1.0;
    }
   } else if(wMode == 1){
    double ramNow = TRDCurrentRAMMegabytes();
-   NSString *a7State = [NSString stringWithFormat:@"ปกติ • %.0fMB", ramNow > 1.0 ? ramNow : 52.0];
+   NSString *a7State = [NSString stringWithFormat:@"NORMAL • %.0fMB", ramNow > 1.0 ? ramNow : 52.0];
    if([[NSProcessInfo processInfo] respondsToSelector:@selector(thermalState)]){
     NSProcessInfoThermalState ts = [[NSProcessInfo processInfo] thermalState];
-    if(ts >= NSProcessInfoThermalStateSerious) a7State = [NSString stringWithFormat:@"🔥 ร้อน • %.0fMB", ramNow];
-    else if(ts == NSProcessInfoThermalStateFair) a7State = [NSString stringWithFormat:@"🌤️ อุ่น • %.0fMB", ramNow];
+    if(ts >= NSProcessInfoThermalStateSerious) a7State = [NSString stringWithFormat:@"🔥 HOT • %.0fMB", ramNow];
+    else if(ts == NSProcessInfoThermalStateFair) a7State = [NSString stringWithFormat:@"🌤️ WARM • %.0fMB", ramNow];
    }
    if(ecoH){
     ecoH.textColor = [UIColor colorWithRed:0.25 green:0.92 blue:1.0 alpha:1];
