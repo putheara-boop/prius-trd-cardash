@@ -3424,6 +3424,7 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property UIButton *hybridSocCard;
 @property TRDHybridEcoBar *hybridEcoBar;
 -(void)openHybridDiagnosticsMenu;
+-(void)sendHVHealthReportToTelegram;
 -(void)openDTCScannerMenu;
 -(void)openReverseBeepMenu;
 -(void)openMobileCompanionMenu;
@@ -12408,6 +12409,9 @@ static CGFloat gTRDCacheSavedY = -1.0;
  [m addAction:[TRDSettingAction actionWithTitle:@"🔕 ตั้งเสียงถอยหลังเรือนไมล์ (ติ๊ดเดียว / ต่อเนื่อง)" style:0 handler:^(TRDSettingAction *a){
   [self openReverseBeepMenu];
  }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"📲 ส่งรายงานวิเคราะห์แบต HV 14 บล็อกเข้า Telegram" style:0 handler:^(TRDSettingAction *a){
+  [self sendHVHealthReportToTelegram];
+ }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"📈 ดูประวัติความร้อน & สุขภาพแบตสะสมบนเครื่อง" style:0 handler:^(TRDSettingAction *a){
   [self openHVThermalHistoryMenu];
  }]];
@@ -12436,10 +12440,105 @@ static CGFloat gTRDCacheSavedY = -1.0;
    [m addAction:[TRDSettingAction actionWithTitle:row style:0 handler:^(TRDSettingAction *a){}]];
   }
  }
+ [m addAction:[TRDSettingAction actionWithTitle:@"📲 ส่งประวัติ & วิเคราะห์สุขภาพแบตเข้า Telegram" style:0 handler:^(TRDSettingAction *a){
+  [self sendHVHealthReportToTelegram];
+ }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"↩️ กลับหน้าข้อมูลระบบไฮบริด" style:0 handler:^(TRDSettingAction *a){
   [self openHybridDiagnosticsMenu];
  }]];
  [self presentSettingsMenu:m];
+}
+
+-(void)sendHVHealthReportToTelegram{
+ NSDictionary *cfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/telegram-config.plist"];
+ NSString *token = [cfg[@"token"] isKindOfClass:[NSString class]] ? cfg[@"token"] : @"";
+ NSString *chatId = [cfg[@"chatId"] isKindOfClass:[NSString class]] ? cfg[@"chatId"] : @"";
+ if(!token.length || !chatId.length){
+  [self showVoiceToast:@"⚠️ ยังไม่ได้ตั้งค่า Telegram (เปิดบอท @cardash_monitor_bot แล้วกด Start 1 ครั้ง)" color:[UIColor colorWithRed:1.0 green:0.75 blue:0.25 alpha:1.0] autoHide:3.5];
+  return;
+ }
+ TRDOBDClient *obd = [TRDOBDClient sharedClient];
+ NSArray *blocks = obd.hvBlockVoltages;
+ double liveDV = (obd.hvBlockMaxV > 5.0) ? (obd.hvBlockMaxV - obd.hvBlockMinV) : 0.0;
+ NSInteger minIdx = -1, maxIdx = -1;
+ double minV = 999.0, maxV = 0.0;
+ if(blocks.count == 14){
+  for(NSInteger i=0; i<14; i++){
+   double v = [blocks[i] doubleValue];
+   if(v > 1.0){
+    if(v < minV){ minV = v; minIdx = i + 1; }
+    if(v > maxV){ maxV = v; maxIdx = i + 1; }
+   }
+  }
+  if(maxV > minV && minV < 999.0) liveDV = maxV - minV;
+ }
+ NSString *grade = @"รอเชื่อมต่อ OBD2 (vLinker MC+)";
+ if(obd.isConnected){
+  if(blocks.count == 14 && maxV > 5.0){
+   if(liveDV <= 0.15 && obd.hvBatteryTempC < 38.0) grade = @"A+ ปกติดีเยี่ยม (เซลล์สมดุลมาก)";
+   else if(liveDV <= 0.25 && obd.hvBatteryTempC < 41.0) grade = @"A ปกติ (ใช้งานได้ดี)";
+   else if(liveDV <= 0.40) grade = @"B ควรเฝ้าระวัง (เริ่มมีความต่างแรงดัน)";
+   else grade = [NSString stringWithFormat:@"⚠️ ควรเช็กเซลล์แบต (บล็อก #%ld อ่อนสุด)", (long)MAX(1, minIdx)];
+  }else{
+   grade = (obd.hvBatteryTempC >= 40.0) ? @"⚠️ แบตร้อนสูง ควรเร่งพัดลม" : @"กำลังอ่านค่า 14 บล็อก (PID 2181)";
+  }
+ }
+ NSDateFormatter *df = [[NSDateFormatter alloc] init];
+ df.dateFormat = @"dd/MM/yyyy HH:mm";
+ NSString *nowStr = [df stringFromDate:[NSDate date]] ?: @"";
+ NSString *fanTag = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"L%ld", (long)obd.activeHVFanCommanded] : @"AUTO";
+ NSMutableString *txt = [NSMutableString stringWithFormat:
+  @"🔋 รายงานวิเคราะห์แบตไฮบริด PRIUS (14 Blocks)\n"
+  "📅 %@ • เกรด: %@\n\n"
+  "📊 ค่าสดระบบไฮบริด:\n"
+  "• SOC: %.1f%% | PACK: %.1f V | LOAD: %+.2f A\n"
+  "• ΔV: %.2f V | อุณหภูมิ HV: %.1f°C (ลมดูด %.1f°C • พัดลม %@)\n"
+  "• เครื่องยนต์: ECT %.0f°C • INV %.0f°C • แบต 12V: %.2fV\n"
+  "• สูงสุดรอบนี้: แบต %.1f°C • ΔV %.2fV\n",
+  nowStr, grade,
+  obd.hybridBatterySOC, obd.hvPackVoltage, obd.hvPackCurrent,
+  liveDV, obd.hvBatteryTempC, obd.hvIntakeTempC, fanTag,
+  obd.coolantTempC, obd.inverterTempC, obd.auxBatteryVoltage,
+  MAX(obd.hvBatteryTempC, obd.sessionPeakHVTempC), obd.sessionPeakDeltaV];
+ if(blocks.count == 14 && maxV > 5.0){
+  [txt appendFormat:@"\n🔬 แรงดันรายบล็อก (แข็งสุด B%02ld %.2fV / อ่อนสุด B%02ld %.2fV):\n",
+   (long)maxIdx, maxV, (long)minIdx, minV];
+  for(NSInteger i=0; i<14; i+=2){
+   [txt appendFormat:@"B%02ld: %.2fV  |  B%02ld: %.2fV\n",
+    (long)(i+1), [blocks[i] doubleValue], (long)(i+2), [blocks[i+1] doubleValue]];
+  }
+ }else{
+  [txt appendString:@"\n🔬 แรงดัน 14 บล็อก: ยังไม่มีข้อมูลสด (เสียบ vLinker MC+ และบิด READY เพื่ออ่านครบ 14 บล็อก)\n"];
+ }
+ NSArray *logs = [obd savedHVThermalHealthLogs];
+ [txt appendFormat:@"\n📈 ประวัติเตือนความร้อน/ΔV สะสม: %lu รายการ", (unsigned long)logs.count];
+ if(logs.count > 0){
+  [txt appendString:@"\n"];
+  NSUInteger lim = MIN((NSUInteger)3, logs.count);
+  for(NSUInteger i=0; i<lim; i++){
+   NSDictionary *d = logs[i];
+   [txt appendFormat:@"• %@ | %.1f°C | ΔV %.2fV | Fan L%@\n", d[@"at"]?:@"-", [d[@"hvC"] doubleValue], [d[@"dv"] doubleValue], d[@"fan"]?:@0];
+  }
+ }
+
+ [self showVoiceToast:@"📲 กำลังส่งรายงานวิเคราะห์แบต HV เข้า Telegram..." color:[UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1.0] autoHide:2.2];
+ NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"https://api.telegram.org/bot%@/sendMessage", token]];
+ NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u];
+ req.HTTPMethod = @"POST";
+ req.timeoutInterval = 12.0;
+ [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+ req.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"chat_id": chatId, @"text": txt} options:0 error:nil];
+ __weak typeof(self) weakSelf = self;
+ [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
+  NSInteger code = [(NSHTTPURLResponse *)resp statusCode];
+  dispatch_async(dispatch_get_main_queue(), ^{
+   if(!err && code >= 200 && code < 300){
+    [weakSelf showVoiceToast:@"✅ ส่งรายงานวิเคราะห์แบต HV 14 บล็อกเข้า Telegram เรียบร้อย!" color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.2];
+   }else{
+    [weakSelf showVoiceToast:@"⚠️ ส่ง Telegram ไม่สำเร็จ (เช็กอินเทอร์เน็ต/ฮอตสปอต)" color:[UIColor colorWithRed:1.0 green:0.42 blue:0.42 alpha:1.0] autoHide:3.2];
+   }
+  });
+ }] resume];
 }
 
 -(void)openDTCScannerMenu{
@@ -12999,6 +13098,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
  if([url.host isEqualToString:@"obd"])[v openFuelPriceSettings];
  if([url.host isEqualToString:@"brake"])[v openBrakeDiagnosticsMenu];
  if([url.host isEqualToString:@"hybrid"])[v openHybridDiagnosticsMenu];
+ if([url.host isEqualToString:@"hvtelegram"])[v sendHVHealthReportToTelegram];
  if([url.host isEqualToString:@"dtc"])[v openDTCScannerMenu];
  if([url.host isEqualToString:@"beep"])[v openReverseBeepMenu];
  if([url.host isEqualToString:@"mobile"])[v openMobileCompanionMenu];
