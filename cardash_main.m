@@ -5795,41 +5795,41 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveRightCard.backgroundColor = drvPodBg;
     TRDApplyGlassRim(self.driveRightCard);
 
-    // Right Card 1: Clock & Date (Reserve right 68pt clearance so floating mic NEVER overlaps text!)
+    // Right Card 1: Centered Large Digital Clock & English Calendar
     self.driveClockCard.hidden = NO;
     self.driveClockCard.frame = CGRectMake(rightX + 10, topY + 10, rightW - 20, 96);
     self.driveClockCard.backgroundColor = drvInnerBg;
     self.driveClockCard.layer.cornerRadius = 13;
     self.driveClockCard.layer.borderWidth = 0.85;
     self.driveClockCard.layer.borderColor = drvInnerBorder;
-    CGFloat clkAvailW = (rightW - 20) - 78.0;
+    CGFloat clkW = (rightW - 20) - 16.0;
     UILabel *cBig = (UILabel *)[self.driveClockCard viewWithTag:801];
     if (!cBig) {
-      cBig = [[UILabel alloc] initWithFrame:CGRectMake(14, 10, clkAvailW, 48)];
+      cBig = [[UILabel alloc] initWithFrame:CGRectMake(8, 6, clkW, 58)];
       cBig.tag = 801;
-      cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44];
+      cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:56] ?: [UIFont boldSystemFontOfSize:56];
       cBig.textColor = [UIColor whiteColor];
-      cBig.textAlignment = NSTextAlignmentLeft;
+      cBig.textAlignment = NSTextAlignmentCenter;
       [self.driveClockCard addSubview:cBig];
-      UILabel *cSub = [[UILabel alloc] initWithFrame:CGRectMake(14, 62, clkAvailW, 24)];
+      UILabel *cSub = [[UILabel alloc] initWithFrame:CGRectMake(8, 66, clkW, 24)];
       cSub.tag = 802;
-      cSub.font = [UIFont boldSystemFontOfSize:13.5];
+      cSub.font = [UIFont boldSystemFontOfSize:14.0];
       cSub.adjustsFontSizeToFitWidth = YES;
-      cSub.minimumScaleFactor = 0.85;
-      cSub.textColor = [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1];
-      cSub.textAlignment = NSTextAlignmentLeft;
-      cSub.text = @"📅 พร้อมขับขี่";
+      cSub.minimumScaleFactor = 0.80;
+      cSub.textColor = [UIColor colorWithRed:0.62 green:0.93 blue:1.0 alpha:1];
+      cSub.textAlignment = NSTextAlignmentCenter;
+      cSub.text = @"READY";
       [self.driveClockCard addSubview:cSub];
     }
-    cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44];
-    cBig.textAlignment = NSTextAlignmentLeft;
-    cBig.frame = CGRectMake(14, 10, clkAvailW, 48);
+    cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:56] ?: [UIFont boldSystemFontOfSize:56];
+    cBig.textAlignment = NSTextAlignmentCenter;
+    cBig.frame = CGRectMake(8, 6, clkW, 58);
     cBig.text = [self.clockFormat stringFromDate:[NSDate date]];
     UILabel *cSub = (UILabel *)[self.driveClockCard viewWithTag:802];
     if (cSub) {
-      cSub.frame = CGRectMake(14, 62, clkAvailW, 24);
-      cSub.font = [UIFont boldSystemFontOfSize:13.5];
-      cSub.textAlignment = NSTextAlignmentLeft;
+      cSub.frame = CGRectMake(8, 66, clkW, 24);
+      cSub.font = [UIFont boldSystemFontOfSize:14.0];
+      cSub.textAlignment = NSTextAlignmentCenter;
     }
 
     // Right Card 2: Hybrid Traction Battery
@@ -12284,18 +12284,18 @@ static CGFloat gTRDCacheSavedY = -1.0;
   }
  }
 
- // Drive Mode Clock Card: Show Thai Date + System status (no mic overlap, no ECT/INV duplication!)
+ // Drive Mode Clock Card: Show clean centered English Date + System status
  if(self.driveClockCard){
   UILabel *cSub = (UILabel *)[self.driveClockCard viewWithTag:802];
-  static NSDateFormatter *sThaiDateFmt = nil;
+  static NSDateFormatter *sEngDateFmt = nil;
   static dispatch_once_t dtOnce;
   dispatch_once(&dtOnce, ^{
-   sThaiDateFmt = [[NSDateFormatter alloc] init];
-   sThaiDateFmt.locale = [NSLocale localeWithLocaleIdentifier:@"th_TH"];
-   sThaiDateFmt.dateFormat = @"E d MMM";
+   sEngDateFmt = [[NSDateFormatter alloc] init];
+   sEngDateFmt.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+   sEngDateFmt.dateFormat = @"EEE, d MMM";
   });
-  NSString *dStr = [sThaiDateFmt stringFromDate:[NSDate date]] ?: @"";
-  NSString *t = [NSString stringWithFormat:@"📅 %@ • %@", dStr, obd.isConnected ? @"OBD LIVE" : @"READY"];
+  NSString *dStr = [[sEngDateFmt stringFromDate:[NSDate date]] ?: @"" uppercaseString];
+  NSString *t = [NSString stringWithFormat:@"%@  •  %@", dStr, obd.isConnected ? @"OBD LIVE" : @"READY"];
   if(cSub && ![cSub.text isEqualToString:t]) cSub.text = t;
  }
  if(self.driveBatteryCard){
