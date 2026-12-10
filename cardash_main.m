@@ -6612,6 +6612,26 @@ static NSUInteger gTRDUpdateTicks=0;
   self.artworkLen=newLen;self.artworkSig=newSig;self.artworkData=nil;UIImage *image=nil;
   if(data.length){CGImageSourceRef source=CGImageSourceCreateWithData((__bridge CFDataRef)data,(__bridge CFDictionaryRef)@{(__bridge NSString *)kCGImageSourceShouldCache:@NO});
    if(source){NSDictionary *options=@{(__bridge NSString *)kCGImageSourceCreateThumbnailFromImageAlways:@YES,(__bridge NSString *)kCGImageSourceThumbnailMaxPixelSize:@256,(__bridge NSString *)kCGImageSourceCreateThumbnailWithTransform:@YES};CGImageRef thumb=CGImageSourceCreateThumbnailAtIndex(source,0,(__bridge CFDictionaryRef)options);if(thumb){image=[UIImage imageWithCGImage:thumb];CGImageRelease(thumb);self.artworkDecodes++;}CFRelease(source);}}
+  if(image && image.size.width > image.size.height * 1.12f && image.size.height >= 16.0f){
+   CGSize sz = image.size;
+   CGFloat box = 256.0f;
+   UIGraphicsBeginImageContextWithOptions(CGSizeMake(18, 18), YES, 1.0);
+   CGFloat sc = MAX(18.0f / sz.width, 18.0f / sz.height);
+   [image drawInRect:CGRectMake((18.0f - sz.width * sc) * 0.5f, (18.0f - sz.height * sc) * 0.5f, sz.width * sc, sz.height * sc)];
+   UIImage *tinyBg = UIGraphicsGetImageFromCurrentImageContext();
+   UIGraphicsEndImageContext();
+   UIGraphicsBeginImageContextWithOptions(CGSizeMake(box, box), YES, 1.0);
+   CGContextRef c = UIGraphicsGetCurrentContext();
+   if(tinyBg){ CGContextSetInterpolationQuality(c, kCGInterpolationHigh); [tinyBg drawInRect:CGRectMake(0, 0, box, box)]; }
+   [[UIColor colorWithWhite:0.04f alpha:0.64f] setFill];
+   CGContextFillRect(c, CGRectMake(0, 0, box, box));
+   CGFloat fitH = roundf(box * (sz.height / sz.width));
+   CGFloat fitY = roundf((box - fitH) * 0.5f);
+   [image drawInRect:CGRectMake(0, fitY, box, fitH)];
+   UIImage *sq = UIGraphicsGetImageFromCurrentImageContext();
+   UIGraphicsEndImageContext();
+   if(sq) image = sq;
+  }
   self.artwork.image=image;
  }
  self.artPlaceholder.hidden=self.focused||self.artwork.image!=nil;

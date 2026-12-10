@@ -1762,6 +1762,102 @@ static NSString *TRDNormalizeYouTubeArtworkURL(NSString *urlString){
  return urlString;
 }
 
+static BOOL TRDBorderRowUniform(const UInt8 *px, size_t W, size_t y, size_t x0, size_t x1, const UInt8 *ref){
+ const UInt8 *row = px + y * W * 4;
+ for(size_t x = x0; x < x1; x++){
+  const UInt8 *p = row + x * 4;
+  if(abs((int)p[0] - (int)ref[0]) > 18 || abs((int)p[1] - (int)ref[1]) > 18 || abs((int)p[2] - (int)ref[2]) > 18) return NO;
+ }
+ return YES;
+}
+
+static BOOL TRDBorderColUniform(const UInt8 *px, size_t W, size_t x, size_t y0, size_t y1, const UInt8 *ref){
+ for(size_t y = y0; y < y1; y++){
+  const UInt8 *p = px + (y * W + x) * 4;
+  if(abs((int)p[0] - (int)ref[0]) > 18 || abs((int)p[1] - (int)ref[1]) > 18 || abs((int)p[2] - (int)ref[2]) > 18) return NO;
+ }
+ return YES;
+}
+
+// Peels ONLY uniform solid letterbox/pillarbox bars (never chops real artwork/text!),
+// then fits widescreen 16:9 covers full-width onto a sleek 360x360 square with soft ambient backdrop.
+static UIImage *TRDPrepareFullUncroppedArtwork(UIImage *image){
+ CGImageRef cg = image.CGImage;
+ if(!cg) return image;
+ size_t W = CGImageGetWidth(cg), H = CGImageGetHeight(cg);
+ if(W < 48 || H < 48) return image;
+
+ UIImage *trimmed = image;
+ NSUInteger bpr = W * 4;
+ UInt8 *px = (UInt8 *)malloc(bpr * H);
+ if(px){
+  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+  CGContextRef ctx = CGBitmapContextCreate(px, W, H, 8, bpr, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+  CGColorSpaceRelease(cs);
+  if(ctx){
+   CGContextDrawImage(ctx, CGRectMake(0, 0, W, H), cg);
+   CGContextRelease(ctx);
+   size_t top = 0, bottom = H, left = 0, right = W;
+   for(int pass = 0; pass < 3; pass++){
+    const UInt8 *ref = px + (top * W + left) * 4;
+    size_t ot = top, ob = bottom, ol = left, orr = right;
+    while(top < bottom - 1 && TRDBorderRowUniform(px, W, top, left, right, ref)) top++;
+    while(bottom > top + 1 && TRDBorderRowUniform(px, W, bottom - 1, left, right, ref)) bottom--;
+    while(left < right - 1 && TRDBorderColUniform(px, W, left, top, bottom, ref)) left++;
+    while(right > left + 1 && TRDBorderColUniform(px, W, right - 1, top, bottom, ref)) right--;
+    if(top == ot && bottom == ob && left == ol && orr == right) break;
+    size_t cw = right - left, ch = bottom - top;
+    if(cw < 48 || ch < 48 || cw * 2 < W || ch * 2 < H){
+     top = ot; bottom = ob; left = ol; right = orr;
+     break;
+    }
+   }
+   size_t cw = right - left, ch = bottom - top;
+   if(cw < W || ch < H){
+    CGImageRef sub = CGImageCreateWithImageInRect(cg, CGRectMake((CGFloat)left, (CGFloat)top, (CGFloat)cw, (CGFloat)ch));
+    if(sub){
+     trimmed = [UIImage imageWithCGImage:sub scale:1.0 orientation:image.imageOrientation] ?: image;
+     CGImageRelease(sub);
+    }
+   }
+  }
+  free(px);
+ }
+
+ CGSize sz = trimmed.size;
+ if(sz.width <= sz.height * 1.12f || sz.height < 1.0f){
+  return trimmed;
+ }
+
+ // Widescreen 16:9 MV / Lyric cover: keep 100% full width uncropped on a 360x360 square with soft darkened ambient backdrop
+ CGFloat box = 360.0f;
+ UIGraphicsBeginImageContextWithOptions(CGSizeMake(20, 20), YES, 1.0);
+ CGFloat bgFillScale = MAX(20.0f / sz.width, 20.0f / sz.height);
+ CGFloat bgW = sz.width * bgFillScale, bgH = sz.height * bgFillScale;
+ [trimmed drawInRect:CGRectMake((20.0f - bgW) * 0.5f, (20.0f - bgH) * 0.5f, bgW, bgH)];
+ UIImage *tinyBlur = UIGraphicsGetImageFromCurrentImageContext();
+ UIGraphicsEndImageContext();
+
+ UIGraphicsBeginImageContextWithOptions(CGSizeMake(box, box), YES, 1.0);
+ CGContextRef c = UIGraphicsGetCurrentContext();
+ if(tinyBlur){
+  CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
+  [tinyBlur drawInRect:CGRectMake(0, 0, box, box)];
+ }
+ [[UIColor colorWithWhite:0.04f alpha:0.64f] setFill];
+ CGContextFillRect(c, CGRectMake(0, 0, box, box));
+
+ CGFloat fitH = roundf(box * (sz.height / sz.width));
+ CGFloat fitY = roundf((box - fitH) * 0.5f);
+ [trimmed drawInRect:CGRectMake(0, fitY, box, fitH)];
+ [[UIColor colorWithWhite:1.0f alpha:0.14f] setStroke];
+ CGContextSetLineWidth(c, 1.0f);
+ CGContextStrokeRect(c, CGRectMake(0.5f, fitY + 0.5f, box - 1.0f, fitH - 1.0f));
+ UIImage *fullSq = UIGraphicsGetImageFromCurrentImageContext();
+ UIGraphicsEndImageContext();
+ return fullSq ?: trimmed;
+}
+
 static NSString *(*orig_LTYouTube_highResThumbnailURL)(id, SEL, NSString *) = NULL;
 static NSString *Hook_LTYouTube_highResThumbnailURL(id self, SEL _cmd, NSString *urlString){
  return TRDNormalizeYouTubeArtworkURL(urlString);
@@ -1770,7 +1866,46 @@ static NSString *Hook_LTYouTube_highResThumbnailURL(id self, SEL _cmd, NSString 
 static void (*orig_LTYouTube_loadImageWithURL)(id, SEL, NSString *, void (^)(UIImage *)) = NULL;
 static void Hook_LTYouTube_loadImageWithURL(id self, SEL _cmd, NSString *urlString, void (^completion)(UIImage *)){
  NSString *cleanURL = TRDNormalizeYouTubeArtworkURL(urlString);
- if(orig_LTYouTube_loadImageWithURL) orig_LTYouTube_loadImageWithURL(self, _cmd, cleanURL, completion);
+ if(!cleanURL.length){
+  if(completion) completion(nil);
+  return;
+ }
+ NSString *cacheKey = [cleanURL stringByAppendingString:@"#fullv2"];
+ NSCache *memCache = nil;
+ @try { memCache = [self valueForKey:@"imageCache"]; } @catch(NSException *e) {}
+ UIImage *cached = [memCache isKindOfClass:[NSCache class]] ? [memCache objectForKey:cacheKey] : nil;
+ if(cached){
+  if(completion) completion(cached);
+  return;
+ }
+ NSString *diskPath = nil;
+ if([self respondsToSelector:@selector(diskCachePathForURL:)]){
+  diskPath = ((NSString *(*)(id, SEL, NSString *))objc_msgSend)(self, @selector(diskCachePathForURL:), cacheKey);
+ }
+ if(diskPath.length){
+  UIImage *diskImg = [UIImage imageWithContentsOfFile:diskPath];
+  if(diskImg){
+   if([memCache isKindOfClass:[NSCache class]]) [memCache setObject:diskImg forKey:cacheKey];
+   if(completion) completion(diskImg);
+   return;
+  }
+ }
+ NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:cleanURL] cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:20.0];
+ [req setValue:@"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36" forHTTPHeaderField:@"User-Agent"];
+ [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
+  UIImage *raw = (!err && data.length) ? [UIImage imageWithData:data] : nil;
+  UIImage *ready = raw ? TRDPrepareFullUncroppedArtwork(raw) : nil;
+  if(ready){
+   if([memCache isKindOfClass:[NSCache class]]) [memCache setObject:ready forKey:cacheKey];
+   if(diskPath.length){
+    NSData *jpg = UIImageJPEGRepresentation(ready, 0.86);
+    if(jpg) [jpg writeToFile:diskPath atomically:YES];
+   }
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+   if(completion) completion(ready);
+  });
+ }] resume];
 }
 
 static id (*orig_LTYouTube_androidContext)(id, SEL) = NULL;
