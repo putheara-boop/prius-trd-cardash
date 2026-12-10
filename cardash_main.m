@@ -2206,7 +2206,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 
   // 1. 2026 Luxury Showroom Radial Ambient Floor Glow directly beneath the Prius
-  CGPoint glowCenter = CGPointMake(w * 0.42, h * 0.78);
+  CGPoint glowCenter = CGPointMake(w * 0.50, h * 0.78);
   CGFloat glowRadius = w * 0.46;
   CGFloat glowColors[] = {
     rCol, gCol, bCol, (self.isMoving ? 0.22 : 0.15),
@@ -5392,15 +5392,21 @@ static NSUInteger gTRDUpdateTicks=0;
     self.drive3DGrid.hidden = NO;
     self.drive3DGrid.frame = CGRectMake(centerX + 10, topY + 46, centerW - 20, 218);
 
+    BOOL drvAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.driveCar.hidden = NO;
-    CGFloat driveCarW = MAX(304.0, centerW - 114.0);
-    self.driveCar.frame = CGRectMake(centerX + 6, topY + 52, driveCarW, 204);
+    if (drvAnyDoorOpen) {
+      CGFloat driveCarW = MAX(304.0, centerW - 114.0);
+      self.driveCar.frame = CGRectMake(centerX + 6, topY + 52, driveCarW, 204);
+      self.doorDiagramView.hidden = NO;
+      self.doorDiagramView.frame = CGRectMake(centerX + centerW - 106, topY + 58, 96, 128);
+      [self.doorDiagramView setNeedsDisplay];
+    } else {
+      CGFloat driveCarW = centerW - 36.0;
+      self.driveCar.frame = CGRectMake(centerX + 18, topY + 50, driveCarW, 208);
+      self.doorDiagramView.hidden = YES;
+    }
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
     [self.driveCar.lightBeams setNeedsDisplay];
-
-    self.doorDiagramView.hidden = NO;
-    self.doorDiagramView.frame = CGRectMake(centerX + centerW - 106, topY + 58, 96, 128);
-    [self.doorDiagramView setNeedsDisplay];
 
     // Live Hybrid Acceleration / Power Bar directly beneath the car
     self.hybridEcoBar.hidden = NO;
@@ -6291,18 +6297,23 @@ static NSUInteger gTRDUpdateTicks=0;
     self.energyFlowLabel.layer.borderColor = innerGlassBorder;
     self.energyFlowLabel.backgroundColor = innerGlassBg;
 
-    // Hero Car Showroom Stage (Large 356x192 Prius + compact 92x114 5-Door icon)
+    // Hero Car Showroom Stage (Smart Auto-Show: full-width centered Prius when all 5 doors closed; pops up 5-Door warning when any door opens)
+    BOOL homeAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.carImage.hidden = NO;
-    self.carImage.frame = CGRectMake(centerX + 8, topY + 38, 356, 192);
+    if (homeAnyDoorOpen) {
+      self.carImage.frame = CGRectMake(centerX + 8, topY + 38, 356, 192);
+      self.doorDiagramView.hidden = NO;
+      CGRect doorTarget = CGRectMake(centerX + centerW - 102, topY + 62, 92, 114);
+      if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
+        self.doorDiagramView.frame = doorTarget;
+        [self.doorDiagramView setNeedsDisplay];
+      }
+    } else {
+      self.carImage.frame = CGRectMake(centerX + 26, topY + 36, centerW - 52, 196);
+      self.doorDiagramView.hidden = YES;
+    }
     self.homeCarLightBeams.frame = self.carImage.frame;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
-
-    self.doorDiagramView.hidden = NO;
-    CGRect doorTarget = CGRectMake(centerX + centerW - 102, topY + 62, 92, 114);
-    if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
-      self.doorDiagramView.frame = doorTarget;
-      [self.doorDiagramView setNeedsDisplay];
-    }
 
     self.flowBeamLine.hidden = NO;
     self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 236, centerW - 48, 2);
@@ -11934,6 +11945,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
   }
  }
  if(self.doorDiagramView){
+  BOOL prevAnyOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
   BOOL doorDirty = (self.doorDiagramView.doorsLive != obd.doorSensorsLive ||
                     self.doorDiagramView.flOpen != obd.doorFrontLeftOpen ||
                     self.doorDiagramView.frOpen != obd.doorFrontRightOpen ||
@@ -11946,7 +11958,11 @@ static CGFloat gTRDCacheSavedY = -1.0;
   self.doorDiagramView.rlOpen = obd.doorRearLeftOpen;
   self.doorDiagramView.rrOpen = obd.doorRearRightOpen;
   self.doorDiagramView.trunkOpen = obd.trunkOpen;
+  BOOL nowAnyOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
   if(doorDirty)[self.doorDiagramView setNeedsDisplay];
+  if(nowAnyOpen != prevAnyOpen && !self.carplayMode && !self.mapMode){
+   [self.view setNeedsLayout];
+  }
  }
  if(self.carStatus){
   NSString *openDoors = TRDOpenDoorsSummary(obd.doorSensorsLive, obd.doorFrontLeftOpen, obd.doorFrontRightOpen, obd.doorRearLeftOpen, obd.doorRearRightOpen, obd.trunkOpen);
