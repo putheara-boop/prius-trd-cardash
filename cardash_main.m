@@ -1622,6 +1622,8 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 @property UILabel *evPowerRangeLabel;
 @property UIView *track;
 @property UIView *fillBar;
+@property UIView *zeroTick;
+@property UIView *pwrTick;
 @property double throttleRatio;
 -(void)updateWithSpeed:(double)speed isBraking:(BOOL)isBraking isAccelerating:(BOOL)isAccel;
 -(void)updateWithOBDPowerKW:(double)kw hasOBD:(BOOL)hasOBD engineRPM:(NSInteger)rpm speed:(double)speed isBraking:(BOOL)isBraking isAccelerating:(BOOL)isAccel;
@@ -1636,7 +1638,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.evPowerLabel.adjustsFontSizeToFitWidth=YES;
     self.evPowerLabel.minimumScaleFactor=0.85;
     self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.92 blue:0.50 alpha:1];
-    self.evPowerLabel.text=@"⚡ EV POWER: +0.0 kW";
+    self.evPowerLabel.text=@"⚡ EV READY: +0.0 kW";
     [self addSubview:self.evPowerLabel];
     
     self.evPowerRangeLabel=[[UILabel alloc]init];
@@ -1655,9 +1657,18 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     [self addSubview:self.track];
     
     self.fillBar=[[UIView alloc]init];
-    self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.85 blue:0.95 alpha:1];
-    self.fillBar.layer.cornerRadius=3.5;
+    self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
+    self.fillBar.layer.cornerRadius=3.0;
     [self.track addSubview:self.fillBar];
+
+    // Authentic Prius HSI zone ticks: 0-line (CHG|ECO at 28%) and PWR threshold (ECO|PWR at 72%)
+    self.zeroTick=[[UIView alloc]init];
+    self.zeroTick.backgroundColor=[UIColor colorWithWhite:1.0 alpha:0.65];
+    [self.track addSubview:self.zeroTick];
+
+    self.pwrTick=[[UIView alloc]init];
+    self.pwrTick.backgroundColor=[UIColor colorWithRed:1.0 green:0.42 blue:0.38 alpha:0.50];
+    [self.track addSubview:self.pwrTick];
   }
   return self;
 }
@@ -1666,61 +1677,91 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
   CGFloat w=self.bounds.size.width;
   self.evPowerLabel.frame=CGRectMake(0,0,w-105,16);
   self.evPowerRangeLabel.frame=CGRectMake(w-100,0,100,16);
-  self.track.frame=CGRectMake(0,18,w,6);
-  CGFloat fillW=MAX(6,w*(0.25+self.throttleRatio*0.5));
-  self.fillBar.frame=CGRectMake(0,0,MIN(w,fillW),6);
+  self.track.frame=CGRectMake(0,18,w,7);
+  CGFloat zeroX=w*0.28;
+  CGFloat pwrX=w*0.72;
+  self.zeroTick.frame=CGRectMake(zeroX-0.75, 0, 1.5, 7);
+  self.pwrTick.frame=CGRectMake(pwrX-0.5, 0, 1.0, 7);
+  if(self.throttleRatio < -0.01){
+    // Authentic Prius CHG: bar grows LEFTWARD from the 0-line (zeroX)
+    CGFloat mag=MIN(1.0, fabs(self.throttleRatio));
+    CGFloat barW=MAX(4.0, mag*zeroX);
+    self.fillBar.frame=CGRectMake(MAX(0, zeroX-barW), 0, barW, 7);
+  }else if(self.throttleRatio > 0.01){
+    // Authentic Prius ECO (0..0.60 -> zeroX..pwrX) & PWR (0.60..1.0 -> pwrX..w) growing RIGHTWARD from zeroX
+    CGFloat r=MIN(1.0, self.throttleRatio);
+    CGFloat barW;
+    if(r <= 0.60){
+      barW=(r/0.60)*(pwrX-zeroX);
+    }else{
+      barW=(pwrX-zeroX)+((r-0.60)/0.40)*(w-pwrX);
+    }
+    barW=MAX(4.0, MIN(w-zeroX, barW));
+    self.fillBar.frame=CGRectMake(zeroX, 0, barW, 7);
+  }else{
+    // Idle / EV READY: crisp neutral marker right at the 0-line
+    self.fillBar.frame=CGRectMake(zeroX-2.0, 0, 4.0, 7);
+  }
 }
 -(void)updateWithSpeed:(double)speed isBraking:(BOOL)isBraking isAccelerating:(BOOL)isAccel{
   [self updateWithOBDPowerKW:0.0 hasOBD:NO engineRPM:0 speed:speed isBraking:isBraking isAccelerating:isAccel];
 }
 -(void)updateWithOBDPowerKW:(double)kw hasOBD:(BOOL)hasOBD engineRPM:(NSInteger)rpm speed:(double)speed isBraking:(BOOL)isBraking isAccelerating:(BOOL)isAccel{
   if(hasOBD){
-    BOOL activePWR = (rpm > 1850 || kw > 12.0 || (isAccel && rpm > 1200) || speed > 92.0);
-    BOOL activeCHG = !activePWR && (isBraking || (kw < -0.6 && rpm < 1400));
-    if(activeCHG){
-      self.throttleRatio=MAX(-0.48, MIN(-0.12, (kw < -0.5 ? kw : -5.0) / 28.0));
-      self.evPowerLabel.text=[NSString stringWithFormat:@"⚡ CHG REGEN: %.1f kW", kw < 0 ? kw : -fabs(kw)];
+    double engineKW = (rpm > 950) ? ((rpm - 950) / 85.0) : 0.0;
+    double totalDemandKW = MAX(0.0, kw) + engineKW;
+    BOOL activePWR = (totalDemandKW > 17.5 || rpm > 2150 || kw > 14.0 || (isAccel && rpm > 1600));
+    BOOL iceCharging = !activePWR && (rpm > 400 && kw < -0.6 && speed < 8.0);
+    BOOL activeRegen = !activePWR && !iceCharging && ((isBraking && speed > 1.0) || (kw < -0.6 && speed > 1.0 && rpm < 1500));
+    if(iceCharging){
+      double chgKW = fabs(kw);
+      self.throttleRatio = -MAX(0.14, MIN(0.95, chgKW / 18.0));
+      self.evPowerLabel.text=[NSString stringWithFormat:@"⚡ ICE CHG: -%.1f kW", chgKW];
+      self.evPowerLabel.textColor=[UIColor colorWithRed:0.20 green:0.88 blue:1.0 alpha:1];
+      self.fillBar.backgroundColor=[UIColor colorWithRed:0.20 green:0.88 blue:1.0 alpha:1];
+    }else if(activeRegen){
+      double regenKW = (kw < -0.4) ? fabs(kw) : 4.5;
+      self.throttleRatio = -MAX(0.15, MIN(1.0, regenKW / 22.0));
+      self.evPowerLabel.text=[NSString stringWithFormat:@"⚡ CHG REGEN: -%.1f kW", regenKW];
       self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:1];
       self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:1];
     }else if(activePWR){
-      double engineKW = (rpm > 950) ? ((rpm - 950) / 85.0) : 0.0;
-      double pwrKW = MAX(MAX(0.0, kw) + engineKW, 14.0 + speed * 0.14);
-      self.throttleRatio=MIN(0.98, MAX(0.46, pwrKW / 38.0));
+      double pwrKW = MAX(totalDemandKW, 18.0);
+      self.throttleRatio = MIN(1.0, MAX(0.62, 0.60 + ((pwrKW - 17.5) / 28.0) * 0.40));
       self.evPowerLabel.text=[NSString stringWithFormat:@"🔥 PWR: +%.1f kW%@", pwrKW, rpm>0?[NSString stringWithFormat:@" (%ld RPM)",(long)rpm]:@""];
-      self.evPowerLabel.textColor=[UIColor colorWithRed:1.0 green:0.3 blue:0.3 alpha:1];
-      self.fillBar.backgroundColor=[UIColor colorWithRed:1.0 green:0.25 blue:0.25 alpha:1];
+      self.evPowerLabel.textColor=[UIColor colorWithRed:1.0 green:0.32 blue:0.32 alpha:1];
+      self.fillBar.backgroundColor=[UIColor colorWithRed:1.0 green:0.26 blue:0.26 alpha:1];
     }else if(speed <= 0.8 && fabs(kw) < 0.8 && rpm < 100){
-      self.throttleRatio=0.0;
+      self.throttleRatio = 0.0;
       self.evPowerLabel.text=@"⚡ EV READY: +0.0 kW";
       self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
       self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
     }else{
-      double demandKW = MAX(0.0, kw) + (rpm > 950 ? ((rpm - 950) / 110.0) : 0.0);
-      self.throttleRatio=MAX(0.08, MIN(0.44, 0.10 + demandKW / 26.0));
-      self.evPowerLabel.text=[NSString stringWithFormat:@"🍃 ECO %@: +%.1f kW", (rpm<100?@"EV":@"HV"), MAX(0.0, demandKW)];
-      self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
-      self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
+      self.throttleRatio = MAX(0.05, MIN(0.59, (totalDemandKW / 17.5) * 0.59));
+      self.evPowerLabel.text=[NSString stringWithFormat:@"🍃 ECO %@: +%.1f kW", (rpm<100?@"EV":@"HV"), MAX(0.0, totalDemandKW)];
+      self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.90 blue:0.48 alpha:1];
+      self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.90 blue:0.48 alpha:1];
     }
-  }else if(isBraking){
-    self.throttleRatio=-0.25;
-    self.evPowerLabel.text=@"⚡ EV REGEN: -14.2 kW";
+  }else if(isBraking && speed > 1.0){
+    self.throttleRatio = -0.55;
+    self.evPowerLabel.text=@"⚡ CHG REGEN: -12.0 kW";
     self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:1];
     self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:1];
-  }else if(speed<=0){
-    self.throttleRatio=0.0;
-    self.evPowerLabel.text=@"⚡ EV POWER: +0.0 kW";
+  }else if(speed<=0.8){
+    self.throttleRatio = 0.0;
+    self.evPowerLabel.text=@"⚡ EV READY: +0.0 kW";
     self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
     self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
-  }else if(isAccel||speed>85){
-    self.throttleRatio=0.65;
-    self.evPowerLabel.text=[NSString stringWithFormat:@"🔥 PWR BOOST: +%.1f kW", 15.0+speed*0.3];
-    self.evPowerLabel.textColor=[UIColor colorWithRed:1.0 green:0.3 blue:0.3 alpha:1];
-    self.fillBar.backgroundColor=[UIColor colorWithRed:1.0 green:0.25 blue:0.25 alpha:1];
+  }else if(isAccel || speed>115.0){
+    self.throttleRatio = 0.78;
+    self.evPowerLabel.text=[NSString stringWithFormat:@"🔥 PWR BOOST: +%.1f kW", 18.0+speed*0.18];
+    self.evPowerLabel.textColor=[UIColor colorWithRed:1.0 green:0.32 blue:0.32 alpha:1];
+    self.fillBar.backgroundColor=[UIColor colorWithRed:1.0 green:0.26 blue:0.26 alpha:1];
   }else{
-    self.throttleRatio=0.25;
-    self.evPowerLabel.text=[NSString stringWithFormat:@"🍃 EV CRUISE: +%.1f kW", 2.0+speed*0.1];
-    self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.88 blue:0.45 alpha:1];
-    self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.85 blue:0.95 alpha:1];
+    self.throttleRatio = MAX(0.08, MIN(0.56, (speed / 110.0) * 0.56));
+    self.evPowerLabel.text=[NSString stringWithFormat:@"🍃 ECO EV: +%.1f kW", 1.5+speed*0.11];
+    self.evPowerLabel.textColor=[UIColor colorWithRed:0.0 green:0.90 blue:0.48 alpha:1];
+    self.fillBar.backgroundColor=[UIColor colorWithRed:0.0 green:0.90 blue:0.48 alpha:1];
   }
   [UIView animateWithDuration:0.2 animations:^{
     [self layoutSubviews];
