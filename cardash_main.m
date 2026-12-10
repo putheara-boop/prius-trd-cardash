@@ -12286,7 +12286,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
  if(obd.isConnected && !sLexusStartupGreeted){
   sLexusStartupGreeted = YES;
   NSString *hvTag = (obd.hybridBatterySOC >= 35.0) ? @"HV OK" : @"HV CHECK";
-  NSString *greet = [NSString stringWithFormat:@"✨ LEXUS TRD READY • %.1fL (~%.0f km) • 12V %.1fV • %@",
+  NSString *greet = [NSString stringWithFormat:@"✨ PRIUS TRD READY • %.1fL (~%.0f km) • 12V %.1fV • %@",
                      obd.fuelRemainingLiters, estRangeKm, obd.auxBatteryVoltage, hvTag];
   [self showVoiceToast:greet color:[UIColor colorWithRed:0.25 green:0.95 blue:0.65 alpha:1.0] autoHide:4.5];
  }
