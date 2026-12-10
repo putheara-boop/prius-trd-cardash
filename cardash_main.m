@@ -1145,12 +1145,12 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   CGFloat h = self.bounds.size.height;
   if (w <= 0 || h <= 0) return;
 
-  // 1. Sleek OEM LED Headlight projection (only when Low Beam / High Beam ON)
+  // 1. Sleek OEM LED Headlight projection (only when Low Beam / High Beam ON — fades smoothly to 0 before bounds edge)
   if (self.showHeadlights) {
-    CGPoint lamp = CGPointMake(w * 0.056, h * 0.45);
-    CGFloat beamTipX = self.highBeam ? (-w * 0.42) : (-w * 0.30);
-    CGFloat spreadTop = self.highBeam ? 0.28 : 0.34;
-    CGFloat spreadBot = self.highBeam ? 0.64 : 0.58;
+    CGPoint lamp = CGPointMake(w * 0.072, h * 0.455);
+    CGFloat beamTipX = 1.0;
+    CGFloat spreadTop = self.highBeam ? 0.34 : 0.38;
+    CGFloat spreadBot = self.highBeam ? 0.59 : 0.55;
     CGMutablePathRef cone = CGPathCreateMutable();
     CGPathMoveToPoint(cone, NULL, lamp.x, lamp.y - 2.2);
     CGPathAddLineToPoint(cone, NULL, beamTipX, h * spreadTop);
@@ -3915,11 +3915,39 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   return MAX(0.0, usableL * [self effectiveFuelKmPerL]);
 }
 
+static NSInteger gTRDLightShowStage = 0;
+
+-(void)runLightShowTest{
+  [self.settingsSheet dismiss];
+  gTRDLightShowStage = 1;
+  [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
+  [self showVoiceToast:@"💡 LIGHT TEST 1/3 • LOW BEAM + TAILLIGHTS" color:[UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0] autoHide:2.1];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if(gTRDLightShowStage != 1) return;
+    gTRDLightShowStage = 2;
+    [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
+    [self showVoiceToast:@"🚨 LIGHT TEST 2/3 • HIGH BEAM + BRAKE + 3RD SPOILER" color:[UIColor colorWithRed:1.0 green:0.32 blue:0.36 alpha:1.0] autoHide:2.1];
+  });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if(gTRDLightShowStage != 2) return;
+    gTRDLightShowStage = 3;
+    [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
+    [self showVoiceToast:@"🔴 LIGHT TEST 3/3 • DAYTIME BRAKE ONLY" color:[UIColor colorWithRed:1.0 green:0.25 blue:0.30 alpha:1.0] autoHide:2.1];
+  });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    gTRDLightShowStage = 0;
+    [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
+  });
+}
+
 -(void)updateHeadlightBeamsUI:(TRDOBDClient *)obd{
   BOOL tailOn = (obd.headlightSensorsLive && (obd.tailLightsOn || obd.headlightsOn || obd.highBeamOn));
   BOOL headOn = (obd.headlightSensorsLive && (obd.headlightsOn || obd.highBeamOn));
   BOOL highOn = (obd.headlightSensorsLive && obd.highBeamOn);
   BOOL brakeOn = (obd.brakeSensorLive && obd.brakePedalPressed) || (obd.isConnected && obd.hvPackCurrent < -10.0 && obd.currentSpeedKmh > 2.0);
+  if(gTRDLightShowStage == 1){ headOn = YES; highOn = NO; tailOn = YES; brakeOn = NO; }
+  else if(gTRDLightShowStage == 2){ headOn = YES; highOn = YES; tailOn = YES; brakeOn = YES; }
+  else if(gTRDLightShowStage == 3){ headOn = NO; highOn = NO; tailOn = NO; brakeOn = YES; }
   BOOL anyLight = (tailOn || headOn || brakeOn);
   NSArray *beamViews = @[self.driveCar.lightBeams ?: [NSNull null], self.homeCarLightBeams ?: [NSNull null]];
   for (id obj in beamViews) {
@@ -8057,6 +8085,7 @@ static NSUInteger gTRDUpdateTicks=0;
  }
  
  BOOL overSpeed=(self.speedLimit>0&&(valid||obdLive)&&kmh>(self.speedLimit+0.5));
+ static BOOL sLastOverSpeed = NO;
  if(overSpeed){
   self.speed.textColor=[UIColor colorWithRed:1.0 green:0.18 blue:0.18 alpha:1.0];
   self.speedLimitBtn.backgroundColor=[UIColor colorWithRed:1.0 green:0.18 blue:0.18 alpha:0.95];
@@ -8067,6 +8096,28 @@ static NSUInteger gTRDUpdateTicks=0;
  }else{
   self.speed.textColor=self.clock.textColor?:[UIColor whiteColor];
   self.speedLimitBtn.backgroundColor=(self.speedLimit>0)?[UIColor colorWithRed:.85 green:.05 blue:.10 alpha:.18]:[UIColor colorWithWhite:.2 alpha:.2];
+ }
+ if(overSpeed != sLastOverSpeed){
+  sLastOverSpeed = overSpeed;
+  UIColor *limBg = overSpeed ? [UIColor colorWithRed:0.96 green:0.12 blue:0.16 alpha:0.96] : ((self.speedLimit>0)?[UIColor colorWithRed:.85 green:.05 blue:.10 alpha:.18]:[UIColor colorWithWhite:.2 alpha:.2]);
+  UIColor *spdCol = overSpeed ? [UIColor colorWithRed:1.0 green:0.28 blue:0.30 alpha:1.0] : [UIColor whiteColor];
+  for(TRDAnalogSpeedoDial *dial in @[self.homeSpeedoDial ?: [NSNull null], self.driveSpeedoDial ?: [NSNull null]]){
+   if(![dial isKindOfClass:[TRDAnalogSpeedoDial class]]) continue;
+   dial.speedLabel.textColor = spdCol;
+   dial.speedLimitBadge.backgroundColor = limBg;
+   dial.speedLimitBadge.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.15 blue:0.20 alpha:1.0].CGColor;
+   dial.speedLimitBadge.layer.shadowOpacity = overSpeed ? 0.90 : 0.0;
+   dial.speedLimitBadge.layer.shadowRadius = overSpeed ? 10.0 : 0.0;
+   dial.speedLimitBadge.layer.shadowOffset = CGSizeZero;
+  }
+  UIView *hLeft = [self.view viewWithTag:790];
+  if(hLeft){
+   hLeft.layer.borderColor = overSpeed ? [UIColor colorWithRed:1.0 green:0.20 blue:0.24 alpha:0.85].CGColor : [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+   hLeft.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.15 blue:0.20 alpha:1.0].CGColor;
+   hLeft.layer.shadowOpacity = overSpeed ? 0.45 : 0.0;
+   hLeft.layer.shadowRadius = overSpeed ? 14.0 : 0.0;
+   hLeft.layer.shadowOffset = CGSizeZero;
+  }
  }
 
  // Real-time OBD2 safety & low-fuel alert banner
@@ -12231,6 +12282,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
  double hvKW = (obd.hvPackVoltage * obd.hvPackCurrent) / 1000.0;
  double liveAvgKmL = [self effectiveFuelKmPerL];
  double estRangeKm = [self estimatedRangeKmForFuelLiters:obd.fuelRemainingLiters];
+ static BOOL sLexusStartupGreeted = NO;
+ if(obd.isConnected && !sLexusStartupGreeted){
+  sLexusStartupGreeted = YES;
+  NSString *hvTag = (obd.hybridBatterySOC >= 35.0) ? @"HV OK" : @"HV CHECK";
+  NSString *greet = [NSString stringWithFormat:@"✨ LEXUS TRD READY • %.1fL (~%.0f km) • 12V %.1fV • %@",
+                     obd.fuelRemainingLiters, estRangeKm, obd.auxBatteryVoltage, hvTag];
+  [self showVoiceToast:greet color:[UIColor colorWithRed:0.25 green:0.95 blue:0.65 alpha:1.0] autoHide:4.5];
+ }
  [self updateHeadlightBeamsUI:obd];
  if(self.energyFlowLabel){
   NSString *ef = nil;
@@ -13336,6 +13395,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
  if([url.host isEqualToString:@"brake"])[v openBrakeDiagnosticsMenu];
  if([url.host isEqualToString:@"hybrid"])[v openHybridDiagnosticsMenu];
  if([url.host isEqualToString:@"hvtelegram"])[v sendHVHealthReportToTelegram];
+ if([url.host isEqualToString:@"lighttest"])[v runLightShowTest];
  if([url.host isEqualToString:@"dtc"])[v openDTCScannerMenu];
  if([url.host isEqualToString:@"beep"])[v openReverseBeepMenu];
  if([url.host isEqualToString:@"mobile"])[v openMobileCompanionMenu];
