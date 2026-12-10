@@ -6498,32 +6498,32 @@ static NSUInteger gTRDUpdateTicks=0;
     TRDApplyGlassRim(self.nowPanel);
 
     self.artwork.hidden = NO;
-    self.artwork.frame = CGRectMake(centerX + 18, mTop + 16, 128, 128);
+    self.artwork.frame = CGRectMake(centerX + 18, mTop + 16, 146, 146);
     self.artwork.layer.cornerRadius = 14;
     self.artwork.clipsToBounds = YES;
     self.artwork.backgroundColor = innerGlassBg;
     self.artwork.layer.borderWidth = 0.9;
     self.artwork.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.artPlaceholder.frame = self.artwork.frame;
-    self.artPlaceholder.font = [UIFont boldSystemFontOfSize:44];
+    self.artPlaceholder.font = [UIFont boldSystemFontOfSize:48];
     self.artPlaceholder.textColor = accent;
     self.artPlaceholder.hidden = (self.artwork.image != nil);
 
     UILabel *mHead = (UILabel *)[self.nowPanel viewWithTag:750];
     if (!mHead) {
-      mHead = [[UILabel alloc] initWithFrame:CGRectMake(160, 14, centerW - 278, 20)];
+      mHead = [[UILabel alloc] initWithFrame:CGRectMake(178, 15, centerW - 296, 20)];
       mHead.tag = 750;
       mHead.adjustsFontSizeToFitWidth = YES;
       mHead.minimumScaleFactor = 0.75;
       [self.nowPanel addSubview:mHead];
     }
-    mHead.frame = CGRectMake(160, 14, centerW - 278, 20);
+    mHead.frame = CGRectMake(178, 15, centerW - 296, 20);
     mHead.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
     mHead.textColor = accent;
     mHead.text = @"🎵 CAR MULTIMEDIA  •  JBL AUDIO";
 
     self.searchMusicBtn.hidden = NO;
-    self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 10, 94, 26);
+    self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 11, 94, 26);
     self.searchMusicBtn.backgroundColor = innerGlassBg;
     self.searchMusicBtn.layer.cornerRadius = 9;
     self.searchMusicBtn.layer.borderWidth = 0.85;
@@ -6536,25 +6536,25 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
     self.song.hidden = NO;
-    self.song.frame = CGRectMake(centerX + 160, mTop + 38, centerW - 178, 30);
-    self.song.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightHeavy];
+    self.song.frame = CGRectMake(centerX + 178, mTop + 44, centerW - 196, 38);
+    self.song.font = [UIFont systemFontOfSize:24.0 weight:UIFontWeightHeavy];
     self.song.textColor = [UIColor whiteColor];
 
     self.artist.hidden = NO;
-    self.artist.frame = CGRectMake(centerX + 160, mTop + 72, centerW - 178, 22);
-    self.artist.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightSemibold];
+    self.artist.frame = CGRectMake(centerX + 178, mTop + 86, centerW - 196, 26);
+    self.artist.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     self.artist.textColor = [UIColor colorWithRed:0.75 green:0.90 blue:1.0 alpha:0.92];
 
     self.trackProgress.hidden = NO;
-    self.trackProgress.frame = CGRectMake(centerX + 160, mTop + 106, centerW - 178, 5);
-    self.trackProgress.layer.cornerRadius = 2.5;
+    self.trackProgress.frame = CGRectMake(centerX + 178, mTop + 132, centerW - 196, 6);
+    self.trackProgress.layer.cornerRadius = 3;
     self.trackProgress.clipsToBounds = YES;
     self.trackProgress.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     self.trackProgress.progressTintColor = accent;
 
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(centerX + 160, mTop + 116, centerW - 178, 20);
-    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.trackTime.frame = CGRectMake(centerX + 178, mTop + 144, centerW - 196, 22);
+    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
     self.trackTime.minimumScaleFactor = 0.80;
     self.trackTime.textColor = [UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1];
