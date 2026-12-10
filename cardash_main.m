@@ -6473,11 +6473,11 @@ static NSUInteger gTRDUpdateTicks=0;
     }
 
     self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 12, topY + 314, centerW - 24, 40);
+    self.carStatus.frame = CGRectMake(centerX + 12, topY + 313, centerW - 24, 42);
     self.carStatus.numberOfLines = 1;
-    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:16.5 weight:UIFontWeightBold];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
-    self.carStatus.minimumScaleFactor = 0.82;
+    self.carStatus.minimumScaleFactor = 0.78;
     self.carStatus.textColor = [UIColor colorWithWhite:0.96 alpha:1];
     self.carStatus.textAlignment = NSTextAlignmentCenter;
     self.carStatus.layer.cornerRadius = 10;
@@ -12110,12 +12110,13 @@ static CGFloat gTRDCacheSavedY = -1.0;
    sLastCarStatusKey = fullKey;
    if(!doorAlert){
     NSMutableAttributedString *att = [[NSMutableAttributedString alloc] init];
-    UIFont *f = self.carStatus.font ?: [UIFont boldSystemFontOfSize:13.0];
+    UIFont *f = self.carStatus.font ?: [UIFont boldSystemFontOfSize:16.5];
     void (^addIcon)(NSInteger, UIColor *) = ^(NSInteger kind, UIColor *c){
      NSTextAttachment *ta = [[NSTextAttachment alloc] init];
-     CGFloat iconSize = self.driveMode ? 18.0 : 15.0;
+     CGFloat iconSize = self.driveMode ? 20.0 : 22.0;
+     CGFloat iconY = self.driveMode ? -4.0 : -5.0;
      ta.image = TRDAutoVectorIcon(kind, iconSize, c);
-     ta.bounds = CGRectMake(0, -3.0, iconSize, iconSize);
+     ta.bounds = CGRectMake(0, iconY, iconSize, iconSize);
      [att appendAttributedString:[NSAttributedString attributedStringWithAttachment:ta]];
      [att appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:@{NSFontAttributeName:f}]];
     };
@@ -12124,14 +12125,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
      addIcon(1, obdC);
      [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@    •    ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
      addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-     [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ปิดครบ\n" : @"ประตู 5 บาน    •    ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ปิดครบ\n" : @"ประตู 5 บาน  •  ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     } else {
      // On Home Mode, OBD2 SCAN is already a top-bar pill; show a clean single-line status bar without duplication!
      addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-     [att appendAttributedString:[[NSAttributedString alloc] initWithString:@"ประตู 5 บาน   •   " attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:@"ประตู 5 บาน  •  " attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     }
     addIcon(4, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)   •   ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)  •  ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(5, [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1]);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.0f°C%@", obd.coolantTempC, lightTag] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     NSMutableParagraphStyle *csPs = [[NSMutableParagraphStyle alloc] init];
@@ -12141,10 +12142,10 @@ static CGFloat gTRDCacheSavedY = -1.0;
     self.carStatus.attributedText = att;
    }else{
     NSMutableAttributedString *att = [[NSMutableAttributedString alloc] init];
-    UIFont *f = self.carStatus.font ?: [UIFont boldSystemFontOfSize:13.0];
+    UIFont *f = self.carStatus.font ?: [UIFont boldSystemFontOfSize:16.5];
     NSTextAttachment *ta = [[NSTextAttachment alloc] init];
-    ta.image = TRDAutoVectorIcon(3, 16.0, [UIColor colorWithRed:1.0 green:0.35 blue:0.35 alpha:1]);
-    ta.bounds = CGRectMake(0, -3.0, 16.0, 16.0);
+    ta.image = TRDAutoVectorIcon(3, 21.0, [UIColor colorWithRed:1.0 green:0.35 blue:0.35 alpha:1]);
+    ta.bounds = CGRectMake(0, -4.5, 21.0, 21.0);
     [att appendAttributedString:[NSAttributedString attributedStringWithAttachment:ta]];
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[@" " stringByAppendingString:csText] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor colorWithRed:1.0 green:0.88 blue:0.88 alpha:1.0]}]];
     self.carStatus.attributedText = att;
