@@ -6676,7 +6676,10 @@ static NSUInteger gTRDUpdateTicks=0;
     [self refreshLiveOBDDashboard];
   }
 
-  // Always keep floating RHD mic button at the absolute topmost UIKit hit-test layer (above pCard / driveClockCard / all pods!)
+  // Always keep floating Clear Cache & RHD mic buttons at the absolute topmost UIKit hit-test layer (above pCard / driveClockCard / all pods!)
+  if (self.cachePill && !self.cachePill.hidden) {
+    [self.view bringSubviewToFront:self.cachePill];
+  }
   if (self.voicePill && !self.voicePill.hidden) {
     [self.view bringSubviewToFront:self.voicePill];
   }
