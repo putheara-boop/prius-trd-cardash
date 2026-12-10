@@ -2866,7 +2866,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.rearCamBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
     [self.rearCamBtn setImage:TRDGlassIcon(25, 26.0, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.rearCamBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 9);
-    [self.rearCamBtn setTitle:@"REAR CAM / มุมอับ" forState:UIControlStateNormal];
+    [self.rearCamBtn setTitle:@"REAR / BLIND CAM" forState:UIControlStateNormal];
     self.rearCamBtn.titleLabel.font = [UIFont boldSystemFontOfSize:14.5];
     [self.rearCamBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [self addSubview:self.rearCamBtn];
@@ -3950,8 +3950,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   double liveLiters = obd.tripFuelUsedLiters;
   double liveCost = (obd.tripFuelCostTHB > 0.001) ? obd.tripFuelCostTHB : (liveLiters * price);
   NSString *liveTimeMin = (liveSec >= 3600)
-    ? [NSString stringWithFormat:@"%02ld:%02ld ชม.", liveSec / 3600, (liveSec / 60) % 60]
-    : [NSString stringWithFormat:@"%02ld:%02ld นาที", (liveSec / 60) % 60, liveSec % 60];
+    ? [NSString stringWithFormat:@"%02ld:%02ld hr", liveSec / 3600, (liveSec / 60) % 60]
+    : [NSString stringWithFormat:@"%02ld:%02ld min", (liveSec / 60) % 60, liveSec % 60];
 
   UIView *abPod = [self.view viewWithTag:895];
   if (abPod) {
@@ -3963,7 +3963,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     double curSpd = (self.fix && self.fix.speed >= 0 && self.gpsLive) ? (self.fix.speed * 3.6) : 0.0;
     BOOL isMoving = (curSpd >= 2.0);
     if (abState) {
-      abState.text = isMoving ? @"🟢 กำลังขับ • GPS" : @"⏸️ รถจอดนิ่ง";
+      abState.text = isMoving ? @"🟢 DRIVING • GPS" : @"⏸️ PARKED";
       abState.textColor = isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:1.0] : [UIColor colorWithRed:1.0 green:0.84 blue:0.32 alpha:1.0];
       abState.backgroundColor = isMoving ? [UIColor colorWithRed:0.04 green:0.22 blue:0.14 alpha:0.92] : [UIColor colorWithRed:0.22 green:0.16 blue:0.04 alpha:0.92];
       abState.layer.borderColor = (isMoving ? [UIColor colorWithRed:0.25 green:1.0 blue:0.65 alpha:0.55] : [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:0.50]).CGColor;
@@ -3975,7 +3975,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
       abFuelLbl.text = [NSString stringWithFormat:@"⛽ %.2f L", liveLiters];
     }
     if (abCostLbl) {
-      abCostLbl.text = [NSString stringWithFormat:@"฿ %.1f บาท", liveCost];
+      abCostLbl.text = [NSString stringWithFormat:@"฿ %.1f", liveCost];
     }
     if (abVal) {
       abVal.text = (liveKm < 100.0) ? [NSString stringWithFormat:@"%.2f km", liveKm] : [NSString stringWithFormat:@"%.1f km", liveKm];
@@ -4007,8 +4007,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   BOOL usedMAF = [slotData[@"maf"] boolValue] || obd.isConnected;
   double avgSpd = (slotSec > 5 && dist > 0.001) ? ((dist * 1000.0) / slotSec * 3.6) : 0.0;
   NSString *timeStr = (slotSec >= 3600)
-    ? [NSString stringWithFormat:@"%02ld:%02ld ชม.", slotSec / 3600, (slotSec / 60) % 60]
-    : [NSString stringWithFormat:@"%02ld:%02ld นาที", (slotSec / 60) % 60, slotSec % 60];
+    ? [NSString stringWithFormat:@"%02ld:%02ld hr", slotSec / 3600, (slotSec / 60) % 60]
+    : [NSString stringWithFormat:@"%02ld:%02ld min", (slotSec / 60) % 60, slotSec % 60];
 
   BOOL hasRealFuel = (dist > 0.05 && fuelL > 0.005);
   double kml = hasRealFuel ? MAX(3.0, MIN(99.9, dist / fuelL)) : 0.0;
@@ -4039,15 +4039,15 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
       subL.adjustsFontSizeToFitWidth = YES;
       subL.minimumScaleFactor = 0.80;
       NSString *startStr = (slot == 0) ? [self carStartClockString] : @"";
-      if(slot == 0) subL.text = startStr.length ? [NSString stringWithFormat:@"📍 TRIP A • เริ่ม %@ น.", startStr] : @"📍 TRIP A • ทริปนี้";
-      else if(slot == 1) subL.text = @"⛽ TRIP B • ถังน้ำมันนี้";
-      else subL.text = @"🏁 TRIP C • ระยะยาว";
+      if(slot == 0) subL.text = startStr.length ? [NSString stringWithFormat:@"📍 TRIP A • START %@", startStr] : @"📍 TRIP A • CURRENT";
+      else if(slot == 1) subL.text = @"⛽ TRIP B • THIS TANK";
+      else subL.text = @"🏁 TRIP C • LONG TERM";
       subL.accessibilityHint = (@[@"ทริปนี้ A ไป B คำนวณแยกอิสระ", @"ทริปถังน้ำมันนี้ B สะสมต่อเนื่อง", @"ทริประยะยาว C สะสมต่อเนื่อง"])[slot];
     }
     UILabel *lCostTitle = (UILabel *)[self.driveTripCard viewWithTag:873];
     if(lCostTitle){
       NSString *fuelTag = TRDFuelShortCode(obd.selectedFuelTypeIndex);
-      NSString *costTitle = [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag];
+      NSString *costTitle = [NSString stringWithFormat:@"FUEL COST (%@)", fuelTag];
       if(![lCostTitle.text isEqualToString:costTitle]) lCostTitle.text = costTitle;
     }
     UILabel *vDist = (UILabel *)[self.driveTripCard viewWithTag:851];
@@ -4063,8 +4063,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     if(vCost) vCost.text = [NSString stringWithFormat:@"฿ %.2f", cost];
     if(vTime){
       NSString *compactTime = (slotSec >= 3600)
-        ? [NSString stringWithFormat:@"%02ld:%02ld ชม.", slotSec / 3600, (slotSec / 60) % 60]
-        : [NSString stringWithFormat:@"%02ld:%02ld น.", (slotSec / 60) % 60, slotSec % 60];
+        ? [NSString stringWithFormat:@"%02ld:%02ld hr", slotSec / 3600, (slotSec / 60) % 60]
+        : [NSString stringWithFormat:@"%02ld:%02ld min", (slotSec / 60) % 60, slotSec % 60];
       vTime.text = [NSString stringWithFormat:@"%@\n%.0f km/h", compactTime, avgSpd];
     }
   }
@@ -4088,7 +4088,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
     UILabel *htbL = (UILabel *)[hTripCard viewWithTag:713];
     if(htbL){
       NSString *hStartStr = (slot == 0) ? [self carStartClockString] : @"";
-      NSString *slotTitle = (slot == 0) ? (hStartStr.length ? [NSString stringWithFormat:@"📍 TRIP A • เริ่ม %@ น.", hStartStr] : @"📍 TRIP A • ทริปนี้") : (slot == 1) ? @"⛽ TRIP B • ถังน้ำมันนี้" : @"🏁 TRIP C • สะสมระยะยาว";
+      NSString *slotTitle = (slot == 0) ? (hStartStr.length ? [NSString stringWithFormat:@"📍 TRIP A • START %@", hStartStr] : @"📍 TRIP A • CURRENT") : (slot == 1) ? @"⛽ TRIP B • THIS TANK" : @"🏁 TRIP C • LONG TERM";
       NSString *distFmt = (dist < 100.0) ? [NSString stringWithFormat:@"%.2f km", dist] : [NSString stringWithFormat:@"%.1f km", dist];
       NSString *fuelTag = TRDFuelShortCode(obd.selectedFuelTypeIndex);
       NSString *kmlShort = hasRealFuel
@@ -5713,7 +5713,7 @@ static NSUInteger gTRDUpdateTicks=0;
       abState.textColor = [UIColor colorWithRed:1.0 green:0.84 blue:0.32 alpha:1.0];
       abState.backgroundColor = [UIColor colorWithRed:0.22 green:0.16 blue:0.04 alpha:0.92];
       abState.layer.borderColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.28 alpha:0.50].CGColor;
-      abState.text = @"⏸️ รถจอดนิ่ง";
+      abState.text = @"⏸️ PARKED";
       abState.userInteractionEnabled = NO;
       [abPod addSubview:abState];
 
@@ -5749,7 +5749,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [abPod addSubview:abResetHint];
 
       NSArray *pillTags = @[@897, @893, @894];
-      NSArray *pillDefaults = @[@"⏱️ 00:00 นาที", @"⛽ 0.00 L", @"฿ 0.0 บาท"];
+      NSArray *pillDefaults = @[@"⏱️ 00:00 min", @"⛽ 0.00 L", @"฿ 0.0"];
       NSArray *pillColors = @[
         [UIColor colorWithWhite:0.94 alpha:1.0],
         [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1.0],
@@ -5811,7 +5811,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveCameraButton.frame = CGRectMake(centerX + 16, row1Y, halfW, 48);
     [self.driveCameraButton setImage:TRDGlassIcon(25, 24.0, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
-    [self.driveCameraButton setTitle:@"REAR CAM / มุมอับ" forState:UIControlStateNormal];
+    [self.driveCameraButton setTitle:@"REAR / BLIND CAM" forState:UIControlStateNormal];
     self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
     self.driveCameraButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.driveCameraButton.titleLabel.minimumScaleFactor = 0.78;
@@ -11338,6 +11338,7 @@ static CGFloat gTRDMicSavedY = -1.0;
  self.voicePill.layer.cornerRadius = sz * 0.5;
  self.voicePill.layer.borderWidth = 1.1;
  self.voicePill.contentEdgeInsets = UIEdgeInsetsZero;
+ if(!gTRDMicDragging) self.voicePill.alpha = self.nightMode ? 0.68 : 0.94;
  [self.view bringSubviewToFront:self.voicePill];
 }
 
@@ -11365,12 +11366,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
  CGFloat cy = MAX(52.0, MIN(bh - sz - 16.0, gTRDCacheSavedY));
  self.cachePill.frame = CGRectMake(cx, cy, sz, sz);
  self.cachePill.layer.cornerRadius = sz * 0.5;
+ if(!gTRDCacheDragging) self.cachePill.alpha = self.nightMode ? 0.68 : 0.94;
  [self.view bringSubviewToFront:self.cachePill];
 }
 
 -(void)dragFloatingCache:(UIPanGestureRecognizer *)pan{
  if(pan.state == UIGestureRecognizerStateBegan){
   gTRDCacheDragging = YES;
+  [UIView animateWithDuration:0.15 animations:^{ self.cachePill.alpha = 1.0; }];
  }
  CGPoint tr = [pan translationInView:self.view];
  CGFloat bw = MAX(self.view.bounds.size.width, self.view.bounds.size.height);
@@ -11388,16 +11391,27 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [ud setDouble:gTRDCacheSavedX forKey:@"TRDFloatingCacheX"];
   [ud setDouble:gTRDCacheSavedY forKey:@"TRDFloatingCacheY"];
   [ud synchronize];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   if(!gTRDCacheDragging){
+    [UIView animateWithDuration:0.45 animations:^{ self.cachePill.alpha = self.nightMode ? 0.68 : 0.94; }];
+   }
+  });
  }
 }
 
 -(void)clearAppCacheTapped{
  [UIView animateWithDuration:0.12 animations:^{
+  self.cachePill.alpha = 1.0;
   self.cachePill.transform = CGAffineTransformMakeScale(0.84, 0.84);
  } completion:^(BOOL finished) {
   [UIView animateWithDuration:0.18 animations:^{
    self.cachePill.transform = CGAffineTransformIdentity;
   }];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   if(!gTRDCacheDragging){
+    [UIView animateWithDuration:0.45 animations:^{ self.cachePill.alpha = self.nightMode ? 0.68 : 0.94; }];
+   }
+  });
  }];
  double beforeMB = TRDCurrentRAMMegabytes();
  [[NSURLCache sharedURLCache] removeAllCachedResponses];
@@ -11421,6 +11435,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
 -(void)dragFloatingMic:(UIPanGestureRecognizer *)pan{
  if(pan.state == UIGestureRecognizerStateBegan){
   gTRDMicDragging = YES;
+  [UIView animateWithDuration:0.15 animations:^{ self.voicePill.alpha = 1.0; }];
  }
  CGPoint tr = [pan translationInView:self.view];
  CGFloat bw = MAX(self.view.bounds.size.width, self.view.bounds.size.height);
@@ -11438,6 +11453,11 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [ud setDouble:gTRDMicSavedX forKey:@"TRDFloatingMicX"];
   [ud setDouble:gTRDMicSavedY forKey:@"TRDFloatingMicY"];
   [ud synchronize];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   if(!gTRDMicDragging){
+    [UIView animateWithDuration:0.45 animations:^{ self.voicePill.alpha = self.nightMode ? 0.68 : 0.94; }];
+   }
+  });
  }
 }
 
@@ -12144,13 +12164,13 @@ static CGFloat gTRDCacheSavedY = -1.0;
   tps.lineBreakMode = NSLineBreakByTruncatingTail;
   UIFont *tFont = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
   if(tRow1){
-   NSString *ectStatus = (obd.coolantTempC >= 98.0) ? @"⚠️ ร้อนสูง" : (obd.coolantTempC >= 40.0) ? @"ปกติ" : @"อุ่นเครื่อง";
+   NSString *ectStatus = (obd.coolantTempC >= 98.0) ? @"⚠️ HIGH" : (obd.coolantTempC >= 40.0) ? @"NORMAL" : @"WARMING";
    NSString *wPmp = (obd.coolantTempC >= 98.0) ? @"WARN" : @"OK";
    NSString *t = [NSString stringWithFormat:@"ECT %.0f°C • ICE %ld RPM\nW-PMP %@ • %@", obd.coolantTempC, (long)obd.engineRPM, wPmp, ectStatus];
    if(![tRow1.text isEqualToString:t]) tRow1.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor whiteColor], NSParagraphStyleAttributeName: tps}];
   }
   if(tRow2){
-   NSString *iPmp = (obd.inverterTempC >= 68.0) ? @"⚠️ ร้อน" : @"ปกติ";
+   NSString *iPmp = (obd.inverterTempC >= 68.0) ? @"⚠️ HOT" : @"OK";
    NSString *t = [NSString stringWithFormat:@"INV %.0f°C • A/C %.1f°C\nI-PMP %@ • EXT %.0f°C", obd.inverterTempC, obd.cabinTempC, iPmp, obd.exteriorTempC];
    if(![tRow2.text isEqualToString:t]) tRow2.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor colorWithRed:0.65 green:0.94 blue:1.0 alpha:1], NSParagraphStyleAttributeName: tps}];
   }
@@ -12161,8 +12181,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
    else if(obd.hvPackCurrent < -1.2 && obd.mg2RPM > 80) cvtShort = @"REGEN";
    else if(obd.mg2RPM > 60 || obd.currentSpeedKmh >= 2.0) cvtShort = @"EV";
    NSString *auxMsg = (obd.auxBatteryVoltage >= 13.5)
-    ? @"DC-DC ชาร์จไฟ 12V สมบูรณ์"
-    : ((obd.auxBatteryVoltage >= 12.2) ? @"ไฟ 12V สแตนด์บายปกติ" : @"⚠️ แบต 12V อ่อน ควรตรวจเช็ก");
+    ? @"DC-DC CHARGING • OK"
+    : ((obd.auxBatteryVoltage >= 12.2) ? @"12V AUX • STANDBY OK" : @"⚠️ 12V LOW • CHECK");
    NSString *t = [NSString stringWithFormat:@"12V %.2fV • %@\n%@", obd.auxBatteryVoltage, cvtShort, auxMsg];
    if(![tRow3.text isEqualToString:t]) tRow3.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: tFont, NSForegroundColorAttributeName: [UIColor colorWithRed:.35 green:.96 blue:.52 alpha:1], NSParagraphStyleAttributeName: tps}];
   }
@@ -12215,7 +12235,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
    double tripCost = (obd.tripFuelCostTHB > 0.01) ? obd.tripFuelCostTHB : (obd.tripFuelUsedLiters * MAX(30.0, obd.fuelPricePerLiter));
    t = [NSString stringWithFormat:@"⛽ สิ้นเปลือง %.1f km/L • ทริปนี้ ฿%.1f • วิ่งได้อีก ~%.0f กม. ▾", liveAvgKmL, tripCost, estRangeKm];
   } else if(!self.driveMode){
-   NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"ชาร์จไฟเข้า" : (obd.hvPackCurrent > 1.5) ? @"จ่ายไฟขับเคลื่อน" : @"สแตนด์บาย";
+   NSString *flowDir = (obd.hvPackCurrent < -0.5) ? @"CHARGING" : (obd.hvPackCurrent > 1.5) ? @"EV DRIVE" : @"STANDBY";
    t = [NSString stringWithFormat:@"⚡ HV %.1f V • %+.2f A  │  %@ • %.2f kW ▾", obd.hvPackVoltage, obd.hvPackCurrent, flowDir, fabs(hvKW)];
   } else {
    static NSString *const dirs[8]={@"N",@"NE",@"E",@"SE",@"S",@"SW",@"W",@"NW"};
@@ -12353,10 +12373,12 @@ static CGFloat gTRDCacheSavedY = -1.0;
  if(pCard){
   UILabel *pbLbl = (UILabel *)[pCard viewWithTag:703];
   if(pbLbl){
-   NSString *socGrade = (obd.hybridBatterySOC >= 40.0 && obd.hybridBatterySOC <= 80.0) ? @"ปกติ" : @"ต้องเฝ้าระวัง";
+   NSString *socLine = obd.isConnected
+     ? [NSString stringWithFormat:@"SOC %.1f%% • %@", obd.hybridBatterySOC, ((obd.hybridBatterySOC >= 40.0 && obd.hybridBatterySOC <= 80.0) ? @"OK" : @"CHECK")]
+     : @"SOC --% • STANDBY";
    NSString *curSign = (obd.hvPackCurrent < 0) ? @"CHG" : @"LOAD";
-   NSString *t = [NSString stringWithFormat:@"SOC %.1f%% • %@\nPACK %.1f V\n%@ %+.2f A\n14 BLOCKS • ΔSOC %.1f%%",
-                 obd.hybridBatterySOC, socGrade, obd.hvPackVoltage, curSign, obd.hvPackCurrent, obd.hvDeltaSOC];
+   NSString *t = [NSString stringWithFormat:@"%@\nPACK %.1f V\n%@ %+.2f A\n14 BLOCKS • ΔSOC %.1f%%",
+                 socLine, obd.hvPackVoltage, curSign, obd.hvPackCurrent, obd.hvDeltaSOC];
    if(![pbLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
     ps.lineSpacing = 6.0;
@@ -12375,10 +12397,10 @@ static CGFloat gTRDCacheSavedY = -1.0;
   NSString *dt = nil;
   if(obd.hvBlockVoltages.count == 14 && obd.hvBlockMaxV > 0){
    CGFloat dv = obd.hvBlockMaxV - obd.hvBlockMinV;
-   NSString *bal = (dv <= 0.25) ? @"สมดุลดี" : @"ควรเช็คเซลล์";
+   NSString *bal = (dv <= 0.25) ? @"BALANCED" : @"CHECK";
    dt = [NSString stringWithFormat:@"ΔV: %.2fV (%@) • %.2f–%.2fV", dv, bal, obd.hvBlockMinV, obd.hvBlockMaxV];
   } else {
-   dt = obd.isConnected ? @"ΔV: กำลังอ่าน 14 Blocks (2181)..." : @"ΔV: รอเชื่อมต่อ vLinker MC+";
+   dt = obd.isConnected ? @"ΔV: READING 14 BLOCKS..." : @"ΔV: WAITING FOR OBD2";
   }
   if(![deltaL.text isEqualToString:dt]) deltaL.text = dt;
  }
