@@ -2301,10 +2301,10 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 @implementation TRDCarPlayMediaWidget
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
-    self.backgroundColor = [UIColor colorWithRed:.06 green:.08 blue:.12 alpha:.96];
+    self.backgroundColor = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.96];
     self.layer.cornerRadius = 20;
-    self.layer.borderWidth = 1.2;
-    self.layer.borderColor = [UIColor colorWithWhite:.18 alpha:1].CGColor;
+    self.layer.borderWidth = 0.85;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
     self.clipsToBounds = YES;
 
     // Header label
@@ -2326,8 +2326,8 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.artworkView = [[UIImageView alloc] initWithFrame:CGRectMake(20, 36, 100, 100)];
     self.artworkView.contentMode = UIViewContentModeScaleAspectFill;
     self.artworkView.layer.cornerRadius = 14;
-    self.artworkView.layer.borderWidth = 1.0;
-    self.artworkView.layer.borderColor = [UIColor colorWithWhite:.25 alpha:1].CGColor;
+    self.artworkView.layer.borderWidth = 0.9;
+    self.artworkView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
     self.artworkView.clipsToBounds = YES;
     [self addSubview:self.artworkView];
 
@@ -2411,27 +2411,31 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     [self.btnNext setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [self addSubview:self.btnNext];
 
-    // Quick Audio buttons
+    // Quick Audio buttons (2026 Liquid Glass)
     self.btnEQ = [UIButton buttonWithType:UIButtonTypeCustom];
     self.btnEQ.frame = CGRectMake(20, 250, 160, 44);
-    self.btnEQ.backgroundColor = [UIColor colorWithRed:.03 green:.10 blue:.16 alpha:.9];
-    self.btnEQ.layer.cornerRadius = 10;
-    self.btnEQ.layer.borderWidth = 1.0;
-    self.btnEQ.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.4].CGColor;
-    [self.btnEQ setTitle:@"\U0001F39B\U0000FE0F JBL EQUALIZER" forState:UIControlStateNormal];
-    self.btnEQ.titleLabel.font = [UIFont boldSystemFontOfSize:11];
-    [self.btnEQ setTitleColor:[UIColor colorWithRed:0 green:.9 blue:1 alpha:1] forState:UIControlStateNormal];
+    self.btnEQ.backgroundColor = [UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.95];
+    self.btnEQ.layer.cornerRadius = 11;
+    self.btnEQ.layer.borderWidth = 0.9;
+    self.btnEQ.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
+    [self.btnEQ setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.btnEQ.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 7);
+    [self.btnEQ setTitle:@"JBL EQ" forState:UIControlStateNormal];
+    self.btnEQ.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    [self.btnEQ setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
     [self addSubview:self.btnEQ];
 
     self.btnRadio = [UIButton buttonWithType:UIButtonTypeCustom];
     self.btnRadio.frame = CGRectMake(194, 250, 160, 44);
-    self.btnRadio.backgroundColor = [UIColor colorWithRed:.06 green:.08 blue:.12 alpha:.9];
-    self.btnRadio.layer.cornerRadius = 10;
-    self.btnRadio.layer.borderWidth = 1.0;
-    self.btnRadio.layer.borderColor = [UIColor colorWithWhite:.22 alpha:1].CGColor;
-    [self.btnRadio setTitle:@"\U0001F4FB THAI RADIO" forState:UIControlStateNormal];
-    self.btnRadio.titleLabel.font = [UIFont boldSystemFontOfSize:11];
-    [self.btnRadio setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.btnRadio.backgroundColor = [UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.95];
+    self.btnRadio.layer.cornerRadius = 11;
+    self.btnRadio.layer.borderWidth = 0.9;
+    self.btnRadio.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
+    [self.btnRadio setImage:TRDGlassIcon(16, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.btnRadio.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 7);
+    [self.btnRadio setTitle:@"RADIO" forState:UIControlStateNormal];
+    self.btnRadio.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    [self.btnRadio setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
     [self addSubview:self.btnRadio];
 
     // Transparent tap target across artwork + song title + source badge to choose music
@@ -2465,10 +2469,10 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 @implementation TRDCarPlayTelemetryWidget
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
-    self.backgroundColor = [UIColor colorWithRed:.06 green:.08 blue:.12 alpha:.96];
+    self.backgroundColor = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.96];
     self.layer.cornerRadius = 20;
-    self.layer.borderWidth = 1.2;
-    self.layer.borderColor = [UIColor colorWithWhite:.18 alpha:1].CGColor;
+    self.layer.borderWidth = 0.85;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
     self.clipsToBounds = YES;
 
     // Header
@@ -2553,28 +2557,32 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.tripMetricsLabel.text = @"\U0001F4CD \u0e23\u0e30\u0e22\u0e30\u0e17\u0e32\u0e07\u0e17\u0e23\u0e34\u0e1b: 24.6 km  \u2022  \u0e2d\u0e31\u0e15\u0e23\u0e32\u0e2a\u0e34\u0e49\u0e19\u0e40\u0e1b\u0e25\u0e37\u0e2d\u0e07: 24.2 km/L\n\u0e04\u0e48\u0e32\u0e19\u0e49\u0e33\u0e21\u0e31\u0e19 (GSH95): \u0e3f 38.50  \u2022  \u0e27\u0e34\u0e48\u0e07\u0e15\u0e48\u0e2d\u0e44\u0e14\u0e49: ~520 km";
     [self addSubview:self.tripMetricsLabel];
 
-    // Rear Camera Button
+    // Rear Camera Button (2026 Liquid Glass)
     self.rearCamBtn = [UIButton buttonWithType:UIButtonTypeCustom];
     self.rearCamBtn.frame = CGRectMake(20, 230, 334, 54);
-    self.rearCamBtn.backgroundColor = [UIColor colorWithRed:.05 green:.16 blue:.22 alpha:.9];
+    self.rearCamBtn.backgroundColor = [UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.95];
     self.rearCamBtn.layer.cornerRadius = 14;
-    self.rearCamBtn.layer.borderWidth = 1.5;
-    self.rearCamBtn.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.6].CGColor;
-    [self.rearCamBtn setTitle:@"\U0001F4F7  REAR / BLIND SPOT CAMERA" forState:UIControlStateNormal];
-    self.rearCamBtn.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+    self.rearCamBtn.layer.borderWidth = 0.9;
+    self.rearCamBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
+    [self.rearCamBtn setImage:TRDGlassIcon(25, 26.0, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.rearCamBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 9);
+    [self.rearCamBtn setTitle:@"REAR CAM / มุมอับ" forState:UIControlStateNormal];
+    self.rearCamBtn.titleLabel.font = [UIFont boldSystemFontOfSize:14.5];
     [self.rearCamBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [self addSubview:self.rearCamBtn];
 
-    // Return to Cockpit Button
+    // Return to Cockpit Button (2026 Liquid Glass)
     self.exitBtn = [UIButton buttonWithType:UIButtonTypeCustom];
     self.exitBtn.frame = CGRectMake(20, 294, 334, 46);
-    self.exitBtn.backgroundColor = [UIColor colorWithRed:.14 green:.06 blue:.08 alpha:.9];
+    self.exitBtn.backgroundColor = [UIColor colorWithRed:0.18 green:0.05 blue:0.07 alpha:0.95];
     self.exitBtn.layer.cornerRadius = 12;
-    self.exitBtn.layer.borderWidth = 1.0;
-    self.exitBtn.layer.borderColor = [UIColor colorWithRed:1 green:.3 blue:.3 alpha:.4].CGColor;
-    [self.exitBtn setTitle:@"\U0001F3E0  RETURN TO COCKPIT" forState:UIControlStateNormal];
-    self.exitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
-    [self.exitBtn setTitleColor:[UIColor colorWithRed:1 green:.8 blue:.8 alpha:1] forState:UIControlStateNormal];
+    self.exitBtn.layer.borderWidth = 0.9;
+    self.exitBtn.layer.borderColor = [UIColor colorWithRed:0.95 green:0.30 blue:0.34 alpha:0.50].CGColor;
+    [self.exitBtn setImage:TRDGlassIcon(19, 22.0, [UIColor colorWithRed:1.0 green:0.44 blue:0.46 alpha:1.0]) forState:UIControlStateNormal];
+    self.exitBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
+    [self.exitBtn setTitle:@"RETURN TO COCKPIT" forState:UIControlStateNormal];
+    self.exitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+    [self.exitBtn setTitleColor:[UIColor colorWithRed:1.0 green:0.85 blue:0.85 alpha:1.0] forState:UIControlStateNormal];
     [self addSubview:self.exitBtn];
   }
   return self;
@@ -4370,16 +4378,22 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
  self.miniPlayer=[TRDMini new];self.miniPlayer.hidden=YES;[self.miniPlayer.prev addTarget:self action:@selector(miniPrev) forControlEvents:UIControlEventTouchUpInside];[self.miniPlayer.play addTarget:self action:@selector(miniPlay) forControlEvents:UIControlEventTouchUpInside];[self.miniPlayer.next addTarget:self action:@selector(miniNext) forControlEvents:UIControlEventTouchUpInside];[self.miniPlayer.open addTarget:self action:@selector(miniOpen) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.miniPlayer];UILongPressGestureRecognizer *homeHold=[[UILongPressGestureRecognizer alloc]initWithTarget:self action:@selector(homeHold:)];homeHold.minimumPressDuration=.55;[self.navButtons[0]addGestureRecognizer:homeHold];
  self.mapContainer=[[UIView alloc]init];self.mapContainer.backgroundColor=[UIColor colorWithRed:.06 green:.06 blue:.07 alpha:1];self.mapContainer.layer.cornerRadius=8;self.mapContainer.layer.borderWidth=1;self.mapContainer.layer.borderColor=[blue colorWithAlphaComponent:.35].CGColor;self.mapContainer.clipsToBounds=YES;self.mapContainer.hidden=YES;[self.view addSubview:self.mapContainer];
 
-  // CarPlay Left Dock
-  self.carplayDock=[[UIView alloc]init];self.carplayDock.backgroundColor=[UIColor colorWithRed:.06 green:.07 blue:.09 alpha:.96];self.carplayDock.layer.borderWidth=1;self.carplayDock.layer.borderColor=[UIColor colorWithWhite:.14 alpha:1].CGColor;self.carplayDock.userInteractionEnabled=YES;self.carplayDock.clipsToBounds=YES;self.carplayDock.hidden=YES;[self.view addSubview:self.carplayDock];
-  self.carplayHomeBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.carplayHomeBtn.backgroundColor=[UIColor colorWithRed:.12 green:.15 blue:.22 alpha:.85];self.carplayHomeBtn.layer.cornerRadius=16;self.carplayHomeBtn.layer.borderWidth=1.2;self.carplayHomeBtn.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:.24].CGColor;self.carplayHomeBtn.showsTouchWhenHighlighted=YES;
-  UIImageView *gridI=[[UIImageView alloc]initWithImage:[UIImage imageNamed:@"cp_dock_home.png"]];gridI.frame=CGRectMake(11,11,32,32);gridI.contentMode=UIViewContentModeScaleAspectFit;gridI.userInteractionEnabled=NO;[self.carplayHomeBtn addSubview:gridI];
+  // CarPlay Right Dock (2026 Luxury Smoked Glass + Liquid Glass App Icons)
+  self.carplayDock=[[UIView alloc]init];self.carplayDock.backgroundColor=[UIColor colorWithRed:0.038 green:0.048 blue:0.070 alpha:0.97];self.carplayDock.layer.borderWidth=0.85;self.carplayDock.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.11].CGColor;self.carplayDock.userInteractionEnabled=YES;self.carplayDock.clipsToBounds=YES;self.carplayDock.hidden=YES;[self.view addSubview:self.carplayDock];
+  self.carplayHomeBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.carplayHomeBtn.backgroundColor=[UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.95];self.carplayHomeBtn.layer.cornerRadius=14;self.carplayHomeBtn.layer.borderWidth=0.9;self.carplayHomeBtn.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.16].CGColor;self.carplayHomeBtn.showsTouchWhenHighlighted=YES;
+  UIImageView *gridI=[[UIImageView alloc]initWithImage:TRDGlassIcon(27, 36.0, [UIColor colorWithRed:0.42 green:0.70 blue:1.0 alpha:1.0])];gridI.frame=CGRectMake(7,7,36,36);gridI.contentMode=UIViewContentModeScaleAspectFit;gridI.userInteractionEnabled=NO;[self.carplayHomeBtn addSubview:gridI];
   self.carplayHomeBtn.tag=9300;[self.carplayHomeBtn addTarget:self action:@selector(navTouchDown:forEvent:) forControlEvents:UIControlEventTouchDown];[self.carplayHomeBtn addTarget:self action:@selector(cancelNavigationTouch:forEvent:) forControlEvents:(UIControlEventTouchCancel|UIControlEventTouchUpOutside|UIControlEventTouchDragExit)];[self.carplayHomeBtn addTarget:self action:@selector(carplayHomeTouch:forEvent:) forControlEvents:UIControlEventTouchUpInside];[self.carplayDock addSubview:self.carplayHomeBtn];
 
   self.carplayDockButtons=[NSMutableArray array];
-  NSInteger dKinds[]={3,2,1,4,11};
-  NSArray *dockIcons=@[@"cp_icon_maps.png",@"cp_icon_music.png",@"cp_icon_youtube.png",@"cp_icon_camera.png",@"cp_icon_eq.png"];
-  for(int i=0;i<5;i++){UIButton *db=[UIButton buttonWithType:UIButtonTypeCustom];db.layer.cornerRadius=14;db.backgroundColor=[UIColor colorWithRed:.10 green:.12 blue:.18 alpha:.7];db.layer.borderWidth=1;db.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:.18].CGColor;db.clipsToBounds=YES;db.showsTouchWhenHighlighted=YES;UIImageView *ic=[[UIImageView alloc]initWithImage:[UIImage imageNamed:dockIcons[i]]];ic.frame=CGRectMake(6,6,42,42);ic.contentMode=UIViewContentModeScaleAspectFit;ic.layer.cornerRadius=10;ic.clipsToBounds=YES;ic.userInteractionEnabled=NO;[db addSubview:ic];db.accessibilityLabel=@[@"Maps",@"Music",@"YouTube",@"Camera",@"Sound equalizer"][i];db.tag=9100+i;[db addTarget:self action:@selector(navTouchDown:forEvent:) forControlEvents:UIControlEventTouchDown];[db addTarget:self action:@selector(cancelNavigationTouch:forEvent:) forControlEvents:(UIControlEventTouchCancel|UIControlEventTouchUpOutside|UIControlEventTouchDragExit)];[db addTarget:self action:@selector(carplayDockTouch:forEvent:) forControlEvents:UIControlEventTouchUpInside];[self.carplayDock addSubview:db];[self.carplayDockButtons addObject:db];}
+  NSInteger cpDockGlassKinds[5]={20,28,21,25,18};
+  NSArray *cpDockTints=@[
+    [UIColor colorWithRed:0.28 green:0.95 blue:0.65 alpha:1.0],
+    [UIColor colorWithRed:0.72 green:0.52 blue:1.0 alpha:1.0],
+    [UIColor colorWithRed:1.0 green:0.36 blue:0.40 alpha:1.0],
+    [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0],
+    [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]
+  ];
+  for(int i=0;i<5;i++){UIButton *db=[UIButton buttonWithType:UIButtonTypeCustom];db.layer.cornerRadius=14;db.backgroundColor=[UIColor colorWithRed:0.072 green:0.092 blue:0.130 alpha:0.92];db.layer.borderWidth=0.85;db.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.14].CGColor;db.clipsToBounds=YES;db.showsTouchWhenHighlighted=YES;UIImageView *ic=[[UIImageView alloc]initWithImage:TRDGlassIcon(cpDockGlassKinds[i], 38.0, cpDockTints[i])];ic.frame=CGRectMake(6,6,38,38);ic.contentMode=UIViewContentModeScaleAspectFit;ic.userInteractionEnabled=NO;[db addSubview:ic];db.accessibilityLabel=@[@"Maps",@"Music",@"YouTube",@"Camera",@"Sound equalizer"][i];db.tag=9100+i;[db addTarget:self action:@selector(navTouchDown:forEvent:) forControlEvents:UIControlEventTouchDown];[db addTarget:self action:@selector(cancelNavigationTouch:forEvent:) forControlEvents:(UIControlEventTouchCancel|UIControlEventTouchUpOutside|UIControlEventTouchDragExit)];[db addTarget:self action:@selector(carplayDockTouch:forEvent:) forControlEvents:UIControlEventTouchUpInside];[self.carplayDock addSubview:db];[self.carplayDockButtons addObject:db];}
 
   self.carplayClock=[[UILabel alloc]init];self.carplayClock.font=[UIFont boldSystemFontOfSize:14];self.carplayClock.textColor=[UIColor whiteColor];self.carplayClock.textAlignment=NSTextAlignmentCenter;[self.carplayDock addSubview:self.carplayClock];
   self.carplayBattery=[[UILabel alloc]init];self.carplayBattery.font=[UIFont boldSystemFontOfSize:11];self.carplayBattery.textColor=[UIColor colorWithRed:.2 green:.9 blue:.5 alpha:1];self.carplayBattery.textAlignment=NSTextAlignmentCenter;[self.carplayDock addSubview:self.carplayBattery];
@@ -4430,28 +4444,36 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   [self.view addSubview:self.carplayTelemetryWidget];
 
   self.carplayGridButtons=[NSMutableArray array];
-  NSArray *gridTitles=@[@"Music",@"Maps",@"YouTube",@"Camera",@"EQ Sound",@"Trip Log",@"Settings",@"TRD Dash"];
-  NSArray *gridIconNames=@[@"cp_icon_music.png",@"cp_icon_maps.png",@"cp_icon_youtube.png",@"cp_icon_camera.png",@"cp_icon_eq.png",@"cp_icon_trip.png",@"cp_icon_settings.png",@"cp_icon_trd.png"];
+  NSArray *gridTitles=@[@"audioNINJA",@"MAPS",@"YOUTUBE",@"REAR CAM",@"JBL EQ",@"TRIP LOG",@"SETTINGS",@"TRD COCKPIT"];
+  NSInteger cpGridKinds[8]={28,20,21,25,18,22,15,19};
+  NSArray *cpGridTints=@[
+    [UIColor colorWithRed:0.72 green:0.52 blue:1.0 alpha:1.0],
+    [UIColor colorWithRed:0.28 green:0.95 blue:0.65 alpha:1.0],
+    [UIColor colorWithRed:1.0 green:0.36 blue:0.40 alpha:1.0],
+    [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0],
+    [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0],
+    [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1.0],
+    [UIColor colorWithWhite:0.86 alpha:1.0],
+    [UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0]
+  ];
   for(int i=0;i<8;i++){
     UIButton *gb=[UIButton buttonWithType:UIButtonTypeCustom];
     gb.layer.cornerRadius=24;
-    gb.backgroundColor=[UIColor colorWithRed:.11 green:.14 blue:.20 alpha:.75];
-    gb.layer.borderWidth=1.2;
-    gb.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:.20].CGColor;
+    gb.backgroundColor=[UIColor colorWithRed:0.062 green:0.080 blue:0.114 alpha:0.92];
+    gb.layer.borderWidth=0.9;
+    gb.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
     gb.showsTouchWhenHighlighted=YES;
-    UIView *spec=[[UIView alloc]initWithFrame:CGRectMake(16,1,148,1.5)];spec.backgroundColor=[UIColor colorWithWhite:1.0 alpha:.35];spec.userInteractionEnabled=NO;[gb addSubview:spec];
-    UIImageView *ib=[[UIImageView alloc]initWithImage:[UIImage imageNamed:gridIconNames[i]]];
+    UIView *spec=[[UIView alloc]initWithFrame:CGRectMake(24,1,132,1.0)];spec.backgroundColor=[UIColor colorWithWhite:1.0 alpha:0.22];spec.userInteractionEnabled=NO;[gb addSubview:spec];
+    UIImageView *ib=[[UIImageView alloc]initWithImage:TRDGlassIcon(cpGridKinds[i], 76.0, cpGridTints[i])];
     ib.tag=101;
     ib.contentMode=UIViewContentModeScaleAspectFit;
-    ib.layer.cornerRadius=20;
-    ib.clipsToBounds=YES;
     ib.userInteractionEnabled=NO;
     [gb addSubview:ib];
     UILabel *gt=[[UILabel alloc]init];
     gt.tag=102;
     gt.text=gridTitles[i];
-    gt.font=[UIFont fontWithName:@"HelveticaNeue-Medium" size:16]?:[UIFont boldSystemFontOfSize:16];
-    gt.textColor=[UIColor whiteColor];
+    gt.font=[UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
+    gt.textColor=[UIColor colorWithWhite:0.95 alpha:1.0];
     gt.textAlignment=NSTextAlignmentCenter;
     gt.userInteractionEnabled=NO;
     [gb addSubview:gt];
@@ -4796,7 +4818,8 @@ static NSUInteger gTRDUpdateTicks=0;
       self.voicePill.hidden = NO;
       self.voicePill.frame = CGRectMake(dockX + 13, 374, 50, 50);
       self.voicePill.layer.cornerRadius = 25.0;
-      self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:22.0];
+      self.voicePill.imageView.contentMode = UIViewContentModeScaleAspectFit;
+      self.voicePill.contentEdgeInsets = UIEdgeInsetsMake(2, 2, 2, 2);
       [self.view bringSubviewToFront:self.voicePill];
     }
     UIView *parkedInCp = [self.view viewWithTag:9702];
