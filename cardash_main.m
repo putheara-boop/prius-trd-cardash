@@ -326,7 +326,7 @@ static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
   CGFloat s = ptSize;
   CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
 
-  BOOL isOrb = (kind == 10 || kind == 11);
+  BOOL isOrb = (kind == 10 || kind == 11 || kind == 29);
   CGRect lensR = CGRectInset(CGRectMake(0, 0, s, s), 0.75, 0.75);
   UIBezierPath *lens = isOrb
     ? [UIBezierPath bezierPathWithOvalInRect:lensR]
@@ -552,6 +552,26 @@ static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
     CGContextStrokePath(ctx);
     CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.25, s * 0.59, s * 0.17, s * 0.14));
     CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.59, s * 0.53, s * 0.17, s * 0.14));
+  } else if (kind == 29) {
+    // Clear Cache Clean Sparkles (4-point hero star + micro star)
+    UIBezierPath *star = [UIBezierPath bezierPath];
+    CGFloat cx = s * 0.46, cy = s * 0.52, rOut = s * 0.27, rIn = s * 0.08;
+    [star moveToPoint:CGPointMake(cx, cy - rOut)];
+    [star addQuadCurveToPoint:CGPointMake(cx + rOut, cy) controlPoint:CGPointMake(cx + rIn, cy - rIn)];
+    [star addQuadCurveToPoint:CGPointMake(cx, cy + rOut) controlPoint:CGPointMake(cx + rIn, cy + rIn)];
+    [star addQuadCurveToPoint:CGPointMake(cx - rOut, cy) controlPoint:CGPointMake(cx - rIn, cy + rIn)];
+    [star addQuadCurveToPoint:CGPointMake(cx, cy - rOut) controlPoint:CGPointMake(cx - rIn, cy - rIn)];
+    [star closePath];
+    [star fill];
+    UIBezierPath *s2 = [UIBezierPath bezierPath];
+    CGFloat x2 = s * 0.72, y2 = s * 0.30, ro2 = s * 0.11, ri2 = s * 0.032;
+    [s2 moveToPoint:CGPointMake(x2, y2 - ro2)];
+    [s2 addQuadCurveToPoint:CGPointMake(x2 + ro2, y2) controlPoint:CGPointMake(x2 + ri2, y2 - ri2)];
+    [s2 addQuadCurveToPoint:CGPointMake(x2, y2 + ro2) controlPoint:CGPointMake(x2 + ri2, y2 + ri2)];
+    [s2 addQuadCurveToPoint:CGPointMake(x2 - ro2, y2) controlPoint:CGPointMake(x2 - ri2, y2 + ri2)];
+    [s2 addQuadCurveToPoint:CGPointMake(x2, y2 - ro2) controlPoint:CGPointMake(x2 - ri2, y2 - ri2)];
+    [s2 closePath];
+    [s2 fill];
   }
   CGContextRestoreGState(ctx);
   CGColorSpaceRelease(cs);
@@ -3010,9 +3030,12 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 
 
 @property (nonatomic, strong) UILabel *topClockLabel;
-@property (nonatomic, strong) UIButton *obdStatusPill, *dayNightPill, *thaiVoicePill, *settingsPill, *helpPill, *voicePill;
+@property (nonatomic, strong) UIButton *obdStatusPill, *dayNightPill, *thaiVoicePill, *settingsPill, *helpPill, *voicePill, *cachePill;
 -(void)layoutFloatingMicInBounds:(CGRect)b;
 -(void)dragFloatingMic:(UIPanGestureRecognizer *)pan;
+-(void)layoutFloatingCacheInBounds:(CGRect)b;
+-(void)dragFloatingCache:(UIPanGestureRecognizer *)pan;
+-(void)clearAppCacheTapped;
 @property (nonatomic, strong) UILabel *voiceBanner;
 @property (nonatomic, strong) AVAudioEngine *voiceEngine;
 @property (nonatomic, strong) SFSpeechRecognizer *speechRecognizer;
@@ -4041,6 +4064,25 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   [self.voicePill addGestureRecognizer:micPan];
   [self.view addSubview:self.voicePill];
 
+  self.cachePill = [UIButton buttonWithType:UIButtonTypeCustom];
+  self.cachePill.backgroundColor = [UIColor colorWithRed:0.06 green:0.20 blue:0.32 alpha:0.88];
+  self.cachePill.layer.cornerRadius = 23;
+  self.cachePill.layer.borderWidth = 1.0;
+  self.cachePill.layer.borderColor = [UIColor colorWithRed:0.42 green:0.90 blue:1.0 alpha:0.55].CGColor;
+  self.cachePill.layer.shadowColor = [UIColor colorWithRed:0.15 green:0.78 blue:1.0 alpha:1.0].CGColor;
+  self.cachePill.layer.shadowOpacity = 0.48;
+  self.cachePill.layer.shadowRadius = 9;
+  self.cachePill.layer.shadowOffset = CGSizeMake(0, 3);
+  self.cachePill.layer.zPosition = 9998;
+  self.cachePill.accessibilityLabel = @"Clear Cache";
+  [self.cachePill setTitle:@"" forState:UIControlStateNormal];
+  [self.cachePill setImage:TRDGlassIcon(29, 42.0, [UIColor colorWithRed:0.28 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+  [self.cachePill addTarget:self action:@selector(clearAppCacheTapped) forControlEvents:UIControlEventTouchUpInside];
+  UIPanGestureRecognizer *cachePan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragFloatingCache:)];
+  cachePan.cancelsTouchesInView = YES;
+  [self.cachePill addGestureRecognizer:cachePan];
+  [self.view addSubview:self.cachePill];
+
   self.homeCarLightBeams = [[TRDCarLightBeamsView alloc] initWithFrame:CGRectZero];
   self.homeCarLightBeams.hidden = YES;
   [self.view addSubview:self.homeCarLightBeams];
@@ -4814,6 +4856,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view bringSubviewToFront:self.carplayTelemetryWidget];
     }
     [self.view bringSubviewToFront:self.carplayDock];
+    if (self.cachePill) self.cachePill.hidden = YES;
     if (self.voicePill) {
       self.voicePill.hidden = NO;
       self.voicePill.frame = CGRectMake(dockX + 13, 374, 50, 50);
@@ -5188,9 +5231,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.thaiVoicePill.layer.cornerRadius = 10;
     [self updateDrive12VPill];
 
-    // Floating 60x60 RHD Voice Mic Button (bottom-right driver side, draggable!)
+    // Floating 60x60 RHD Voice Mic Button + 46x46 Clear Cache Orb (draggable!)
     self.voicePill.hidden = NO;
     [self layoutFloatingMicInBounds:self.view.bounds];
+    if (self.cachePill) {
+      self.cachePill.hidden = NO;
+      [self layoutFloatingCacheInBounds:self.view.bounds];
+    }
 
     // Balanced 3-Column Layout: Left (264px), Center (432px), Right (272px)
     CGFloat leftX = 18, leftW = 264;
@@ -5984,9 +6031,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
     [self.helpPill setTitle:@"HELP" forState:UIControlStateNormal];
 
-    // Floating 60x60 RHD Voice Mic Button
+    // Floating 60x60 RHD Voice Mic Button + 46x46 Clear Cache Orb
     self.voicePill.hidden = NO;
     [self layoutFloatingMicInBounds:self.view.bounds];
+    if (self.cachePill) {
+      self.cachePill.hidden = NO;
+      [self layoutFloatingCacheInBounds:self.view.bounds];
+    }
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
@@ -10936,9 +10987,86 @@ static CGFloat gTRDMicSavedY = -1.0;
  CGFloat my = MAX(52.0, MIN(bh - sz - 16.0, gTRDMicSavedY));
  self.voicePill.frame = CGRectMake(mx, my, sz, sz);
  self.voicePill.layer.cornerRadius = sz * 0.5;
- self.voicePill.layer.borderWidth = 2.0;
- self.voicePill.titleLabel.font = [UIFont boldSystemFontOfSize:28.0];
+ self.voicePill.layer.borderWidth = 1.1;
+ self.voicePill.contentEdgeInsets = UIEdgeInsetsZero;
  [self.view bringSubviewToFront:self.voicePill];
+}
+
+static BOOL gTRDCacheDragging = NO;
+static CGFloat gTRDCacheSavedX = -1.0;
+static CGFloat gTRDCacheSavedY = -1.0;
+
+-(void)layoutFloatingCacheInBounds:(CGRect)b{
+ if(gTRDCacheDragging || !self.cachePill) return;
+ CGFloat bw = MAX(b.size.width, b.size.height);
+ CGFloat bh = MIN(b.size.width, b.size.height);
+ if(bw < 200.0 || bh < 200.0) return;
+ CGFloat sz = 46.0;
+ if(gTRDCacheSavedX < 0 || gTRDCacheSavedY < 0){
+  NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+  if([ud objectForKey:@"TRDFloatingCacheX"] && [ud objectForKey:@"TRDFloatingCacheY"]){
+   gTRDCacheSavedX = [ud doubleForKey:@"TRDFloatingCacheX"];
+   gTRDCacheSavedY = [ud doubleForKey:@"TRDFloatingCacheY"];
+  }else{
+   gTRDCacheSavedX = bw - sz - 18.0;
+   gTRDCacheSavedY = 122.0;
+  }
+ }
+ CGFloat cx = MAX(12.0, MIN(bw - sz - 12.0, gTRDCacheSavedX));
+ CGFloat cy = MAX(52.0, MIN(bh - sz - 16.0, gTRDCacheSavedY));
+ self.cachePill.frame = CGRectMake(cx, cy, sz, sz);
+ self.cachePill.layer.cornerRadius = sz * 0.5;
+ [self.view bringSubviewToFront:self.cachePill];
+}
+
+-(void)dragFloatingCache:(UIPanGestureRecognizer *)pan{
+ if(pan.state == UIGestureRecognizerStateBegan){
+  gTRDCacheDragging = YES;
+ }
+ CGPoint tr = [pan translationInView:self.view];
+ CGFloat bw = MAX(self.view.bounds.size.width, self.view.bounds.size.height);
+ CGFloat bh = MIN(self.view.bounds.size.width, self.view.bounds.size.height);
+ CGRect f = self.cachePill.frame;
+ f.origin.x = MAX(12.0, MIN(bw - f.size.width - 12.0, f.origin.x + tr.x));
+ f.origin.y = MAX(52.0, MIN(bh - f.size.height - 16.0, f.origin.y + tr.y));
+ gTRDCacheSavedX = f.origin.x;
+ gTRDCacheSavedY = f.origin.y;
+ self.cachePill.center = CGPointMake(f.origin.x + f.size.width * 0.5, f.origin.y + f.size.height * 0.5);
+ [pan setTranslation:CGPointZero inView:self.view];
+ if(pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled || pan.state == UIGestureRecognizerStateFailed){
+  gTRDCacheDragging = NO;
+  NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+  [ud setDouble:gTRDCacheSavedX forKey:@"TRDFloatingCacheX"];
+  [ud setDouble:gTRDCacheSavedY forKey:@"TRDFloatingCacheY"];
+  [ud synchronize];
+ }
+}
+
+-(void)clearAppCacheTapped{
+ [UIView animateWithDuration:0.12 animations:^{
+  self.cachePill.transform = CGAffineTransformMakeScale(0.84, 0.84);
+ } completion:^(BOOL finished) {
+  [UIView animateWithDuration:0.18 animations:^{
+   self.cachePill.transform = CGAffineTransformIdentity;
+  }];
+ }];
+ double beforeMB = TRDCurrentRAMMegabytes();
+ [[NSURLCache sharedURLCache] removeAllCachedResponses];
+ NSFileManager *fm = [NSFileManager defaultManager];
+ NSArray *dirs = @[NSTemporaryDirectory(), @"/var/mobile/Library/Caches/com.codex.cardash"];
+ for(NSString *d in dirs){
+  NSArray *items = [fm contentsOfDirectoryAtPath:d error:nil];
+  for(NSString *name in items){
+   if([name hasSuffix:@".plist"]) continue;
+   [fm removeItemAtPath:[d stringByAppendingPathComponent:name] error:nil];
+  }
+ }
+ [self releaseArtwork];
+ [self refreshNowPlaying];
+ double afterMB = TRDCurrentRAMMegabytes();
+ [self showVoiceToast:[NSString stringWithFormat:@"✨ ล้างแคชเรียบร้อย (RAM %.0f → %.0f MB)", beforeMB, afterMB]
+                color:[UIColor colorWithRed:0.30 green:0.94 blue:1.0 alpha:1.0]
+             autoHide:2.8];
 }
 
 -(void)dragFloatingMic:(UIPanGestureRecognizer *)pan{
