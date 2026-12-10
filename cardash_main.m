@@ -3798,9 +3798,9 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
       }
       tripHeading.frame = CGRectMake(0, 0, htbL.bounds.size.width, 18);
       if(![tripHeading.text isEqualToString:slotTitle]) tripHeading.text = slotTitle;
-      NSArray *names = @[@"ระยะทาง", @"น้ำมันใช้", @"สิ้นเปลือง",
-                         [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag],
-                         @"ความเร็วเฉลี่ย", @"เวลาขับขี่"];
+      NSArray *names = @[@"DISTANCE", @"FUEL USED", @"AVG FUEL",
+                         [NSString stringWithFormat:@"COST (%@)", fuelTag],
+                         @"AVG SPEED", @"DRIVE TIME"];
       NSArray *values = @[distFmt, [NSString stringWithFormat:@"%.2f L", fuelL],
                           kmlShort, [NSString stringWithFormat:@"฿ %.2f", cost],
                           [NSString stringWithFormat:@"%.1f km/h", avgSpd], timeStr];
@@ -5329,7 +5329,7 @@ static NSUInteger gTRDUpdateTicks=0;
       abTitle.adjustsFontSizeToFitWidth = YES;
       abTitle.minimumScaleFactor = 0.85;
       abTitle.textColor = [UIColor colorWithRed:0.0 green:0.92 blue:1.0 alpha:1.0];
-      abTitle.text = @"📍 ระยะทางตั้งแต่สตาร์ทรถ (A➔B)";
+      abTitle.text = @"📍 TRIP SINCE START (A➔B)";
       abTitle.userInteractionEnabled = NO;
       [abPod addSubview:abTitle];
 
@@ -5374,7 +5374,7 @@ static NSUInteger gTRDUpdateTicks=0;
       abResetHint.layer.borderWidth = 0.9;
       abResetHint.layer.borderColor = [UIColor colorWithRed:0.20 green:0.75 blue:0.95 alpha:0.35].CGColor;
       abResetHint.clipsToBounds = YES;
-      abResetHint.text = @"↻ แตะเพื่อรีเซ็ต";
+      abResetHint.text = @"↻ RESET";
       abResetHint.userInteractionEnabled = NO;
       [abPod addSubview:abResetHint];
 
@@ -5441,7 +5441,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveCameraButton.frame = CGRectMake(centerX + 16, row1Y, halfW, 48);
     [self.driveCameraButton setImage:TRDGlassIcon(25, 24.0, [UIColor colorWithRed:0.35 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveCameraButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
-    [self.driveCameraButton setTitle:@"กล้องมองหลัง / มุมอับ" forState:UIControlStateNormal];
+    [self.driveCameraButton setTitle:@"REAR CAM / มุมอับ" forState:UIControlStateNormal];
     self.driveCameraButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
     self.driveCameraButton.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.driveCameraButton.titleLabel.minimumScaleFactor = 0.78;
@@ -5593,7 +5593,7 @@ static NSUInteger gTRDUpdateTicks=0;
       bH.adjustsFontSizeToFitWidth = YES;
       bH.minimumScaleFactor = 0.88;
       bH.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
-      bH.text = @"⚡ แบตเตอรี่ไฮบริด (HV SOC)";
+      bH.text = @"⚡ HV BATTERY • SOC";
       [self.driveBatteryCard addSubview:bH];
 
       UIView *barBg = [[UIView alloc] initWithFrame:CGRectMake(12, 32, rightW - 44, 20)];
@@ -5617,7 +5617,7 @@ static NSUInteger gTRDUpdateTicks=0;
       bS.text = @"--% (WAITING ECU)\nแรงดัน: -- V  •  -- A";
       [self.driveBatteryCard addSubview:bS];
     }
-    bH.text = @"⚡ แบตเตอรี่ไฮบริด (HV SOC)";
+    bH.text = @"⚡ HV BATTERY • SOC";
     bH.font = [UIFont boldSystemFontOfSize:13.5];
     bH.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
     UIView *barBgRef = [self.driveBatteryCard viewWithTag:813];
@@ -5671,7 +5671,7 @@ static NSUInteger gTRDUpdateTicks=0;
 
       // 4 Metric Rows (Spacious 47pt rows + crisp single-line titles)
       NSString *fuelTag = TRDFuelShortCode([TRDOBDClient sharedClient].selectedFuelTypeIndex);
-      NSArray *rTitles = @[@"ระยะทาง", @"สิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลา • เฉลี่ย"];
+      NSArray *rTitles = @[@"DISTANCE", @"AVG FUEL", [NSString stringWithFormat:@"COST (%@)", fuelTag], @"TIME • AVG"];
       for (int r = 0; r < 4; r++) {
         CGFloat ry = 88 + r * 53;
         CGFloat rowH = 47.0;
@@ -5710,7 +5710,7 @@ static NSUInteger gTRDUpdateTicks=0;
       fullTripBtn.layer.cornerRadius = 9;
       fullTripBtn.layer.borderWidth = 1.1;
       fullTripBtn.layer.borderColor = [UIColor colorWithRed:0.0 green:0.85 blue:1.0 alpha:0.5].CGColor;
-      [fullTripBtn setTitle:@"🔄 รีเซ็ตทริป / สลับโหมดดูทริป ›" forState:UIControlStateNormal];
+      [fullTripBtn setTitle:@"🔄 RESET / SWITCH TRIP ›" forState:UIControlStateNormal];
       [fullTripBtn setTitleColor:[UIColor colorWithRed:0.2 green:0.95 blue:1.0 alpha:1] forState:UIControlStateNormal];
       fullTripBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
       [fullTripBtn addTarget:self action:@selector(resetTripMenu) forControlEvents:UIControlEventTouchUpInside];
@@ -5734,7 +5734,7 @@ static NSUInteger gTRDUpdateTicks=0;
         rL.frame = CGRectMake(16, ry, 110, 47.0);
         rL.font = [UIFont boldSystemFontOfSize:14.5];
         rL.numberOfLines = 1;
-        if (r == 3) rL.text = @"เวลา • เฉลี่ย";
+        if (r == 3) rL.text = @"TIME • AVG";
       }
       UILabel *rV = (UILabel *)[self.driveTripCard viewWithTag:851 + r];
       if (rV) { rV.frame = CGRectMake(126, ry, tcW - 140, 47.0); rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 15.5 : 19.0) weight:UIFontWeightBold]; }
@@ -5742,7 +5742,7 @@ static NSUInteger gTRDUpdateTicks=0;
     UIButton *fullTripBtn = (UIButton *)[self.driveTripCard viewWithTag:860];
     if (fullTripBtn) {
       fullTripBtn.frame = CGRectMake(10, 300, tcW - 20, 40);
-      [fullTripBtn setTitle:@"🔄 รีเซ็ตทริป / สลับโหมดดูทริป ›" forState:UIControlStateNormal];
+      [fullTripBtn setTitle:@"🔄 RESET / SWITCH TRIP ›" forState:UIControlStateNormal];
       [fullTripBtn removeTarget:self action:@selector(openTrip) forControlEvents:UIControlEventTouchUpInside];
       [fullTripBtn addTarget:self action:@selector(resetTripMenu) forControlEvents:UIControlEventTouchUpInside];
     }
@@ -6151,7 +6151,7 @@ static NSUInteger gTRDUpdateTicks=0;
           heading.tag = tTag + 20;
           heading.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
           heading.textColor = [UIColor colorWithWhite:0.78 alpha:1];
-          heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
+          heading.text = (@[@"ENGINE • ICE", @"INVERTER • A/C", @"12V AUX • e-CVT"])[tTag - 601];
           [self.homeThermalsCard addSubview:heading];
         }
         heading.frame = CGRectMake(14, rowY + 3, leftW - 48, 14);
@@ -7246,7 +7246,7 @@ static NSUInteger gTRDUpdateTicks=0;
   if(isfinite(durSec)&&durSec>0){
    curSec=MIN(curSec,durSec);
    double remSec=MAX(0,durSec-curSec);
-   NSString *tStr=[NSString stringWithFormat:@"เล่นไป %@ / %@ (เหลือ -%@)",[self trackTimeString:curSec],[self trackTimeString:durSec],[self trackTimeString:remSec]];
+   NSString *tStr=[NSString stringWithFormat:@"%@ / %@  •  -%@",[self trackTimeString:curSec],[self trackTimeString:durSec],[self trackTimeString:remSec]];
    if(![self.trackTime.text isEqualToString:tStr])self.trackTime.text=tStr;
    self.trackProgress.progress=MAX(0,MIN(1,curSec/durSec));
    if(self.offlinePlaybackActive){
@@ -7282,11 +7282,11 @@ static NSUInteger gTRDUpdateTicks=0;
  double remaining=(self.mediaDuration>0)?MAX(0,self.mediaDuration-elapsed):0;
  NSString *newTime=nil;
  if(self.mediaDuration>0){
-  newTime=[NSString stringWithFormat:@"เล่นไป %@ / %@ (เหลือ -%@)",[self trackTimeString:elapsed],[self trackTimeString:self.mediaDuration],[self trackTimeString:remaining]];
+  newTime=[NSString stringWithFormat:@"%@ / %@  •  -%@",[self trackTimeString:elapsed],[self trackTimeString:self.mediaDuration],[self trackTimeString:remaining]];
  }else if(self.hasElapsed){
-  newTime=[NSString stringWithFormat:@"เล่นไป %@ / --:--",[self trackTimeString:elapsed]];
+  newTime=[NSString stringWithFormat:@"%@ / --:--",[self trackTimeString:elapsed]];
  }else{
-  newTime=@"เวลาเพลง: 0:00 / --:-- (เหลือ -0:00)";
+  newTime=@"0:00 / --:--";
  }
  if(![self.trackTime.text isEqualToString:newTime]){
   self.trackTime.text=newTime;
@@ -11577,13 +11577,13 @@ static CGFloat gTRDMicSavedY = -1.0;
    if(ecoD){
     NSString *thrState = (obd.engineRPM > 1850) ? @"เร่งแรง (PWR)" : (obd.engineRPM > 100) ? @"ขับปกติ (Hybrid)" : @"ไฟฟ้าเงียบ (EV)";
     NSString *regState = (obd.hvPackCurrent < -0.5) ? [NSString stringWithFormat:@"ชาร์จคืน %.1f kW", obd.regenBrakingPowerKW] : @"พร้อมปั่นไฟชะลอ";
-    NSString *t = [NSString stringWithFormat:@"• HYBRID: %@\n• THROTTLE: %@\n• REGEN: %@\n• แตะสลับโหมดการ์ด ▸", obd.isConnected ? @"LIVE OBD2" : @"STANDBY", thrState, regState];
+    NSString *t = [NSString stringWithFormat:@"• HYBRID: %@\n• THROTTLE: %@\n• REGEN: %@\n• TAP TO SWITCH ▸", obd.isConnected ? @"LIVE OBD2" : @"STANDBY", thrState, regState];
     if(![ecoD.text isEqualToString:t]){
      NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
      ps.lineSpacing = 9.0;
      ps.lineBreakMode = NSLineBreakByTruncatingTail;
      NSMutableAttributedString *details = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.96 alpha:1], NSParagraphStyleAttributeName: ps}];
-     NSRange hint = [t rangeOfString:@"• แตะสลับโหมดการ์ด ▸"];
+     NSRange hint = [t rangeOfString:@"• TAP TO SWITCH ▸"];
      if(hint.location != NSNotFound)[details addAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1]} range:hint];
      ecoD.attributedText = details;
     }
@@ -11607,13 +11607,13 @@ static CGFloat gTRDMicSavedY = -1.0;
     if(![ecoS.text isEqualToString:t]) ecoS.text = t;
    }
    if(ecoD){
-    NSString *t = [NSString stringWithFormat:@"• แบต HV: %.1f°C (ลม %.0f°C)\n• MG2: %.0f°C • ไฟ 12V: %.2fV\n• ชิป A7: %@\n• แตะสลับโหมดการ์ด ▸", obd.hvBatteryTempC, obd.hvIntakeTempC, obd.mg2TempC, obd.auxBatteryVoltage, a7State];
+    NSString *t = [NSString stringWithFormat:@"• HV BATT: %.1f°C (IN %.0f°C)\n• MG2: %.0f°C • 12V: %.2fV\n• CPU A7: %@\n• TAP TO SWITCH ▸", obd.hvBatteryTempC, obd.hvIntakeTempC, obd.mg2TempC, obd.auxBatteryVoltage, a7State];
     if(![ecoD.text isEqualToString:t]){
      NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
      ps.lineSpacing = 9.0;
      ps.lineBreakMode = NSLineBreakByTruncatingTail;
      NSMutableAttributedString *details = [[NSMutableAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold], NSForegroundColorAttributeName: [UIColor colorWithWhite:0.96 alpha:1], NSParagraphStyleAttributeName: ps}];
-     NSRange hint = [t rangeOfString:@"• แตะสลับโหมดการ์ด ▸"];
+     NSRange hint = [t rangeOfString:@"• TAP TO SWITCH ▸"];
      if(hint.location != NSNotFound)[details addAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium], NSForegroundColorAttributeName:[UIColor colorWithWhite:0.78 alpha:1]} range:hint];
      ecoD.attributedText = details;
     }
@@ -11840,7 +11840,7 @@ static CGFloat gTRDMicSavedY = -1.0;
   UILabel *pbLbl = (UILabel *)[pCard viewWithTag:703];
   if(pbLbl){
    NSString *socGrade = (obd.hybridBatterySOC >= 40.0 && obd.hybridBatterySOC <= 80.0) ? @"ปกติ" : @"ต้องเฝ้าระวัง";
-   NSString *curSign = (obd.hvPackCurrent < 0) ? @"ชาร์จ" : @"โหลด";
+   NSString *curSign = (obd.hvPackCurrent < 0) ? @"CHG" : @"LOAD";
    NSString *t = [NSString stringWithFormat:@"SOC %.1f%% • %@\nPACK %.1f V\n%@ %+.2f A\n14 BLOCKS • ΔSOC %.1f%%",
                  obd.hybridBatterySOC, socGrade, obd.hvPackVoltage, curSign, obd.hvPackCurrent, obd.hvDeltaSOC];
    if(![pbLbl.text isEqualToString:t]){
@@ -11876,11 +11876,11 @@ static CGFloat gTRDMicSavedY = -1.0;
   if(mlLbl){
    NSString *fanTag = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"🌀L%ld", (long)obd.activeHVFanCommanded] : @"🌀AUTO";
    NSString *l1 = [NSString stringWithFormat:@"⚙️ MG2  %ld RPM\n", (long)obd.mg2RPM];
-   NSString *l2 = [NSString stringWithFormat:@"   %.0f °C • รถ %.0f km/h\n", obd.mg2TempC, obd.currentSpeedKmh];
+   NSString *l2 = [NSString stringWithFormat:@"   %.0f °C • SPD %.0f km/h\n", obd.mg2TempC, obd.currentSpeedKmh];
    NSString *l3 = [NSString stringWithFormat:@"⚡ MG1  %ld RPM\n", (long)obd.mg1RPM];
    NSString *l4 = [NSString stringWithFormat:@"   %.0f °C • ICE %ld RPM\n", obd.mg1TempC, (long)obd.engineRPM];
    NSString *l5 = [NSString stringWithFormat:@"🌡️ HV BAT • %@\n", fanTag];
-   NSString *l6 = [NSString stringWithFormat:@"   %.1f °C • ลมดูด %.1f °C", obd.hvBatteryTempC, obd.hvIntakeTempC];
+   NSString *l6 = [NSString stringWithFormat:@"   %.1f °C • INTAKE %.1f °C", obd.hvBatteryTempC, obd.hvIntakeTempC];
    NSString *t = [NSString stringWithFormat:@"%@%@%@%@%@%@", l1, l2, l3, l4, l5, l6];
    if(![mlLbl.text isEqualToString:t]){
     NSMutableParagraphStyle *hdrPs = [[NSMutableParagraphStyle alloc] init];
@@ -11956,10 +11956,10 @@ static CGFloat gTRDMicSavedY = -1.0;
    if(![socText.text isEqualToString:socSummary]) socText.text = socSummary;
    NSString *fanValue = (obd.activeHVFanCommanded > 0) ? [NSString stringWithFormat:@"L%ld", (long)obd.activeHVFanCommanded] : @"AUTO";
    NSArray *readouts = @[
-    [NSString stringWithFormat:@"แบต %.1f°C", obd.hvBatteryTempC],
-    [NSString stringWithFormat:@"พัดลม %@", fanValue],
-    [NSString stringWithFormat:@"HV %.1f V", obd.hvPackVoltage],
-    [NSString stringWithFormat:@"กระแส %+.1f A", obd.hvPackCurrent]
+    [NSString stringWithFormat:@"TEMP %.1f°C", obd.hvBatteryTempC],
+    [NSString stringWithFormat:@"FAN %@", fanValue],
+    [NSString stringWithFormat:@"PACK %.1f V", obd.hvPackVoltage],
+    [NSString stringWithFormat:@"LOAD %+.1f A", obd.hvPackCurrent]
    ];
    CGFloat cellW = (bS.bounds.size.width - 8.0) / 2.0;
    for(NSInteger i=0; i<4; i++){
