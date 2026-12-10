@@ -1087,11 +1087,20 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   [[UIColor whiteColor] setFill];
   [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(lamp.x - 3, lamp.y - 1.5, 6, 3) cornerRadius:1.5] fill];
 
-  // Subtle Rear LED Taillight bar
+  // Luminous Rear LED Taillight bar + soft ruby halo glow
   CGPoint tail = CGPointMake(w * 0.916, h * 0.39);
-  [[UIColor colorWithRed:1.0 green:0.12 blue:0.20 alpha:0.55] setFill];
+  CGColorSpaceRef tcs = CGColorSpaceCreateDeviceRGB();
+  CGFloat tCols[] = { 1.0, 0.14, 0.22, 0.55, 1.0, 0.08, 0.14, 0.0 };
+  CGFloat tLocs[] = { 0.0, 1.0 };
+  CGGradientRef tGrad = CGGradientCreateWithColorComponents(tcs, tCols, tLocs, 2);
+  if (tGrad) {
+    CGContextDrawRadialGradient(ctx, tGrad, tail, 1.0, tail, 18.0, 0);
+    CGGradientRelease(tGrad);
+  }
+  CGColorSpaceRelease(tcs);
+  [[UIColor colorWithRed:1.0 green:0.14 blue:0.22 alpha:0.68] setFill];
   [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 5, tail.y - 7, 9, 14) cornerRadius:3.5] fill];
-  [[UIColor colorWithRed:1.0 green:0.55 blue:0.55 alpha:0.85] setFill];
+  [[UIColor colorWithRed:1.0 green:0.60 blue:0.60 alpha:0.92] setFill];
   [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(tail.x - 2.5, tail.y - 4.5, 4.5, 9) cornerRadius:2.0] fill];
 }
 @end
@@ -3634,13 +3643,14 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
 
 -(void)updateHeadlightBeamsUI:(TRDOBDClient *)obd{
   BOOL lightsActive = (obd.headlightSensorsLive && (obd.tailLightsOn || obd.headlightsOn || obd.highBeamOn));
-  CGFloat beamAlpha = obd.highBeamOn ? 1.0 : (obd.headlightsOn ? 0.85 : 0.35);
+  BOOL brakeGlow = (obd.isConnected && obd.hvPackCurrent < -12.0 && obd.currentSpeedKmh > 2.0);
+  CGFloat beamAlpha = obd.highBeamOn ? 1.0 : (obd.headlightsOn ? 0.85 : (brakeGlow ? 0.55 : 0.38));
   if(self.driveCar.lightBeams){
     self.driveCar.lightBeams.hidden = !lightsActive;
     self.driveCar.lightBeams.alpha = beamAlpha;
   }
   if(self.homeCarLightBeams){
-    self.homeCarLightBeams.hidden = !lightsActive;
+    self.homeCarLightBeams.hidden = !(lightsActive || brakeGlow);
     self.homeCarLightBeams.alpha = beamAlpha;
   }
 }
@@ -4409,7 +4419,7 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
  self.driveLeftCard=[[UIView alloc]init];self.driveLeftCard.backgroundColor=[UIColor colorWithRed:.06 green:.07 blue:.09 alpha:.92];self.driveLeftCard.layer.cornerRadius=14;self.driveLeftCard.layer.borderWidth=1.2;self.driveLeftCard.layer.borderColor=[blue colorWithAlphaComponent:.35].CGColor;self.driveLeftCard.hidden=YES;self.driveLeftCard.userInteractionEnabled=NO;[self.view addSubview:self.driveLeftCard];
  self.driveRightCard=[[UIView alloc]init];self.driveRightCard.backgroundColor=[UIColor colorWithRed:.06 green:.07 blue:.09 alpha:.92];self.driveRightCard.layer.cornerRadius=14;self.driveRightCard.layer.borderWidth=1.2;self.driveRightCard.layer.borderColor=[blue colorWithAlphaComponent:.35].CGColor;self.driveRightCard.hidden=YES;self.driveRightCard.userInteractionEnabled=NO;[self.view addSubview:self.driveRightCard];
  self.carGlow=[UIView new];self.carGlow.userInteractionEnabled=NO;self.carGlow.hidden=YES;CAGradientLayer *glow=[CAGradientLayer layer];glow.name=@"carGlow";glow.startPoint=CGPointMake(0,.5);glow.endPoint=CGPointMake(1,.5);[self.carGlow.layer addSublayer:glow];[self.view addSubview:self.carGlow];
- self.carImage=[[UIImageView alloc]initWithImage:[UIImage imageNamed:@"TRDRealPrius.png"]];self.carImage.contentMode=UIViewContentModeScaleAspectFit;[self.view addSubview:self.carImage];
+ self.carImage=[[UIImageView alloc]initWithImage:[UIImage imageNamed:@"TRDRealPrius.png"]];self.carImage.contentMode=UIViewContentModeScaleAspectFit;self.carImage.userInteractionEnabled=YES;[self.carImage addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDrive)]];[self.view addSubview:self.carImage];
  self.arc=[CAShapeLayer layer];self.arc.fillColor=[UIColor clearColor].CGColor;self.arc.strokeColor=[UIColor colorWithWhite:.15 alpha:1].CGColor;self.arc.lineWidth=5;self.arc.lineCap=kCALineCapRound;[self.view.layer addSublayer:self.arc];
  self.progress=[CAShapeLayer layer];self.progress.fillColor=[UIColor clearColor].CGColor;self.progress.strokeColor=blue.CGColor;self.progress.lineWidth=5;self.progress.lineCap=kCALineCapRound;self.progress.strokeEnd=0;[self.view.layer addSublayer:self.progress];
  self.speed=[self label:110 color:[UIColor whiteColor]];self.speed.font=[UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:110];self.speed.textAlignment=NSTextAlignmentCenter;self.speed.text=@"--";
@@ -6297,7 +6307,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.energyFlowLabel.layer.borderColor = innerGlassBorder;
     self.energyFlowLabel.backgroundColor = innerGlassBg;
 
-    // Hero Car Showroom Stage (Smart Auto-Show: full-width centered Prius when all 5 doors closed; pops up 5-Door warning when any door opens)
+    // Hero Car Showroom Stage (Smart Auto-Show + 2026 Showroom Ambient Floor Glow tinted by Drive Mode)
+    self.drive3DGrid.hidden = NO;
+    self.drive3DGrid.frame = CGRectMake(centerX + 12, topY + 34, centerW - 24, 198);
+    self.drive3DGrid.isMoving = NO;
+    self.drive3DGrid.powerRatio = (TRDTheme == 0) ? 0.65 : ((TRDTheme == 1) ? -0.65 : 0.0);
+    [self.drive3DGrid setNeedsDisplay];
+
     BOOL homeAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.carImage.hidden = NO;
     if (homeAnyDoorOpen) {
@@ -6706,6 +6722,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.energyFlowLabel];
     [self.view bringSubviewToFront:self.frontMotorBox];
     [self.view bringSubviewToFront:self.rearBatteryBox];
+    [self.view bringSubviewToFront:self.drive3DGrid];
     [self.view bringSubviewToFront:self.carImage];
     [self.view bringSubviewToFront:self.homeCarLightBeams];
     [self.view bringSubviewToFront:self.doorDiagramView];
