@@ -10028,6 +10028,8 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   NSDate *reqAt = [NSDate date];
   [@{@"query":q, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
   notify_post("com.codex.trd.music.voicesearch");
+  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.6];
+  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.2];
   // Wake audioNINJA silently in background first via FBSSystemService (__ActivateSuspended) so screen NEVER leaves CarDash!
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
    NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];

@@ -1733,6 +1733,46 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
  if(orig_LTYouTube_postToHost) orig_LTYouTube_postToHost(self, _cmd, host, path, body, completion);
 }
 
+static NSString *TRDNormalizeYouTubeArtworkURL(NSString *urlString){
+ if(![urlString isKindOfClass:[NSString class]] || urlString.length < 12) return urlString;
+ // Rewrite YouTube ?sqp= / vi_webp / hq720 WebP thumbnails to lightweight native JPEG (480x360, ~18 KB) for iOS 12
+ static NSRegularExpression *ytThumbRe = nil;
+ static NSRegularExpression *ggEqRe = nil;
+ static NSRegularExpression *ggSlRe = nil;
+ static dispatch_once_t onceToken;
+ dispatch_once(&onceToken, ^{
+  ytThumbRe = [NSRegularExpression regularExpressionWithPattern:@"i\\.ytimg\\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/" options:0 error:nil];
+  ggEqRe = [NSRegularExpression regularExpressionWithPattern:@"=w\\d+-h\\d+" options:0 error:nil];
+  ggSlRe = [NSRegularExpression regularExpressionWithPattern:@"/w\\d+-h\\d+" options:0 error:nil];
+ });
+ NSTextCheckingResult *m = [ytThumbRe firstMatchInString:urlString options:0 range:NSMakeRange(0, urlString.length)];
+ if(m && m.numberOfRanges > 1){
+  NSString *vid = [urlString substringWithRange:[m rangeAtIndex:1]];
+  if(vid.length == 11){
+   return [NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid];
+  }
+ }
+ // Cap googleusercontent / ggpht artwork at 480x480 instead of 1200x1200 (saves 84% RAM & CPU on iPad mini 2)
+ if([urlString rangeOfString:@"googleusercontent.com"].location != NSNotFound || [urlString rangeOfString:@"ggpht.com"].location != NSNotFound){
+  NSMutableString *ms = [urlString mutableCopy];
+  [ggEqRe replaceMatchesInString:ms options:0 range:NSMakeRange(0, ms.length) withTemplate:@"=w480-h480"];
+  [ggSlRe replaceMatchesInString:ms options:0 range:NSMakeRange(0, ms.length) withTemplate:@"/w480-h480"];
+  return ms;
+ }
+ return urlString;
+}
+
+static NSString *(*orig_LTYouTube_highResThumbnailURL)(id, SEL, NSString *) = NULL;
+static NSString *Hook_LTYouTube_highResThumbnailURL(id self, SEL _cmd, NSString *urlString){
+ return TRDNormalizeYouTubeArtworkURL(urlString);
+}
+
+static void (*orig_LTYouTube_loadImageWithURL)(id, SEL, NSString *, void (^)(UIImage *)) = NULL;
+static void Hook_LTYouTube_loadImageWithURL(id self, SEL _cmd, NSString *urlString, void (^completion)(UIImage *)){
+ NSString *cleanURL = TRDNormalizeYouTubeArtworkURL(urlString);
+ if(orig_LTYouTube_loadImageWithURL) orig_LTYouTube_loadImageWithURL(self, _cmd, cleanURL, completion);
+}
+
 static id (*orig_LTYouTube_androidContext)(id, SEL) = NULL;
 static id Hook_LTYouTube_androidContext(id self, SEL _cmd){
  return @{@"client": @{
@@ -1868,6 +1908,14 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   Method mPostToHost = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"postToHost:path:body:completion:")) : NULL;
   if(mPostToHost){
    orig_LTYouTube_postToHost = (void (*)(id, SEL, NSString *, NSString *, NSDictionary *, void (^)(id, NSError *)))method_setImplementation(mPostToHost, (IMP)Hook_LTYouTube_postToHost);
+  }
+  Method mHighResThumb = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"highResThumbnailURL:")) : NULL;
+  if(mHighResThumb){
+   orig_LTYouTube_highResThumbnailURL = (NSString *(*)(id, SEL, NSString *))method_setImplementation(mHighResThumb, (IMP)Hook_LTYouTube_highResThumbnailURL);
+  }
+  Method mLoadImg = ltYtCls ? class_getInstanceMethod(ltYtCls, NSSelectorFromString(@"loadImageWithURL:completion:")) : NULL;
+  if(mLoadImg){
+   orig_LTYouTube_loadImageWithURL = (void (*)(id, SEL, NSString *, void (^)(UIImage *)))method_setImplementation(mLoadImg, (IMP)Hook_LTYouTube_loadImageWithURL);
   }
   Method mCfgAudio = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"configureAudioSession")) : NULL;
   if(mCfgAudio){
