@@ -1157,8 +1157,8 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
       CGContextStrokePath(ctx);
     }
   } else {
-    CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithRed:0.38 green:0.54 blue:0.68 alpha:0.22].CGColor);
-    CGContextSetLineWidth(ctx, 1.4);
+    CGContextSetStrokeColorWithColor(ctx, [UIColor colorWithWhite:1.0 alpha:0.10].CGColor);
+    CGContextSetLineWidth(ctx, 0.9);
     CGContextMoveToPoint(ctx, p1.x, p1.y);
     CGContextAddLineToPoint(ctx, p2.x, p2.y);
     CGContextStrokePath(ctx);
@@ -1187,18 +1187,18 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     imgR = CGRectMake(0, (h - fitH) * 0.5, fitW, fitH);
   }
 
-  // Exact compact body-aligned positions (ZERO overlap with front/rear alloy wheels or cabin silhouette)
-  CGRect iceR = CGRectMake(imgR.origin.x + imgR.size.width * 0.130, imgR.origin.y + imgR.size.height * 0.370, 27, 16);
-  CGPoint iceOut = CGPointMake(CGRectGetMaxX(iceR) + 2, CGRectGetMidY(iceR) + 1.5);
+  // Compact 2026 Liquid Glass Micro-Nodes (25% smaller, translucent glass domes, ZERO clutter over Prius)
+  CGRect iceR = CGRectMake(imgR.origin.x + imgR.size.width * 0.145, imgR.origin.y + imgR.size.height * 0.355, 22, 22);
+  CGPoint iceOut = CGPointMake(CGRectGetMaxX(iceR) + 2, CGRectGetMidY(iceR) + 1.0);
 
-  CGRect pcuR = CGRectMake(imgR.origin.x + imgR.size.width * 0.440, imgR.origin.y + imgR.size.height * 0.555, 26, 16);
+  CGRect pcuR = CGRectMake(imgR.origin.x + imgR.size.width * 0.450, imgR.origin.y + imgR.size.height * 0.535, 22, 22);
   CGPoint pcuLeft  = CGPointMake(CGRectGetMinX(pcuR) - 2, CGRectGetMidY(pcuR));
   CGPoint pcuRight = CGPointMake(CGRectGetMaxX(pcuR) + 2, CGRectGetMidY(pcuR));
 
-  CGFloat batW = MAX(35.0, imgR.size.width * 0.122);
-  CGFloat batH = MAX(15.0, imgR.size.height * 0.165);
-  CGRect batR = CGRectMake(imgR.origin.x + imgR.size.width * 0.738, imgR.origin.y + imgR.size.height * 0.245, batW, batH);
-  CGPoint batIn = CGPointMake(CGRectGetMinX(batR) - 2, CGRectGetMidY(batR) + 1.5);
+  CGFloat batW = MAX(28.0, imgR.size.width * 0.098);
+  CGFloat batH = 13.0;
+  CGRect batR = CGRectMake(imgR.origin.x + imgR.size.width * 0.748, imgR.origin.y + imgR.size.height * 0.285, batW, batH);
+  CGPoint batIn = CGPointMake(CGRectGetMinX(batR) - 2, CGRectGetMidY(batR) + 1.0);
 
   // Authentic Toyota THS-II Prius Gen 3 energy flow logic
   BOOL iceActive = (self.engineRPM > 100);
@@ -1238,65 +1238,92 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     [self drawFlowSegmentFrom:pcuRight to:batIn color:evCol active:NO ctx:ctx];
   }
 
-  // 2. Engine Core Icon (ICE) — compact OEM engine-block silhouette on front hood
-  UIBezierPath *valveCap = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(CGRectGetMidX(iceR) - 6.0, iceR.origin.y - 2.2, 12.0, 3.0) cornerRadius:1.2];
-  [[UIColor colorWithRed:iceActive ? 1.0 : 0.35 green:iceActive ? 0.68 : 0.44 blue:iceActive ? 0.22 : 0.54 alpha:iceActive ? 0.90 : 0.55] setFill];
-  [valveCap fill];
-  UIBezierPath *iceBox = [UIBezierPath bezierPathWithRoundedRect:iceR cornerRadius:4.0];
-  [[UIColor colorWithRed:iceActive ? 0.45 : 0.05 green:iceActive ? 0.20 : 0.09 blue:iceActive ? 0.04 : 0.14 alpha:0.86] setFill];
-  [iceBox fill];
-  [[UIColor colorWithRed:iceActive ? 1.0 : 0.42 green:iceActive ? 0.68 : 0.54 blue:iceActive ? 0.20 : 0.66 alpha:iceActive ? 0.95 : 0.55] setStroke];
-  iceBox.lineWidth = 1.3;
-  [iceBox stroke];
-  for (int c = 0; c < 3; c++) {
-    CGFloat rx = iceR.origin.x + 5.2 + c * 6.5;
-    [[(iceActive ? iceCol : [UIColor colorWithWhite:0.75 alpha:0.32]) colorWithAlphaComponent:iceActive ? 0.92 : 0.32] setFill];
-    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(rx, iceR.origin.y + 3.8, 3.2, iceR.size.height - 7.6) cornerRadius:1.0] fill];
-  }
+  // Helper block for 2026 Liquid Glass Micro-Lens fill + specular dome + luminous rim
+  CGColorSpaceRef glassCS = CGColorSpaceCreateDeviceRGB();
+  void (^drawGlassLens)(UIBezierPath *, CGRect, UIColor *, BOOL) = ^(UIBezierPath *path, CGRect r, UIColor *tint, BOOL glowing) {
+    CGFloat tr = 0.7, tg = 0.8, tb = 0.9, ta = 1.0;
+    [tint getRed:&tr green:&tg blue:&tb alpha:&ta];
+    CGContextSaveGState(ctx);
+    if (glowing) {
+      CGContextSetShadowWithColor(ctx, CGSizeZero, 5.5, [tint colorWithAlphaComponent:0.65].CGColor);
+    }
+    [[UIColor colorWithRed:0.04 green:0.06 blue:0.10 alpha:0.78] setFill];
+    [path fill];
+    CGContextRestoreGState(ctx);
 
-  // 3. Electric Motor / PCU Node (MG2) — dark glass capsule with crisp glowing lightning bolt
-  UIColor *pcuCol = regen ? chgCol : (iceActive ? (hvDischarging ? evCol : iceCol) : (hvDischarging ? evCol : idleCol));
-  UIBezierPath *pcuBox = [UIBezierPath bezierPathWithRoundedRect:pcuR cornerRadius:5.0];
-  [[UIColor colorWithRed:0.03 green:0.07 blue:0.12 alpha:0.88] setFill];
-  [pcuBox fill];
-  [[pcuCol colorWithAlphaComponent:0.92] setStroke];
-  pcuBox.lineWidth = 1.3;
-  [pcuBox stroke];
-  // Vector lightning bolt inside MG2
+    CGContextSaveGState(ctx);
+    [path addClip];
+    CGFloat cols[] = { tr, tg, tb, glowing ? 0.34 : 0.14, tr * 0.3, tg * 0.3, tb * 0.3, 0.08 };
+    CGFloat locs[] = { 0.0, 1.0 };
+    CGGradientRef g = CGGradientCreateWithColorComponents(glassCS, cols, locs, 2);
+    if (g) {
+      CGContextDrawLinearGradient(ctx, g, CGPointMake(r.origin.x, r.origin.y), CGPointMake(CGRectGetMaxX(r), CGRectGetMaxY(r)), 0);
+      CGGradientRelease(g);
+    }
+    // Curved top specular glass highlight
+    UIBezierPath *sheen = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(r.origin.x - r.size.width * 0.15, r.origin.y - r.size.height * 0.35, r.size.width * 1.3, r.size.height * 0.78)];
+    [[UIColor colorWithWhite:1.0 alpha:glowing ? 0.24 : 0.16] setFill];
+    [sheen fill];
+    CGContextRestoreGState(ctx);
+
+    [[tint colorWithAlphaComponent:glowing ? 0.82 : 0.36] setStroke];
+    path.lineWidth = 0.85;
+    [path stroke];
+  };
+
+  // 2. Engine Core (ICE) — 2026 Liquid Glass Orb with minimalist vector engine glyph
+  UIColor *iceTint = iceActive ? iceCol : [UIColor colorWithWhite:0.78 alpha:1.0];
+  UIBezierPath *iceOrb = [UIBezierPath bezierPathWithOvalInRect:iceR];
+  drawGlassLens(iceOrb, iceR, iceTint, iceActive);
+  CGFloat ix = CGRectGetMidX(iceR), iy = CGRectGetMidY(iceR);
+  UIBezierPath *engGlyph = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(ix - 5.2, iy - 2.6, 10.4, 6.2) cornerRadius:1.6];
+  [[iceTint colorWithAlphaComponent:iceActive ? 0.98 : 0.62] setStroke];
+  engGlyph.lineWidth = 1.15;
+  [engGlyph stroke];
+  CGContextSetStrokeColorWithColor(ctx, [iceTint colorWithAlphaComponent:iceActive ? 0.98 : 0.62].CGColor);
+  CGContextSetLineWidth(ctx, 1.2);
+  CGContextMoveToPoint(ctx, ix - 3.0, iy - 4.4);
+  CGContextAddLineToPoint(ctx, ix + 3.0, iy - 4.4);
+  CGContextMoveToPoint(ctx, ix, iy - 4.4);
+  CGContextAddLineToPoint(ctx, ix, iy - 2.6);
+  CGContextStrokePath(ctx);
+
+  // 3. Electric Motor / PCU / Charger Node (MG2) — 2026 Liquid Glass Orb with glowing lightning bolt
+  BOOL pcuActive = (regen || hvCharging || hvDischarging);
+  UIColor *pcuCol = regen ? chgCol : (hvCharging ? chgCol : (hvDischarging ? evCol : (iceActive ? iceCol : [UIColor colorWithWhite:0.80 alpha:1.0])));
+  UIBezierPath *pcuOrb = [UIBezierPath bezierPathWithOvalInRect:pcuR];
+  drawGlassLens(pcuOrb, pcuR, pcuCol, pcuActive);
   CGFloat mx = CGRectGetMidX(pcuR), my = CGRectGetMidY(pcuR);
-  CGContextSetFillColorWithColor(ctx, pcuCol.CGColor);
-  CGContextMoveToPoint(ctx, mx + 1.2, my - 5.2);
-  CGContextAddLineToPoint(ctx, mx - 3.6, my + 0.6);
-  CGContextAddLineToPoint(ctx, mx - 0.3, my + 0.6);
-  CGContextAddLineToPoint(ctx, mx - 1.4, my + 5.2);
-  CGContextAddLineToPoint(ctx, mx + 3.6, my - 0.6);
-  CGContextAddLineToPoint(ctx, mx + 0.3, my - 0.6);
+  CGContextSetFillColorWithColor(ctx, [pcuCol colorWithAlphaComponent:pcuActive ? 1.0 : 0.72].CGColor);
+  CGContextMoveToPoint(ctx, mx + 1.0, my - 5.0);
+  CGContextAddLineToPoint(ctx, mx - 3.4, my + 0.5);
+  CGContextAddLineToPoint(ctx, mx - 0.3, my + 0.5);
+  CGContextAddLineToPoint(ctx, mx - 1.2, my + 5.0);
+  CGContextAddLineToPoint(ctx, mx + 3.4, my - 0.5);
+  CGContextAddLineToPoint(ctx, mx + 0.3, my - 0.5);
   CGContextClosePath(ctx);
   CGContextFillPath(ctx);
 
-  // 4. HV Traction Battery Stack — positive terminal nub + 6 real SOC cells + crisp % readout above
+  // 4. HV Traction Battery — Sleek 2026 Liquid Glass Capsule with 5 luminous SOC micro-cells
   UIColor *batCol = (self.hvSOC > 0 && self.hvSOC < 42.0)
     ? [UIColor colorWithRed:1.0 green:0.62 blue:0.14 alpha:0.95]
     : ((regen || hvCharging) ? chgCol : evCol);
-  // Positive battery terminal cap on right edge
-  UIBezierPath *term = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(CGRectGetMaxX(batR) - 0.5, CGRectGetMidY(batR) - 3.5, 3.0, 7.0) cornerRadius:1.2];
-  [[batCol colorWithAlphaComponent:0.85] setFill];
+  BOOL batGlowing = (regen || hvCharging || hvDischarging);
+  UIBezierPath *term = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(CGRectGetMaxX(batR) - 0.3, CGRectGetMidY(batR) - 2.4, 2.2, 4.8) cornerRadius:0.9];
+  [[batCol colorWithAlphaComponent:batGlowing ? 0.85 : 0.45] setFill];
   [term fill];
-  UIBezierPath *batBox = [UIBezierPath bezierPathWithRoundedRect:batR cornerRadius:3.5];
-  [[UIColor colorWithRed:0.02 green:0.06 blue:0.11 alpha:0.88] setFill];
-  [batBox fill];
-  [[batCol colorWithAlphaComponent:0.90] setStroke];
-  batBox.lineWidth = 1.3;
-  [batBox stroke];
-  NSInteger bars = 6;
+  UIBezierPath *batBox = [UIBezierPath bezierPathWithRoundedRect:batR cornerRadius:4.2];
+  drawGlassLens(batBox, batR, batCol, batGlowing);
+  NSInteger bars = 5;
   double dispSOC = (self.hvSOC > 0.5) ? self.hvSOC : 62.0;
   NSInteger lit = (NSInteger)ceil(MAX(15.0, MIN(100.0, dispSOC)) / (100.0 / bars));
-  CGFloat bw = (batR.size.width - 7.0) / bars;
+  CGFloat bw = (batR.size.width - 6.0) / bars;
   for (NSInteger b = 0; b < bars; b++) {
-    CGRect cell = CGRectMake(batR.origin.x + 3.5 + b * bw + 0.6, batR.origin.y + 3.0, MAX(2.0, bw - 1.2), batR.size.height - 6.0);
-    [(b < lit ? batCol : [UIColor colorWithWhite:0.28 alpha:0.42]) setFill];
+    CGRect cell = CGRectMake(batR.origin.x + 3.0 + b * bw + 0.6, batR.origin.y + 3.0, MAX(1.8, bw - 1.2), batR.size.height - 6.0);
+    [(b < lit ? [batCol colorWithAlphaComponent:batGlowing ? 0.96 : 0.74] : [UIColor colorWithWhite:1.0 alpha:0.14]) setFill];
     [[UIBezierPath bezierPathWithRoundedRect:cell cornerRadius:1.0] fill];
   }
+  CGColorSpaceRelease(glassCS);
   // SOC is displayed cleanly in the HV SOC card; omit tiny roofline overlay that clips the Prius silhouette.
 
   // 5. Ultra-clean single-line hybrid state pill in empty space ABOVE roofline (never covers car)
