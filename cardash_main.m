@@ -5689,7 +5689,7 @@ static NSUInteger gTRDUpdateTicks=0;
       self.compassLabel.text = @"🌡️ ECT 0° • INV 0° • 🧭 -- ▾";
     }
 
-    // Row 2: 3 Quick-Launch Drive Shortcuts (MAPS • YOUTUBE • DRIVE MODE) with 2026 Liquid Glass Badges
+    // Row 2: 3 Quick-Launch Drive Shortcuts (MAPS • YOUTUBE • DRIVE MODE) — Clean 2026 Single-Line Bold English + Glass Icon
     CGFloat row2Y = topY + 506.0;
     CGFloat qGap = 8.0;
     CGFloat qW = (rowW - qGap * 2.0) / 3.0;
@@ -5699,7 +5699,6 @@ static NSUInteger gTRDUpdateTicks=0;
       @"YOUTUBE",
       (TRDTheme == 0 ? @"SPORT" : (TRDTheme == 1 ? @"NORMAL" : @"ECO"))
     ];
-    NSArray *qSubs = @[@"แผนที่นำทาง", @"วิดีโอ • เพลง", @"สลับโหมดขับ"];
     NSArray *qBorders = @[
       [UIColor colorWithWhite:1.0 alpha:0.13],
       [UIColor colorWithWhite:1.0 alpha:0.13],
@@ -5721,8 +5720,9 @@ static NSUInteger gTRDUpdateTicks=0;
         qb.layer.cornerRadius = 12;
         qb.layer.borderWidth = 0.9;
         qb.backgroundColor = drvInnerBg;
-        qb.titleLabel.numberOfLines = 2;
-        qb.titleLabel.textAlignment = NSTextAlignmentLeft;
+        qb.titleLabel.numberOfLines = 1;
+        qb.titleLabel.adjustsFontSizeToFitWidth = YES;
+        qb.titleLabel.minimumScaleFactor = 0.80;
         qb.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
         [qb addTarget:self action:qSels[qi] forControlEvents:UIControlEventTouchUpInside];
         [self.view addSubview:qb];
@@ -5732,17 +5732,13 @@ static NSUInteger gTRDUpdateTicks=0;
       qb.backgroundColor = drvInnerBg;
       qb.layer.borderWidth = 0.9;
       qb.layer.borderColor = ((UIColor *)qBorders[qi]).CGColor;
-      [qb setImage:TRDGlassIcon(qKinds[qi], 26.0, qTitleColors[qi]) forState:UIControlStateNormal];
+      [qb setImage:TRDGlassIcon(qKinds[qi], 28.0, qTitleColors[qi]) forState:UIControlStateNormal];
       qb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 8);
-      qb.titleLabel.textAlignment = NSTextAlignmentLeft;
-      NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] init];
-      [attr appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%@\n", qTitles[qi]]
-                                                                 attributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:13.0],
-                                                                              NSForegroundColorAttributeName:qTitleColors[qi]}]];
-      [attr appendAttributedString:[[NSAttributedString alloc] initWithString:qSubs[qi]
-                                                                 attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium],
-                                                                              NSForegroundColorAttributeName:[UIColor colorWithWhite:0.74 alpha:0.95]}]];
-      [qb setAttributedTitle:attr forState:UIControlStateNormal];
+      qb.titleLabel.numberOfLines = 1;
+      [qb setAttributedTitle:[[NSAttributedString alloc] initWithString:qTitles[qi]
+                                                             attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:15.0 weight:UIFontWeightHeavy],
+                                                                          NSForegroundColorAttributeName:qTitleColors[qi]}]
+                    forState:UIControlStateNormal];
       [self.view bringSubviewToFront:qb];
     }
 
@@ -6033,9 +6029,10 @@ static NSUInteger gTRDUpdateTicks=0;
     CGColorRef dockPillBorder = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
     CGFloat btnY = consoleY + 20;
     CGFloat btnH = 56;
+    CGFloat eqBtnW = 104.0;
     self.driveExitBtn.hidden = NO;
     self.driveExitBtn.showsTouchWhenHighlighted = YES;
-    self.driveExitBtn.frame = CGRectMake(w - 28 - 114, btnY, 114, btnH);
+    self.driveExitBtn.frame = CGRectMake(w - 28 - eqBtnW, btnY, eqBtnW, btnH);
     [self.driveExitBtn setImage:TRDGlassIcon(19, 22.0, [UIColor colorWithRed:1.0 green:0.42 blue:0.45 alpha:1.0]) forState:UIControlStateNormal];
     self.driveExitBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.driveExitBtn setTitle:@"HOME" forState:UIControlStateNormal];
@@ -6047,7 +6044,7 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.driveEqBtn.hidden = NO;
     self.driveEqBtn.showsTouchWhenHighlighted = YES;
-    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - 96, btnY, 96, btnH);
+    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - eqBtnW, btnY, eqBtnW, btnH);
     [self.driveEqBtn setImage:TRDGlassIcon(18, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.driveEqBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.driveEqBtn setTitle:@"EQ" forState:UIControlStateNormal];
@@ -6059,7 +6056,7 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.showsTouchWhenHighlighted = YES;
-    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 8 - 102, btnY, 102, btnH);
+    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 8 - eqBtnW, btnY, eqBtnW, btnH);
     self.searchMusicBtn.backgroundColor = dockPillBg;
     self.searchMusicBtn.layer.cornerRadius = 11;
     self.searchMusicBtn.layer.borderWidth = 0.9;
@@ -6068,16 +6065,16 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
     [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
 
     self.radioButton.hidden = NO;
     self.radioButton.showsTouchWhenHighlighted = YES;
-    self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 8 - 102, btnY, 102, btnH);
+    self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 8 - eqBtnW, btnY, eqBtnW, btnH);
     [self.radioButton setImage:TRDGlassIcon(16, 22.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
     self.radioButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.radioButton setTitle:@"RADIO" forState:UIControlStateNormal];
     [self.radioButton setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
     self.radioButton.layer.cornerRadius = 11;
     self.radioButton.layer.borderWidth = 0.9;
     self.radioButton.layer.borderColor = dockPillBorder;
