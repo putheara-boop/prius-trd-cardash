@@ -1696,16 +1696,11 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.unitLabel.text = @"km/h  •  GPS";
   } else {
     self.speedLimitBadge.layer.cornerRadius = 12;
-    self.speedLimitBadge.frame = CGRectMake(w - 28, 3, 24, 24);
-    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:66] ?: [UIFont boldSystemFontOfSize:66];
-    self.speedLabel.frame = CGRectMake(30, 36, w - 60, 58);
+    self.speedLimitBadge.frame = CGRectMake(w - 28, 2, 24, 24);
+    self.speedLabel.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:78] ?: [UIFont boldSystemFontOfSize:78];
+    self.speedLabel.frame = CGRectMake(28, 48, w - 56, 74);
     self.unitLabel.hidden = YES;
-    self.gearBadge.hidden = NO;
-    self.gearBadge.frame = CGRectMake((w - 94.0) / 2.0, h - 24.0, 94.0, 22.0);
-    UILabel *gl = (UILabel *)[self.gearBadge viewWithTag:101];
-    UILabel *gw = (UILabel *)[self.gearBadge viewWithTag:102];
-    if (gl) gl.frame = CGRectMake(5, 1, 20, 20);
-    if (gw) gw.frame = CGRectMake(25, 2, 64, 18);
+    self.gearBadge.hidden = YES;
   }
 }
 
@@ -1842,8 +1837,8 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     }
     [@"⛽" drawAtPoint:CGPointMake(center.x + radius - 6.0, center.y + radius * 0.42) withAttributes:@{NSFontAttributeName:[UIFont systemFontOfSize:9.5]}];
   } else {
-    CGPoint center = CGPointMake(w / 2.0, h - 24.0);
-    CGFloat radius = MIN(w / 2.0 - 38.0, h - 52.0);
+    CGPoint center = CGPointMake(w / 2.0, h - 14.0);
+    CGFloat radius = MIN(w / 2.0 - 24.0, h - 32.0);
     CGFloat startAngle = M_PI * 0.98;
     CGFloat endAngle = M_PI * 2.02;
     CGFloat totalAngle = endAngle - startAngle;
@@ -4092,15 +4087,16 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   self.readyPill = [[UIView alloc]init];
   self.readyPill.userInteractionEnabled = YES;
   [self.readyPill addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDrive)]];
-  self.readyPill.backgroundColor = [UIColor colorWithRed:.02 green:.10 blue:.06 alpha:.95];
-  self.readyPill.layer.cornerRadius = 6;
-  self.readyPill.layer.borderWidth = 1.2;
-  self.readyPill.layer.borderColor = [UIColor colorWithRed:.25 green:.85 blue:.45 alpha:.6].CGColor;
-  UILabel *rpL = [[UILabel alloc]initWithFrame:CGRectMake(0,0,154,20)];
-  rpL.font = [UIFont boldSystemFontOfSize:13.0];
-  rpL.textColor = [UIColor colorWithRed:.35 green:.98 blue:.50 alpha:1];
+  self.readyPill.backgroundColor = [UIColor colorWithRed:.03 green:.12 blue:.07 alpha:.92];
+  self.readyPill.layer.cornerRadius = 8;
+  self.readyPill.layer.borderWidth = 0.85;
+  self.readyPill.layer.borderColor = [UIColor colorWithRed:.25 green:.90 blue:.50 alpha:.45].CGColor;
+  UILabel *rpL = [[UILabel alloc]initWithFrame:CGRectMake(0,0,96,16)];
+  rpL.tag = 450;
+  rpL.font = [UIFont boldSystemFontOfSize:10.5];
+  rpL.textColor = [UIColor colorWithRed:.35 green:.98 blue:.55 alpha:1];
   rpL.textAlignment = NSTextAlignmentCenter;
-  rpL.text = @"◀◀  ● READY  ▶▶";
+  rpL.text = @"● READY";
   [self.readyPill addSubview:rpL];
   [self.view addSubview:self.readyPill];
 
@@ -6130,18 +6126,20 @@ static NSUInteger gTRDUpdateTicks=0;
     hTopPod.frame = CGRectMake(leftX + 10, topY + 8, leftW - 20, 224);
 
     self.readyPill.hidden = NO;
-    self.readyPill.frame = CGRectMake(leftX + (leftW - 154)/2, topY + 11, 154, 19);
+    self.readyPill.frame = CGRectMake(leftX + (leftW - 96)/2, topY + 11, 96, 16);
+    UILabel *rpRef = (UILabel *)[self.readyPill viewWithTag:450];
+    if (rpRef) rpRef.frame = self.readyPill.bounds;
 
     self.homeSpeedoDial.hidden = NO;
     self.gearBadge.hidden = YES;
-    self.homeSpeedoDial.frame = CGRectMake(leftX + 12, topY + 31, leftW - 24, 124);
+    self.homeSpeedoDial.frame = CGRectMake(leftX + 12, topY + 27, leftW - 24, 140);
 
     CGFloat gw = (leftW - 36 - 4*5)/5.0;
     for (int i = 0; i < self.gearButtons.count; i++) {
       UIButton *gb = self.gearButtons[i];
       gb.hidden = NO;
-      gb.frame = CGRectMake(leftX + 18 + i*(gw + 5), topY + 159, gw, 30);
-      gb.titleLabel.font = [UIFont boldSystemFontOfSize:16.5];
+      gb.frame = CGRectMake(leftX + 18 + i*(gw + 5), topY + 169, gw, 27);
+      gb.titleLabel.font = [UIFont boldSystemFontOfSize:15.5];
     }
 
     self.hybridEcoBar.hidden = YES;
@@ -6150,10 +6148,10 @@ static NSUInteger gTRDUpdateTicks=0;
       UIButton *mb = self.driveModePills[i];
       if (i == 1) {
         mb.hidden = NO;
-        mb.frame = CGRectMake(leftX + 18, topY + 194, leftW - 36, 32);
+        mb.frame = CGRectMake(leftX + 18, topY + 200, leftW - 36, 28);
         NSString *mName = (TRDTheme == 0) ? @"🔥 SPORT MODE  ›" : ((TRDTheme == 1) ? @"❄️ NORMAL MODE  ›" : @"🌱 ECO MODE  ›");
         [mb setTitle:mName forState:UIControlStateNormal];
-        mb.titleLabel.font = [UIFont boldSystemFontOfSize:13.5];
+        mb.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
       } else {
         mb.hidden = YES;
       }
