@@ -12303,14 +12303,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
      addIcon(1, obdC);
      [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@    •    ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
      addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-     [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ปิดครบ\n" : @"ประตู 5 บาน  •  ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"DOORS OK\n" : @"DOORS OK  •  ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     } else {
      // On Home Mode, OBD2 SCAN is already a top-bar pill; show a clean single-line status bar without duplication!
      addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-     [att appendAttributedString:[[NSAttributedString alloc] initWithString:@"ประตู 5 บาน  •  " attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:@"DOORS OK  •  " attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     }
     addIcon(4, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)  •  ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f km)  •  ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(5, [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1]);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.0f°C%@", obd.coolantTempC, lightTag] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     NSMutableParagraphStyle *csPs = [[NSMutableParagraphStyle alloc] init];
