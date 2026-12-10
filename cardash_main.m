@@ -581,6 +581,42 @@ static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
   if (img) gCache[key] = img;
   return img;
 }
+
+// 2026 Flagship Beveled Glass Top Specular Rim (1px platinum sheen along top edge, zero runtime cost)
+static void TRDApplyGlassRim(UIView *v) {
+  if (!v || v.bounds.size.width < 48.0) return;
+  CAGradientLayer *rim = nil;
+  for (CALayer *sub in v.layer.sublayers) {
+    if ([sub.name isEqualToString:@"TRDTopGlassRim"] && [sub isKindOfClass:[CAGradientLayer class]]) {
+      rim = (CAGradientLayer *)sub;
+      break;
+    }
+  }
+  if (!rim) {
+    rim = [CAGradientLayer layer];
+    rim.name = @"TRDTopGlassRim";
+    rim.startPoint = CGPointMake(0.0, 0.5);
+    rim.endPoint = CGPointMake(1.0, 0.5);
+    rim.colors = @[
+      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
+      (id)[UIColor colorWithWhite:1.0 alpha:0.26].CGColor,
+      (id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
+      (id)[UIColor colorWithWhite:1.0 alpha:0.26].CGColor,
+      (id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor
+    ];
+    rim.locations = @[@0.0, @0.22, @0.50, @0.78, @1.0];
+    rim.zPosition = 500;
+    [v.layer addSublayer:rim];
+  }
+  CGFloat inset = MIN(22.0, v.bounds.size.width * 0.12);
+  CGRect target = CGRectMake(inset, 0.75, MAX(10.0, v.bounds.size.width - inset * 2.0), 1.0);
+  if (!CGRectEqualToRect(rim.frame, target)) {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    rim.frame = target;
+    [CATransaction commit];
+  }
+}
 static NSString *TRDFuelShortCode(NSInteger idx) {
   switch (idx) {
     case 1: return @"GSH91";
@@ -4893,10 +4929,12 @@ static NSUInteger gTRDUpdateTicks=0;
       // Top Widget: Media Player Card
       self.carplayMediaWidget.hidden = NO;
       self.carplayMediaWidget.frame = CGRectMake(rx, 10, rw, cardH);
+      TRDApplyGlassRim(self.carplayMediaWidget);
 
       // Bottom Widget: Telemetry & Safety Assistant Card
       self.carplayTelemetryWidget.hidden = NO;
       self.carplayTelemetryWidget.frame = CGRectMake(rx, 10 + cardH + 10, rw, cardH);
+      TRDApplyGlassRim(self.carplayTelemetryWidget);
 
       [self.view bringSubviewToFront:self.mapContainer];
       [self.view bringSubviewToFront:self.carplayMediaWidget];
@@ -5303,6 +5341,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveLeftCard.layer.borderWidth = 0.85;
     self.driveLeftCard.layer.borderColor = drvPodBorder;
     self.driveLeftCard.backgroundColor = drvPodBg;
+    TRDApplyGlassRim(self.driveLeftCard);
 
     self.driveSpeedoDial.hidden = NO;
     self.driveSpeedoDial.frame = CGRectMake(leftX + 8, topY + 8, leftW - 16, 178);
@@ -5391,6 +5430,7 @@ static NSUInteger gTRDUpdateTicks=0;
     cPod.layer.borderWidth = 0.85;
     cPod.layer.borderColor = drvPodBorder;
     cPod.backgroundColor = drvPodBg;
+    TRDApplyGlassRim(cPod);
 
     self.energyFlowLabel.hidden = NO;
     self.energyFlowLabel.frame = CGRectMake(centerX + 16, topY + 10, centerW - 32, 32);
@@ -5664,6 +5704,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveRightCard.layer.borderWidth = 0.85;
     self.driveRightCard.layer.borderColor = drvPodBorder;
     self.driveRightCard.backgroundColor = drvPodBg;
+    TRDApplyGlassRim(self.driveRightCard);
 
     // Right Card 1: Clock & Date (Reserve right 68pt clearance so floating mic NEVER overlaps text!)
     self.driveClockCard.hidden = NO;
@@ -5882,6 +5923,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.layer.borderColor = drvPodBorder;
     self.nowPanel.backgroundColor = drvPodBg;
     self.nowPanel.layer.cornerRadius = 16;
+    TRDApplyGlassRim(self.nowPanel);
 
     self.artwork.hidden = NO;
     self.artwork.frame = CGRectMake(28, consoleY + 12, consoleH - 24, consoleH - 24);
@@ -6171,6 +6213,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveLeftCard.layer.borderWidth = 0.85;
     self.driveLeftCard.layer.borderColor = outerGlassBorder;
     self.driveLeftCard.backgroundColor = outerGlassBg;
+    TRDApplyGlassRim(self.driveLeftCard);
 
     UIView *hTopPod = [self.view viewWithTag:790];
     if (!hTopPod) {
@@ -6304,6 +6347,7 @@ static NSUInteger gTRDUpdateTicks=0;
     hCenterTopCard.layer.borderColor = outerGlassBorder;
     hCenterTopCard.hidden = NO;
     hCenterTopCard.frame = CGRectMake(centerX, topY, centerW, 364);
+    TRDApplyGlassRim(hCenterTopCard);
 
     self.energyFlowLabel.hidden = NO;
     self.energyFlowLabel.frame = CGRectMake(centerX + 12, topY + 8, centerW - 24, 26);
@@ -6402,6 +6446,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.layer.borderWidth = 0.85;
     self.nowPanel.layer.borderColor = outerGlassBorder;
     self.nowPanel.backgroundColor = outerGlassBg;
+    TRDApplyGlassRim(self.nowPanel);
 
     self.artwork.hidden = NO;
     self.artwork.frame = CGRectMake(centerX + 18, mTop + 16, 128, 128);
@@ -6505,6 +6550,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveRightCard.layer.borderWidth = 0.85;
     self.driveRightCard.layer.borderColor = outerGlassBorder;
     self.driveRightCard.backgroundColor = outerGlassBg;
+    TRDApplyGlassRim(self.driveRightCard);
 
     // Right Card 1: POWERTRAIN & HV • 7E3 (H = 224, exact mirror of hTopPod!)
     UIView *pCard = [self.view viewWithTag:701];
