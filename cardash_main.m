@@ -535,6 +535,23 @@ static UIImage *TRDGlassIcon(NSInteger kind, CGFloat ptSize, UIColor *tint) {
       CGContextFillEllipseInRect(ctx, CGRectMake(px - s * 0.032, s * 0.42, s * 0.064, s * 0.064));
       CGContextFillEllipseInRect(ctx, CGRectMake(px - s * 0.032, s * 0.54, s * 0.064, s * 0.064));
     }
+  } else if (kind == 27) {
+    // CarPlay 2x2 Crystal Grid
+    CGFloat bx = s * 0.25, by = s * 0.25, bw = s * 0.21, gap = s * 0.08;
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(bx, by, bw, bw) cornerRadius:s * 0.05] fill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(bx + bw + gap, by, bw, bw) cornerRadius:s * 0.05] fill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(bx, by + bw + gap, bw, bw) cornerRadius:s * 0.05] fill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(bx + bw + gap, by + bw + gap, bw, bw) cornerRadius:s * 0.05] fill];
+  } else if (kind == 28) {
+    // audioNINJA / Music Beamed Eighth Notes
+    CGContextSetLineWidth(ctx, MAX(1.5, s * 0.08));
+    CGContextMoveToPoint(ctx, s * 0.38, s * 0.65);
+    CGContextAddLineToPoint(ctx, s * 0.38, s * 0.30);
+    CGContextAddLineToPoint(ctx, s * 0.72, s * 0.24);
+    CGContextAddLineToPoint(ctx, s * 0.72, s * 0.58);
+    CGContextStrokePath(ctx);
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.25, s * 0.59, s * 0.17, s * 0.14));
+    CGContextFillEllipseInRect(ctx, CGRectMake(s * 0.59, s * 0.53, s * 0.17, s * 0.14));
   }
   CGContextRestoreGState(ctx);
   CGColorSpaceRelease(cs);
@@ -4942,27 +4959,48 @@ static NSUInteger gTRDUpdateTicks=0;
       }
     }
 
-    // Bottom Navigation Bar
+    // Bottom Navigation Bar (Map Screen — 2026 Liquid Glass Dock)
     self.navigation.frame = CGRectMake(14, fullH - navH - 6, w - 28, navH);
     self.navigation.layer.cornerRadius = 14;
     self.navigation.clipsToBounds = YES;
+    NSInteger mapDockKinds[7] = { 19, 27, 20, 21, 28, 25, 15 };
+    NSArray *mapDockTints = @[
+      [UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.42 green:0.68 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.28 green:0.95 blue:0.65 alpha:1.0],
+      [UIColor colorWithRed:1.0 green:0.36 blue:0.40 alpha:1.0],
+      [UIColor colorWithRed:0.72 green:0.52 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0],
+      [UIColor colorWithWhite:0.86 alpha:1.0]
+    ];
     CGFloat btnW = (w - 28 - 14) / (CGFloat)self.navButtons.count;
     for (int i = 0; i < self.navButtons.count; i++) {
       UIButton *b = self.navButtons[i];
       BOOL active = (b.tag == 62);
       b.frame = CGRectMake(7 + i * btnW, 4, btnW - 6, navH - 8);
       b.layer.cornerRadius = 10;
-      b.backgroundColor = active ? [accent colorWithAlphaComponent:0.16] : [UIColor clearColor];
+      b.backgroundColor = active ? [UIColor colorWithWhite:1.0 alpha:0.09] : [UIColor clearColor];
       DashIcon *icon = (DashIcon *)[b viewWithTag:201];
-      icon.frame = CGRectMake((btnW - 6 - 24) / 2.0, 8, 24, 24);
+      icon.hidden = YES;
+      UIImageView *gIcon = (UIImageView *)[b viewWithTag:204];
+      if (!gIcon) {
+        gIcon = [[UIImageView alloc] init];
+        gIcon.tag = 204;
+        gIcon.contentMode = UIViewContentModeScaleAspectFit;
+        gIcon.userInteractionEnabled = NO;
+        [b addSubview:gIcon];
+      }
+      gIcon.hidden = NO;
+      gIcon.image = TRDGlassIcon(mapDockKinds[i % 7], 26.0, mapDockTints[i % 7]);
+      gIcon.frame = CGRectMake((btnW - 6 - 26) / 2.0, 6, 26, 26);
       UILabel *lbl = (UILabel *)[b viewWithTag:202];
       lbl.frame = CGRectMake(0, 34, btnW - 6, 20);
       lbl.font = [UIFont boldSystemFontOfSize:11.5];
-      lbl.textColor = active ? [UIColor whiteColor] : [UIColor colorWithWhite:0.86 alpha:1];
+      lbl.textColor = active ? [UIColor whiteColor] : [UIColor colorWithWhite:0.84 alpha:1];
       lbl.textAlignment = NSTextAlignmentCenter;
       UIView *line = [b viewWithTag:203];
-      line.frame = CGRectMake(8, navH - 12, btnW - 22, 2.5);
-      line.backgroundColor = accent;
+      line.frame = CGRectMake(10, navH - 12, btnW - 26, 2.5);
+      line.backgroundColor = mapDockTints[i % 7];
       line.hidden = !active;
     }
 
@@ -6464,28 +6502,54 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     [self refreshDriveTripDisplay];
 
-    // Bottom Navigation Bar
+    // Bottom Navigation Bar (2026 Luxury Smoked Glass Dock + Liquid Glass Icons for all 7 menus)
     self.navigation.hidden = self.focused;
     self.navigation.frame = CGRectMake(0, fullH - 78, w, 78);
-    self.navigation.backgroundColor = [UIColor colorWithRed:0.024 green:0.038 blue:0.062 alpha:0.98];
+    self.navigation.backgroundColor = [UIColor colorWithRed:0.035 green:0.045 blue:0.065 alpha:0.98];
+    self.navigation.layer.borderWidth = 0.85;
+    self.navigation.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+    NSInteger homeDockKinds[7] = { 19, 27, 20, 21, 28, 25, 15 };
+    NSArray *homeDockTints = @[
+      [UIColor colorWithRed:0.30 green:0.90 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.42 green:0.68 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.28 green:0.95 blue:0.65 alpha:1.0],
+      [UIColor colorWithRed:1.0 green:0.36 blue:0.40 alpha:1.0],
+      [UIColor colorWithRed:0.72 green:0.52 blue:1.0 alpha:1.0],
+      [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0],
+      [UIColor colorWithWhite:0.86 alpha:1.0]
+    ];
     CGFloat nw = (w - 24) / self.navButtons.count;
     for (int i = 0; i < self.navButtons.count; i++) {
       UIButton *b = self.navButtons[i];
       BOOL active = (i == 0);
       b.clipsToBounds = YES;
-      b.layer.cornerRadius = 10;
+      b.layer.cornerRadius = 12;
+      b.layer.borderWidth = active ? 0.85 : 0.0;
+      b.layer.borderColor = active ? [UIColor colorWithWhite:1.0 alpha:0.14].CGColor : [UIColor clearColor].CGColor;
       b.frame = CGRectMake(12 + i * nw, 9, nw - 4, 60);
-      b.backgroundColor = active ? [accent colorWithAlphaComponent:.16] : [UIColor clearColor];
-      [b viewWithTag:201].frame = CGRectMake(b.bounds.size.width/2 - 44, 16, 26, 26);
+      b.backgroundColor = active ? [UIColor colorWithWhite:1.0 alpha:0.075] : [UIColor clearColor];
+      [b viewWithTag:201].hidden = YES;
+      UIImageView *gIcon = (UIImageView *)[b viewWithTag:204];
+      if (!gIcon) {
+        gIcon = [[UIImageView alloc] init];
+        gIcon.tag = 204;
+        gIcon.contentMode = UIViewContentModeScaleAspectFit;
+        gIcon.userInteractionEnabled = NO;
+        [b addSubview:gIcon];
+      }
+      gIcon.hidden = NO;
+      gIcon.image = TRDGlassIcon(homeDockKinds[i % 7], 30.0, homeDockTints[i % 7]);
+      gIcon.frame = CGRectMake(10, 15, 30, 30);
       UILabel *t = (UILabel *)[b viewWithTag:202];
-      t.font = [UIFont systemFontOfSize:13.5 weight:(active ? UIFontWeightBold : UIFontWeightSemibold)];
+      t.font = [UIFont systemFontOfSize:13.0 weight:(active ? UIFontWeightBold : UIFontWeightSemibold)];
       t.adjustsFontSizeToFitWidth = YES;
-      t.minimumScaleFactor = 0.85;
-      t.frame = CGRectMake(b.bounds.size.width/2 - 14, 16, MAX(40, b.bounds.size.width/2 + 8), 28);
+      t.minimumScaleFactor = 0.78;
+      t.textAlignment = NSTextAlignmentLeft;
+      t.frame = CGRectMake(46, 16, MAX(40, b.bounds.size.width - 52), 28);
       t.textColor = active ? [UIColor whiteColor] : [UIColor colorWithWhite:0.86 alpha:1];
-      [b viewWithTag:203].backgroundColor = accent;
+      [b viewWithTag:203].backgroundColor = homeDockTints[i % 7];
       [b viewWithTag:203].hidden = !active;
-      [b viewWithTag:203].frame = CGRectMake(14, 56, b.bounds.size.width - 28, 2.5);
+      [b viewWithTag:203].frame = CGRectMake(18, 56, b.bounds.size.width - 36, 2.5);
     }
 
     // Bring subviews to front for Home Dashboard
