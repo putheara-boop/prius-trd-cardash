@@ -873,13 +873,7 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     [(b < lit ? batCol : [UIColor colorWithWhite:0.28 alpha:0.42]) setFill];
     [[UIBezierPath bezierPathWithRoundedRect:cell cornerRadius:1.0] fill];
   }
-  if (self.hvSOC > 0.5) {
-    NSString *socTxt = [NSString stringWithFormat:@"%.0f%%", self.hvSOC];
-    NSDictionary *sAttrs = @{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold],
-                             NSForegroundColorAttributeName:[batCol colorWithAlphaComponent:0.95]};
-    CGSize ss = [socTxt sizeWithAttributes:sAttrs];
-    [socTxt drawAtPoint:CGPointMake(CGRectGetMidX(batR) - ss.width * 0.5, batR.origin.y - ss.height - 4.5) withAttributes:sAttrs];
-  }
+  // SOC is displayed cleanly in the HV SOC card; omit tiny roofline overlay that clips the Prius silhouette.
 
   // 5. Ultra-clean single-line hybrid state pill in empty space ABOVE roofline (never covers car)
   NSString *modeText = @"READY • IDLE";
@@ -5062,62 +5056,68 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveRightCard.layer.borderColor = [UIColor colorWithWhite:0.20 alpha:1].CGColor;
     self.driveRightCard.backgroundColor = [UIColor colorWithRed:0.03 green:0.05 blue:0.08 alpha:1.0];
 
-    // Right Card 1: Clock & Cabin Temp (Compact & Balanced)
+    // Right Card 1: Clock & Date (Reserve right 68pt clearance so floating mic NEVER overlaps text!)
     self.driveClockCard.hidden = NO;
     self.driveClockCard.frame = CGRectMake(rightX + 10, topY + 10, rightW - 20, 96);
+    CGFloat clkAvailW = (rightW - 20) - 78.0;
     UILabel *cBig = (UILabel *)[self.driveClockCard viewWithTag:801];
     if (!cBig) {
-      cBig = [[UILabel alloc] initWithFrame:CGRectMake(8, 12, rightW - 36, 46)];
+      cBig = [[UILabel alloc] initWithFrame:CGRectMake(14, 10, clkAvailW, 48)];
       cBig.tag = 801;
-      cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:42] ?: [UIFont boldSystemFontOfSize:42];
+      cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44];
       cBig.textColor = [UIColor whiteColor];
-      cBig.textAlignment = NSTextAlignmentCenter;
+      cBig.textAlignment = NSTextAlignmentLeft;
       [self.driveClockCard addSubview:cBig];
-      UILabel *cSub = [[UILabel alloc] initWithFrame:CGRectMake(8, 62, rightW - 36, 26)];
+      UILabel *cSub = [[UILabel alloc] initWithFrame:CGRectMake(14, 62, clkAvailW, 24)];
       cSub.tag = 802;
-      cSub.font = [UIFont boldSystemFontOfSize:14.0];
+      cSub.font = [UIFont boldSystemFontOfSize:13.5];
       cSub.adjustsFontSizeToFitWidth = YES;
-      cSub.minimumScaleFactor = 0.88;
+      cSub.minimumScaleFactor = 0.85;
       cSub.textColor = [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1];
-      cSub.textAlignment = NSTextAlignmentCenter;
-      cSub.text = @"❄️ ห้องโดยสาร 24.0°C • ปกติ";
+      cSub.textAlignment = NSTextAlignmentLeft;
+      cSub.text = @"📅 พร้อมขับขี่";
       [self.driveClockCard addSubview:cSub];
     }
     cBig.font = [UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:44] ?: [UIFont boldSystemFontOfSize:44];
-    cBig.frame = CGRectMake(8, 10, rightW - 36, 48);
+    cBig.textAlignment = NSTextAlignmentLeft;
+    cBig.frame = CGRectMake(14, 10, clkAvailW, 48);
     cBig.text = [self.clockFormat stringFromDate:[NSDate date]];
     UILabel *cSub = (UILabel *)[self.driveClockCard viewWithTag:802];
-    if (cSub) { cSub.frame = CGRectMake(8, 62, rightW - 36, 26); cSub.font = [UIFont boldSystemFontOfSize:14.0]; }
+    if (cSub) {
+      cSub.frame = CGRectMake(14, 62, clkAvailW, 24);
+      cSub.font = [UIFont boldSystemFontOfSize:13.5];
+      cSub.textAlignment = NSTextAlignmentLeft;
+    }
 
     // Right Card 2: Hybrid Traction Battery
     self.driveBatteryCard.hidden = NO;
     self.driveBatteryCard.frame = CGRectMake(rightX + 10, topY + 114, rightW - 20, 108);
     UILabel *bH = (UILabel *)[self.driveBatteryCard viewWithTag:811];
     if (!bH) {
-      bH = [[UILabel alloc] initWithFrame:CGRectMake(12, 8, rightW - 44, 22)];
+      bH = [[UILabel alloc] initWithFrame:CGRectMake(12, 8, rightW - 44, 20)];
       bH.tag = 811;
-      bH.font = [UIFont boldSystemFontOfSize:14.0];
+      bH.font = [UIFont boldSystemFontOfSize:13.5];
       bH.adjustsFontSizeToFitWidth = YES;
       bH.minimumScaleFactor = 0.88;
       bH.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
       bH.text = @"⚡ แบตเตอรี่ไฮบริด (HV SOC)";
       [self.driveBatteryCard addSubview:bH];
 
-      UIView *barBg = [[UIView alloc] initWithFrame:CGRectMake(12, 34, rightW - 44, 18)];
+      UIView *barBg = [[UIView alloc] initWithFrame:CGRectMake(12, 32, rightW - 44, 20)];
       barBg.tag = 813;
       barBg.backgroundColor = [UIColor colorWithWhite:0.12 alpha:1];
-      barBg.layer.cornerRadius = 9;
+      barBg.layer.cornerRadius = 10;
       barBg.clipsToBounds = YES;
-      UIView *barFill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, (rightW - 44) * 0.60, 18)];
+      UIView *barFill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, (rightW - 44) * 0.60, 20)];
       barFill.tag = 814;
       barFill.backgroundColor = [UIColor colorWithRed:0 green:.88 blue:.52 alpha:1];
       [barBg addSubview:barFill];
       [self.driveBatteryCard addSubview:barBg];
 
-      UILabel *bS = [[UILabel alloc] initWithFrame:CGRectMake(12, 56, rightW - 44, 46)];
+      UILabel *bS = [[UILabel alloc] initWithFrame:CGRectMake(12, 57, rightW - 44, 44)];
       bS.tag = 812;
       bS.numberOfLines = 2;
-      bS.font = [UIFont boldSystemFontOfSize:14.0];
+      bS.font = [UIFont boldSystemFontOfSize:13.5];
       bS.adjustsFontSizeToFitWidth = YES;
       bS.minimumScaleFactor = 0.88;
       bS.textColor = [UIColor colorWithRed:.35 green:.98 blue:.55 alpha:1];
@@ -5125,13 +5125,15 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.driveBatteryCard addSubview:bS];
     }
     bH.text = @"⚡ แบตเตอรี่ไฮบริด (HV SOC)";
-    bH.font = [UIFont boldSystemFontOfSize:14.0];
+    bH.font = [UIFont boldSystemFontOfSize:13.5];
     bH.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
+    UIView *barBgRef = [self.driveBatteryCard viewWithTag:813];
+    if (barBgRef) { barBgRef.frame = CGRectMake(12, 32, rightW - 44, 20); barBgRef.layer.cornerRadius = 10; }
     UILabel *bS = (UILabel *)[self.driveBatteryCard viewWithTag:812];
     if (bS) {
-      bS.frame = CGRectMake(12, 56, rightW - 44, 46);
+      bS.frame = CGRectMake(12, 57, rightW - 44, 44);
       bS.numberOfLines = 2;
-      bS.font = [UIFont boldSystemFontOfSize:14.0];
+      bS.font = [UIFont boldSystemFontOfSize:13.5];
     }
 
     // Right Card 3: Interactive TRIP A / TRIP B / TRIP C Card (Full-Height Expanded!)
@@ -5170,9 +5172,9 @@ static NSUInteger gTRDUpdateTicks=0;
       subL.textColor = [UIColor colorWithRed:0.0 green:0.90 blue:1.0 alpha:1];
       [self.driveTripCard addSubview:subL];
 
-      // 4 Metric Rows (Spacious 47pt rows + crisp large numerals)
+      // 4 Metric Rows (Spacious 47pt rows + crisp single-line titles)
       NSString *fuelTag = TRDFuelShortCode([TRDOBDClient sharedClient].selectedFuelTypeIndex);
-      NSArray *rTitles = @[@"ระยะทาง", @"สิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลาขับ\nเฉลี่ย"];
+      NSArray *rTitles = @[@"ระยะทาง", @"สิ้นเปลือง", [NSString stringWithFormat:@"ค่าน้ำมัน (%@)", fuelTag], @"เวลา • เฉลี่ย"];
       for (int r = 0; r < 4; r++) {
         CGFloat ry = 88 + r * 53;
         CGFloat rowH = 47.0;
@@ -5182,19 +5184,19 @@ static NSUInteger gTRDUpdateTicks=0;
         rBg.layer.cornerRadius = 8;
         [self.driveTripCard addSubview:rBg];
 
-        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(16, ry, 100, rowH)];
+        UILabel *rL = [[UILabel alloc] initWithFrame:CGRectMake(16, ry, 110, rowH)];
         rL.tag = 871 + r;
-        rL.font = [UIFont boldSystemFontOfSize:15.0];
-        rL.numberOfLines = (r == 3) ? 2 : 1;
+        rL.font = [UIFont boldSystemFontOfSize:14.5];
+        rL.numberOfLines = 1;
         rL.adjustsFontSizeToFitWidth = YES;
-        rL.minimumScaleFactor = 0.82;
+        rL.minimumScaleFactor = 0.80;
         rL.textColor = [UIColor colorWithWhite:0.92 alpha:1];
         rL.text = rTitles[r];
         [self.driveTripCard addSubview:rL];
 
-        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(118, ry, tcW - 132, rowH)];
+        UILabel *rV = [[UILabel alloc] initWithFrame:CGRectMake(126, ry, tcW - 140, rowH)];
         rV.tag = 851 + r;
-        rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 16.5 : 19.0) weight:UIFontWeightBold];
+        rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 15.5 : 19.0) weight:UIFontWeightBold];
         rV.numberOfLines = (r == 3) ? 2 : 1;
         rV.adjustsFontSizeToFitWidth = YES;
         rV.minimumScaleFactor = 0.78;
@@ -5231,9 +5233,14 @@ static NSUInteger gTRDUpdateTicks=0;
       UIView *rBg = [self.driveTripCard viewWithTag:881 + r];
       if (rBg) { rBg.frame = CGRectMake(10, ry, tcW - 20, 47.0); rBg.layer.cornerRadius = 8; }
       UILabel *rL = (UILabel *)[self.driveTripCard viewWithTag:871 + r];
-      if (rL) { rL.frame = CGRectMake(16, ry, 100, 47.0); rL.font = [UIFont boldSystemFontOfSize:15.0]; }
+      if (rL) {
+        rL.frame = CGRectMake(16, ry, 110, 47.0);
+        rL.font = [UIFont boldSystemFontOfSize:14.5];
+        rL.numberOfLines = 1;
+        if (r == 3) rL.text = @"เวลา • เฉลี่ย";
+      }
       UILabel *rV = (UILabel *)[self.driveTripCard viewWithTag:851 + r];
-      if (rV) { rV.frame = CGRectMake(118, ry, tcW - 132, 47.0); rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 16.5 : 19.0) weight:UIFontWeightBold]; }
+      if (rV) { rV.frame = CGRectMake(126, ry, tcW - 140, 47.0); rV.font = [UIFont monospacedDigitSystemFontOfSize:(r == 3 ? 15.5 : 19.0) weight:UIFontWeightBold]; }
     }
     UIButton *fullTripBtn = (UIButton *)[self.driveTripCard viewWithTag:860];
     if (fullTripBtn) {
@@ -5261,34 +5268,34 @@ static NSUInteger gTRDUpdateTicks=0;
     self.artPlaceholder.hidden = (self.artwork.image != nil);
 
     CGFloat artRight = 28 + consoleH - 24 + 14;
-    CGFloat textW = 240;
+    CGFloat textW = 228;
     self.song.hidden = NO;
     self.song.frame = CGRectMake(artRight, consoleY + 8, textW, 24);
-    self.song.font = [UIFont boldSystemFontOfSize:17.5];
+    self.song.font = [UIFont boldSystemFontOfSize:17.0];
     self.song.adjustsFontSizeToFitWidth = YES;
     self.song.minimumScaleFactor = 0.85;
     self.song.textColor = [UIColor whiteColor];
 
     self.artist.hidden = NO;
     self.artist.frame = CGRectMake(artRight, consoleY + 33, textW, 20);
-    self.artist.font = [UIFont boldSystemFontOfSize:14.0];
+    self.artist.font = [UIFont boldSystemFontOfSize:13.5];
     self.artist.adjustsFontSizeToFitWidth = YES;
     self.artist.minimumScaleFactor = 0.85;
-    self.artist.textColor = [UIColor colorWithWhite:0.90 alpha:1];
+    self.artist.textColor = [UIColor colorWithWhite:0.88 alpha:1];
 
     self.trackProgress.hidden = NO;
-    self.trackProgress.frame = CGRectMake(artRight, consoleY + 58, textW, 5);
+    self.trackProgress.frame = CGRectMake(artRight, consoleY + 57, textW, 5);
 
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(artRight, consoleY + 66, textW, 22);
-    self.trackTime.font = [UIFont boldSystemFontOfSize:13.0];
+    self.trackTime.frame = CGRectMake(artRight, consoleY + 65, textW, 21);
+    self.trackTime.font = [UIFont boldSystemFontOfSize:12.5];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
     self.trackTime.minimumScaleFactor = 0.82;
     self.trackTime.textColor = [UIColor colorWithRed:0.15 green:0.95 blue:1.0 alpha:1];
     self.trackTime.textAlignment = NSTextAlignmentLeft;
 
     self.controls.hidden = NO;
-    self.controls.frame = CGRectMake(artRight + textW + 10, consoleY + 18, 188, 60);
+    self.controls.frame = CGRectMake(artRight + textW + 16, consoleY + 18, 188, 60);
     CGFloat dcw = 178.0 / 3.0;
     for (int i = 0; i < 3; i++) {
       UIButton *b = (UIButton *)[self.controls viewWithTag:20 + i];
@@ -5305,6 +5312,9 @@ static NSUInteger gTRDUpdateTicks=0;
       [b viewWithTag:105].frame = CGRectMake((dcw - 28)/2, (60 - 28)/2, 28, 28);
     }
 
+    UIColor *drvAccent = TRDAccent();
+    UIColor *dockPillBg = [UIColor colorWithRed:0.05 green:0.085 blue:0.13 alpha:0.96];
+    CGColorRef dockPillBorder = [drvAccent colorWithAlphaComponent:0.52].CGColor;
     CGFloat btnY = consoleY + 20;
     CGFloat btnH = 56;
     self.driveExitBtn.hidden = NO;
@@ -5312,33 +5322,40 @@ static NSUInteger gTRDUpdateTicks=0;
     self.driveExitBtn.frame = CGRectMake(w - 28 - 114, btnY, 114, btnH);
     [self.driveExitBtn setTitle:@"🏠 EXIT HOME" forState:UIControlStateNormal];
     self.driveExitBtn.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    self.driveExitBtn.layer.cornerRadius = 10;
+    self.driveExitBtn.layer.borderWidth = 1.2;
+    self.driveExitBtn.layer.borderColor = [UIColor colorWithRed:0.95 green:0.28 blue:0.32 alpha:0.80].CGColor;
+    self.driveExitBtn.backgroundColor = [UIColor colorWithRed:0.20 green:0.04 blue:0.06 alpha:0.96];
 
     self.driveEqBtn.hidden = NO;
     self.driveEqBtn.showsTouchWhenHighlighted = YES;
-    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 6 - 96, btnY, 96, btnH);
+    self.driveEqBtn.frame = CGRectMake(CGRectGetMinX(self.driveExitBtn.frame) - 8 - 96, btnY, 96, btnH);
     [self.driveEqBtn setTitle:@"🎚️ EQ" forState:UIControlStateNormal];
     self.driveEqBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
+    self.driveEqBtn.layer.cornerRadius = 10;
+    self.driveEqBtn.layer.borderWidth = 1.2;
+    self.driveEqBtn.layer.borderColor = dockPillBorder;
+    self.driveEqBtn.backgroundColor = dockPillBg;
 
-    UIColor *drvAccent = TRDAccent();
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.showsTouchWhenHighlighted = YES;
-    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 6 - 102, btnY, 102, btnH);
-    self.searchMusicBtn.backgroundColor = [drvAccent colorWithAlphaComponent:0.18];
-    self.searchMusicBtn.layer.cornerRadius = 8;
+    self.searchMusicBtn.frame = CGRectMake(CGRectGetMinX(self.driveEqBtn.frame) - 8 - 102, btnY, 102, btnH);
+    self.searchMusicBtn.backgroundColor = dockPillBg;
+    self.searchMusicBtn.layer.cornerRadius = 10;
     self.searchMusicBtn.layer.borderWidth = 1.2;
-    self.searchMusicBtn.layer.borderColor = [drvAccent colorWithAlphaComponent:0.70].CGColor;
+    self.searchMusicBtn.layer.borderColor = dockPillBorder;
     [self.searchMusicBtn setTitleColor:drvAccent forState:UIControlStateNormal];
     self.searchMusicBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
 
     self.radioButton.hidden = NO;
     self.radioButton.showsTouchWhenHighlighted = YES;
-    self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 6 - 102, btnY, 102, btnH);
+    self.radioButton.frame = CGRectMake(CGRectGetMinX(self.searchMusicBtn.frame) - 8 - 102, btnY, 102, btnH);
     [self.radioButton setTitle:@"📻 RADIO" forState:UIControlStateNormal];
     self.radioButton.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
-    self.radioButton.layer.cornerRadius = 8;
+    self.radioButton.layer.cornerRadius = 10;
     self.radioButton.layer.borderWidth = 1.2;
-    self.radioButton.layer.borderColor = [UIColor colorWithRed:0 green:.85 blue:1 alpha:.55].CGColor;
-    self.radioButton.backgroundColor = [UIColor colorWithRed:.04 green:.11 blue:.18 alpha:.96];
+    self.radioButton.layer.borderColor = dockPillBorder;
+    self.radioButton.backgroundColor = dockPillBg;
 
     self.driveEQ.hidden = YES;
     self.miniPlayer.hidden = YES;
@@ -5410,17 +5427,25 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat barY = 12;
     CGFloat curRx = w - 14;
     CGFloat pillH = 38;
+    UIColor *homePillBg = [UIColor colorWithRed:0.045 green:0.075 blue:0.115 alpha:0.96];
+    CGColorRef homePillBorder = [accent colorWithAlphaComponent:0.42].CGColor;
 
     curRx -= 108;
     self.settingsPill.hidden = NO;
     self.settingsPill.frame = CGRectMake(curRx, barY, 108, pillH);
     self.settingsPill.layer.cornerRadius = 10;
+    self.settingsPill.layer.borderWidth = 1.0;
+    self.settingsPill.layer.borderColor = homePillBorder;
+    self.settingsPill.backgroundColor = homePillBg;
     [self.settingsPill setTitle:@"⚙️ SETTINGS" forState:UIControlStateNormal];
 
     curRx -= 78;
     self.helpPill.hidden = NO;
     self.helpPill.frame = CGRectMake(curRx, barY, 72, pillH);
     self.helpPill.layer.cornerRadius = 10;
+    self.helpPill.layer.borderWidth = 1.0;
+    self.helpPill.layer.borderColor = homePillBorder;
+    self.helpPill.backgroundColor = homePillBg;
 
     // Floating 60x60 RHD Voice Mic Button
     self.voicePill.hidden = NO;
@@ -5439,24 +5464,33 @@ static NSUInteger gTRDUpdateTicks=0;
       connPillH.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 8);
       connPillH.layer.cornerRadius = 10;
       connPillH.layer.borderWidth = 1.0;
-      connPillH.backgroundColor = [UIColor colorWithRed:0.04 green:0.08 blue:0.13 alpha:0.95];
+      connPillH.backgroundColor = homePillBg;
       [connPillH addTarget:self action:@selector(audioOutputSettings) forControlEvents:UIControlEventTouchUpInside];
       [self.view addSubview:connPillH];
     }
     connPillH.hidden = NO;
     connPillH.frame = CGRectMake(curRx, barY, 182, pillH);
+    connPillH.backgroundColor = homePillBg;
+    connPillH.layer.borderColor = homePillBorder;
 
-    curRx -= 68;
+    curRx -= 74;
     self.topClockLabel.hidden = NO;
-    self.topClockLabel.frame = CGRectMake(curRx, barY, 62, pillH);
-    self.topClockLabel.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightBold];
+    self.topClockLabel.frame = CGRectMake(curRx, barY, 68, pillH);
+    self.topClockLabel.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightBold];
     self.topClockLabel.layer.cornerRadius = 10;
+    self.topClockLabel.layer.masksToBounds = YES;
+    self.topClockLabel.layer.borderWidth = 1.0;
+    self.topClockLabel.layer.borderColor = homePillBorder;
+    self.topClockLabel.backgroundColor = homePillBg;
     self.topClockLabel.text = [self.clockFormat stringFromDate:[NSDate date]];
 
     curRx -= 90;
     self.dayNightPill.hidden = NO;
     self.dayNightPill.frame = CGRectMake(curRx, barY, 84, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
+    self.dayNightPill.layer.borderWidth = 1.0;
+    self.dayNightPill.layer.borderColor = homePillBorder;
+    self.dayNightPill.backgroundColor = homePillBg;
     [self.dayNightPill setTitle:self.nightMode?@"🌙 NIGHT":@"☀️ DAY" forState:UIControlStateNormal];
 
     curRx -= 140;
@@ -5579,29 +5613,33 @@ static NSUInteger gTRDUpdateTicks=0;
     for (NSInteger tTag = 601; tTag <= 603; tTag++) {
       UILabel *tr = (UILabel *)[self.homeThermalsCard viewWithTag:tTag];
       if (tr) {
-        CGFloat rowY = 8.0 + (tTag - 601) * 58.0;
+        CGFloat rowY = 7.0 + (tTag - 601) * 57.0;
         UIView *group = [self.homeThermalsCard viewWithTag:tTag + 10];
         if (!group) {
           group = [[UIView alloc] init];
           group.tag = tTag + 10;
           group.userInteractionEnabled = NO;
-          group.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.035];
-          group.layer.cornerRadius = 7;
+          group.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
+          group.layer.cornerRadius = 8;
+          group.layer.borderWidth = 0.8;
+          group.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
           [self.homeThermalsCard insertSubview:group atIndex:0];
         }
-        group.frame = CGRectMake(6, rowY, leftW - 32, 54);
+        group.frame = CGRectMake(7, rowY, leftW - 34, 52);
+        group.layer.borderWidth = 0.8;
+        group.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
         UILabel *heading = (UILabel *)[self.homeThermalsCard viewWithTag:tTag + 20];
         if (!heading) {
           heading = [[UILabel alloc] init];
           heading.tag = tTag + 20;
-          heading.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
-          heading.textColor = [UIColor colorWithWhite:0.88 alpha:1];
+          heading.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+          heading.textColor = [UIColor colorWithWhite:0.78 alpha:1];
           heading.text = (@[@"เครื่องยนต์", @"อินเวอร์เตอร์ / แอร์", @"ไฟ 12V / e-CVT"])[tTag - 601];
           [self.homeThermalsCard addSubview:heading];
         }
-        heading.frame = CGRectMake(12, rowY + 1, leftW - 44, 15);
-        tr.frame = CGRectMake(12, rowY + 16, leftW - 44, 36);
-        tr.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+        heading.frame = CGRectMake(14, rowY + 3, leftW - 48, 14);
+        tr.frame = CGRectMake(14, rowY + 17, leftW - 48, 32);
+        tr.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
       }
     }
 
@@ -5823,16 +5861,16 @@ static NSUInteger gTRDUpdateTicks=0;
     pCard.frame = CGRectMake(rightX + 10, topY + 8, rightW - 20, 224);
     UILabel *ptLbl = (UILabel *)[pCard viewWithTag:702];
     if (ptLbl) {
-      ptLbl.frame = CGRectMake(10, 8, rightW - 36, 22);
+      ptLbl.frame = CGRectMake(12, 8, rightW - 104, 22);
       ptLbl.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
       ptLbl.textColor = accent;
-      ptLbl.text = @"⚡ POWERTRAIN & HV • 7EA";
+      ptLbl.text = @"⚡ POWERTRAIN & HV";
     }
     UILabel *pbLbl = (UILabel *)[pCard viewWithTag:703];
     if (pbLbl) {
-      pbLbl.frame = CGRectMake(12, 34, rightW - 44, 100);
+      pbLbl.frame = CGRectMake(12, 34, rightW - 92, 100);
       pbLbl.numberOfLines = 4;
-      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.5 weight:UIFontWeightSemibold];
+      pbLbl.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
     }
 
     self.blockGraphView.hidden = NO;
@@ -11183,13 +11221,19 @@ static CGFloat gTRDMicSavedY = -1.0;
      [att appendAttributedString:[NSAttributedString attributedStringWithAttachment:ta]];
      [att appendAttributedString:[[NSAttributedString alloc] initWithString:@" " attributes:@{NSFontAttributeName:f}]];
     };
-    UIColor *obdC = obd.isConnected ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1];
-    addIcon(1, obdC);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@    •    ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
-    addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? (self.driveMode ? @"ปิดครบ\n" : @"ประตู 5 บาน\n") : @"ประตู 5 บาน    •    ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    if(self.driveMode){
+     UIColor *obdC = obd.isConnected ? [UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1] : [UIColor colorWithRed:1.0 green:0.78 blue:0.30 alpha:1];
+     addIcon(1, obdC);
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"OBD2 %@    •    ", obd.isConnected ? @"LIVE" : @"SCAN"] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:obdC}]];
+     addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:(twoRowStatus ? @"ปิดครบ\n" : @"ประตู 5 บาน    •    ") attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    } else {
+     // On Home Mode, OBD2 SCAN is already a top-bar pill; show a clean single-line status bar without duplication!
+     addIcon(3, [UIColor colorWithRed:0.25 green:0.95 blue:0.58 alpha:1]);
+     [att appendAttributedString:[[NSAttributedString alloc] initWithString:@"ประตู 5 บาน   •   " attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    }
     addIcon(4, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1]);
-    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)    •    ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
+    [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.1fL (~%.0f กม.)   •   ", obd.fuelRemainingLiters, estRangeKm] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     addIcon(5, [UIColor colorWithRed:0.55 green:0.92 blue:1.0 alpha:1]);
     [att appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"%.0f°C%@", obd.coolantTempC, lightTag] attributes:@{NSFontAttributeName:f, NSForegroundColorAttributeName:[UIColor whiteColor]}]];
     NSMutableParagraphStyle *csPs = [[NSMutableParagraphStyle alloc] init];
@@ -11300,11 +11344,18 @@ static CGFloat gTRDMicSavedY = -1.0;
   }
  }
 
- // Drive Mode Cards (Icons + Standard English Abbreviations + Live Pump/Fan/12V Status)
+ // Drive Mode Clock Card: Show Thai Date + System status (no mic overlap, no ECT/INV duplication!)
  if(self.driveClockCard){
   UILabel *cSub = (UILabel *)[self.driveClockCard viewWithTag:802];
-  NSString *pmpTag = (obd.coolantTempC >= 98.0 || obd.inverterTempC >= 68.0) ? @"⚠️PMP" : @"💧OK";
-  NSString *t = [NSString stringWithFormat:@"🌡️ECT %.0f°C • ⚡INV %.0f°C • %@", obd.coolantTempC, obd.inverterTempC, pmpTag];
+  static NSDateFormatter *sThaiDateFmt = nil;
+  static dispatch_once_t dtOnce;
+  dispatch_once(&dtOnce, ^{
+   sThaiDateFmt = [[NSDateFormatter alloc] init];
+   sThaiDateFmt.locale = [NSLocale localeWithLocaleIdentifier:@"th_TH"];
+   sThaiDateFmt.dateFormat = @"E d MMM";
+  });
+  NSString *dStr = [sThaiDateFmt stringFromDate:[NSDate date]] ?: @"";
+  NSString *t = [NSString stringWithFormat:@"📅 %@ • %@", dStr, obd.isConnected ? @"OBD LIVE" : @"READY"];
   if(cSub && ![cSub.text isEqualToString:t]) cSub.text = t;
  }
  if(self.driveBatteryCard){
@@ -11347,20 +11398,25 @@ static CGFloat gTRDMicSavedY = -1.0;
     [NSString stringWithFormat:@"HV %.1f V", obd.hvPackVoltage],
     [NSString stringWithFormat:@"กระแส %+.1f A", obd.hvPackCurrent]
    ];
-   CGFloat cellW = (bS.bounds.size.width - 10.0) / 2.0;
+   CGFloat cellW = (bS.bounds.size.width - 8.0) / 2.0;
    for(NSInteger i=0; i<4; i++){
     UILabel *cell = (UILabel *)[bS viewWithTag:815+i];
     if(!cell){
      cell = [[UILabel alloc] init];
      cell.tag = 815+i;
-     cell.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
-     cell.textColor = [UIColor colorWithRed:.35 green:.98 blue:.55 alpha:1];
+     cell.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightSemibold];
+     cell.textColor = [UIColor colorWithRed:.42 green:.98 blue:.62 alpha:1];
      cell.adjustsFontSizeToFitWidth = YES;
-     cell.minimumScaleFactor = 0.85;
+     cell.minimumScaleFactor = 0.82;
+     cell.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
+     cell.layer.cornerRadius = 5.0;
+     cell.layer.masksToBounds = YES;
      [bS addSubview:cell];
     }
-    cell.frame = CGRectMake((i%2)*(cellW+10.0), (i/2)*24.0, cellW, 22.0);
-    if(![cell.text isEqualToString:readouts[i]]) cell.text = readouts[i];
+    cell.textAlignment = (i % 2 == 0) ? NSTextAlignmentLeft : NSTextAlignmentRight;
+    cell.frame = CGRectMake((i%2)*(cellW+8.0), (i/2)*23.0, cellW, 20.0);
+    NSString *padded = (i % 2 == 0) ? [@" " stringByAppendingString:readouts[i]] : [readouts[i] stringByAppendingString:@" "];
+    if(![cell.text isEqualToString:padded]) cell.text = padded;
    }
   }
  }
