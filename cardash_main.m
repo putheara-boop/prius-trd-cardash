@@ -4128,7 +4128,13 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
   [self.view addSubview:self.homeCarLightBeams];
 
   self.doorDiagramView = [[TRDDoorDiagramView alloc] initWithFrame:CGRectZero];
-  self.doorDiagramView.hidden = NO;
+  self.doorDiagramView.hidden = YES;
+  self.doorDiagramView.clipsToBounds = NO;
+  self.doorDiagramView.layer.shadowColor = [UIColor colorWithRed:1.0 green:0.16 blue:0.20 alpha:1.0].CGColor;
+  self.doorDiagramView.layer.shadowOpacity = 0.68;
+  self.doorDiagramView.layer.shadowRadius = 18.0;
+  self.doorDiagramView.layer.shadowOffset = CGSizeMake(0, 6);
+  self.doorDiagramView.layer.zPosition = 9990;
   [self.doorDiagramView addTarget:self action:@selector(carStatusTapped) forControlEvents:UIControlEventTouchUpInside];
   [self.view addSubview:self.doorDiagramView];
 
@@ -5404,15 +5410,16 @@ static NSUInteger gTRDUpdateTicks=0;
 
     BOOL drvAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.driveCar.hidden = NO;
+    CGFloat driveCarW = centerW - 36.0;
+    self.driveCar.frame = CGRectMake(centerX + 18, topY + 50, driveCarW, 208);
     if (drvAnyDoorOpen) {
-      CGFloat driveCarW = MAX(304.0, centerW - 114.0);
-      self.driveCar.frame = CGRectMake(centerX + 6, topY + 52, driveCarW, 204);
       self.doorDiagramView.hidden = NO;
-      self.doorDiagramView.frame = CGRectMake(centerX + centerW - 106, topY + 58, 96, 128);
-      [self.doorDiagramView setNeedsDisplay];
+      CGRect popR = CGRectMake(centerX + (centerW - 210.0) * 0.5, topY + 42, 210.0, 216.0);
+      if (!CGRectEqualToRect(self.doorDiagramView.frame, popR)) {
+        self.doorDiagramView.frame = popR;
+        [self.doorDiagramView setNeedsDisplay];
+      }
     } else {
-      CGFloat driveCarW = centerW - 36.0;
-      self.driveCar.frame = CGRectMake(centerX + 18, topY + 50, driveCarW, 208);
       self.doorDiagramView.hidden = YES;
     }
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
@@ -6316,16 +6323,15 @@ static NSUInteger gTRDUpdateTicks=0;
 
     BOOL homeAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.carImage.hidden = NO;
+    self.carImage.frame = CGRectMake(centerX + 26, topY + 36, centerW - 52, 196);
     if (homeAnyDoorOpen) {
-      self.carImage.frame = CGRectMake(centerX + 8, topY + 38, 356, 192);
       self.doorDiagramView.hidden = NO;
-      CGRect doorTarget = CGRectMake(centerX + centerW - 102, topY + 62, 92, 114);
+      CGRect doorTarget = CGRectMake(centerX + (centerW - 210.0) * 0.5, topY + 26, 210.0, 216.0);
       if (!CGRectEqualToRect(self.doorDiagramView.frame, doorTarget)) {
         self.doorDiagramView.frame = doorTarget;
         [self.doorDiagramView setNeedsDisplay];
       }
     } else {
-      self.carImage.frame = CGRectMake(centerX + 26, topY + 36, centerW - 52, 196);
       self.doorDiagramView.hidden = YES;
     }
     self.homeCarLightBeams.frame = self.carImage.frame;
@@ -6748,7 +6754,10 @@ static NSUInteger gTRDUpdateTicks=0;
     [self refreshLiveOBDDashboard];
   }
 
-  // Always keep floating Clear Cache & RHD mic buttons at the absolute topmost UIKit hit-test layer (above pCard / driveClockCard / all pods!)
+  // Always keep floating 5-Door alert, Clear Cache & RHD mic buttons at the absolute topmost UIKit hit-test layer!
+  if (self.doorDiagramView && !self.doorDiagramView.hidden) {
+    [self.view bringSubviewToFront:self.doorDiagramView];
+  }
   if (self.cachePill && !self.cachePill.hidden) {
     [self.view bringSubviewToFront:self.cachePill];
   }
@@ -12879,6 +12888,15 @@ static CGFloat gTRDCacheSavedY = -1.0;
  if([url.host isEqualToString:@"tripsummary"])[v showTripSummary];
  if([url.host isEqualToString:@"triplog"])[v showTripSummaryWithTab:1];
  if([url.host isEqualToString:@"lowfueltest"])[v testLowFuelWarning];
+ if([url.host isEqualToString:@"doortest"]){
+  TRDOBDClient *obd = [TRDOBDClient sharedClient];
+  BOOL on = !(obd.doorSensorsLive && obd.doorFrontRightOpen);
+  obd.doorSensorsLive = on;
+  obd.doorFrontRightOpen = on;
+  obd.trunkOpen = on;
+  [v refreshLiveOBDDashboard];
+  [v.view setNeedsLayout];
+ }
  if([url.host isEqualToString:@"gasnav"])[v navigateToFoundGasStation];
  if([url.host isEqualToString:@"fuel"])[v openFuelPriceSettings];
  if([url.host isEqualToString:@"obd"])[v openFuelPriceSettings];
