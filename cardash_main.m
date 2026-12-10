@@ -1769,6 +1769,74 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 }
 @end
 
+@interface TRDFuelBarView : UIView
+@property (nonatomic, assign) double fuelLiters;
+@end
+@implementation TRDFuelBarView
+- (instancetype)initWithFrame:(CGRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    self.opaque = NO;
+    self.backgroundColor = [UIColor clearColor];
+    self.userInteractionEnabled = NO;
+    self.fuelLiters = 22.5;
+  }
+  return self;
+}
+- (void)drawRect:(CGRect)rect {
+  CGFloat w = rect.size.width, h = rect.size.height;
+  if (w < 40 || h < 14) return;
+  double pct = MAX(0.0, MIN(1.0, self.fuelLiters / 45.0));
+  BOOL critical = (self.fuelLiters > 0.05 && self.fuelLiters <= 7.0);
+  BOOL warn = (!critical && self.fuelLiters > 0.05 && self.fuelLiters <= 12.5);
+  NSInteger litBars = (self.fuelLiters > 0.2) ? MAX(1, MIN(10, (NSInteger)llround(pct * 10.0))) : 0;
+  UIColor *col = critical ? [UIColor colorWithRed:1.0 green:0.26 blue:0.26 alpha:1.0]
+               : (warn ? [UIColor colorWithRed:1.0 green:0.74 blue:0.18 alpha:1.0]
+                       : [UIColor colorWithRed:0.24 green:0.92 blue:0.98 alpha:1.0]);
+
+  NSString *leftTxt = critical ? @"LOW" : @"FUEL";
+  UIFont *lblF = [UIFont boldSystemFontOfSize:11.0];
+  UIFont *efF = [UIFont boldSystemFontOfSize:11.5];
+  [leftTxt drawInRect:CGRectMake(10, (h - 14) * 0.5, 36, 14)
+       withAttributes:@{NSFontAttributeName:lblF,
+                        NSForegroundColorAttributeName:(critical ? col : [UIColor colorWithWhite:0.78 alpha:1.0])}];
+  [@"E" drawInRect:CGRectMake(48, (h - 14) * 0.5, 12, 14)
+    withAttributes:@{NSFontAttributeName:efF,
+                     NSForegroundColorAttributeName:(critical ? col : [UIColor colorWithWhite:0.75 alpha:1.0])}];
+
+  NSString *pctTxt = [NSString stringWithFormat:@"%.0f%%", pct * 100.0];
+  NSMutableParagraphStyle *rPs = [[NSMutableParagraphStyle alloc] init];
+  rPs.alignment = NSTextAlignmentRight;
+  [pctTxt drawInRect:CGRectMake(w - 46, (h - 14) * 0.5, 36, 14)
+      withAttributes:@{NSFontAttributeName:[UIFont monospacedDigitSystemFontOfSize:11.5 weight:UIFontWeightBold],
+                       NSForegroundColorAttributeName:col,
+                       NSParagraphStyleAttributeName:rPs}];
+  [@"F" drawInRect:CGRectMake(w - 59, (h - 14) * 0.5, 12, 14)
+    withAttributes:@{NSFontAttributeName:efF,
+                     NSForegroundColorAttributeName:[UIColor colorWithWhite:0.88 alpha:1.0]}];
+
+  CGFloat barsX = 63.0;
+  CGFloat barsW = MAX(40.0, (w - 64.0) - barsX);
+  CGFloat gap = 4.0;
+  CGFloat segW = (barsW - gap * 9.0) / 10.0;
+  CGFloat segH = 10.0;
+  CGFloat segY = (h - segH) * 0.5;
+  for (NSInteger b = 0; b < 10; b++) {
+    CGRect sr = CGRectMake(barsX + b * (segW + gap), segY, segW, segH);
+    UIBezierPath *sp = [UIBezierPath bezierPathWithRoundedRect:sr cornerRadius:2.6];
+    if (b < litBars) {
+      [col setFill];
+      [sp fill];
+    } else {
+      [[UIColor colorWithWhite:1.0 alpha:0.12] setFill];
+      [sp fill];
+    }
+  }
+  CGFloat midX = barsX + 5.0 * (segW + gap) - gap * 0.5;
+  [[UIColor colorWithWhite:1.0 alpha:0.60] setFill];
+  UIRectFill(CGRectMake(midX - 0.6, segY - 3.0, 1.2, segH + 6.0));
+}
+@end
+
 
 // ============================================================================
 // PRIUS TRD MASTERPIECE UI COMPONENTS (Pure CoreGraphics / iOS 9.3.6 Compatible)
@@ -6495,14 +6563,14 @@ static NSUInteger gTRDUpdateTicks=0;
 
     // Hero Car Showroom Stage (Smart Auto-Show + 2026 Showroom Ambient Floor Glow tinted by Drive Mode)
     self.drive3DGrid.hidden = NO;
-    self.drive3DGrid.frame = CGRectMake(centerX + 12, topY + 34, centerW - 24, 198);
+    self.drive3DGrid.frame = CGRectMake(centerX + 12, topY + 34, centerW - 24, 176);
     self.drive3DGrid.isMoving = NO;
     self.drive3DGrid.powerRatio = (TRDTheme == 0) ? 0.65 : ((TRDTheme == 1) ? -0.65 : 0.0);
     [self.drive3DGrid setNeedsDisplay];
 
     BOOL homeAnyDoorOpen = self.doorDiagramView.doorsLive && (self.doorDiagramView.flOpen || self.doorDiagramView.frOpen || self.doorDiagramView.rlOpen || self.doorDiagramView.rrOpen || self.doorDiagramView.trunkOpen);
     self.carImage.hidden = NO;
-    self.carImage.frame = CGRectMake(centerX + 26, topY + 36, centerW - 52, 196);
+    self.carImage.frame = CGRectMake(centerX + 26, topY + 36, centerW - 52, 172);
     if (homeAnyDoorOpen) {
       self.doorDiagramView.hidden = NO;
       CGRect doorTarget = CGRectMake(centerX + (centerW - 210.0) * 0.5, topY + 26, 210.0, 216.0);
@@ -6517,12 +6585,12 @@ static NSUInteger gTRDUpdateTicks=0;
     [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
 
     self.flowBeamLine.hidden = NO;
-    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 236, centerW - 48, 2);
+    self.flowBeamLine.frame = CGRectMake(centerX + 24, topY + 212, centerW - 48, 2);
     UIView *rDot = [self.flowBeamLine viewWithTag:831];
     if (rDot) rDot.frame = CGRectMake(centerW - 48 - 10, -4, 10, 10);
 
     self.compassLabel.hidden = NO;
-    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 240, centerW - 24, 20);
+    self.compassLabel.frame = CGRectMake(centerX + 12, topY + 216, centerW - 24, 20);
     // Shared labels must shed the Drive card decoration on return to Home.
     self.compassLabel.layer.cornerRadius = 0;
     self.compassLabel.layer.borderWidth = 0;
@@ -6537,29 +6605,29 @@ static NSUInteger gTRDUpdateTicks=0;
     // Compact e-CVT & Rear Axle telemetry pair cleanly BELOW the Prius
     CGFloat subW = (centerW - 32.0) * 0.5;
     self.frontMotorBox.hidden = NO;
-    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 266, subW, 42);
+    self.frontMotorBox.frame = CGRectMake(centerX + 12, topY + 240, subW, 40);
     self.frontMotorBox.layer.cornerRadius = 10;
     self.frontMotorBox.layer.borderWidth = 0.85;
     self.frontMotorBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     self.frontMotorBox.backgroundColor = innerGlassBg;
     for (UIView *sv in self.frontMotorBox.subviews) {
-      if (sv.tag == 840) sv.frame = CGRectMake(8, 3, subW - 16, 17);
-      else if (sv.tag == 841) sv.frame = CGRectMake(8, 21, subW - 16, 17);
+      if (sv.tag == 840) sv.frame = CGRectMake(8, 2, subW - 16, 17);
+      else if (sv.tag == 841) sv.frame = CGRectMake(8, 20, subW - 16, 17);
     }
 
     self.rearBatteryBox.hidden = NO;
-    self.rearBatteryBox.frame = CGRectMake(centerX + 12 + subW + 8, topY + 266, subW, 42);
+    self.rearBatteryBox.frame = CGRectMake(centerX + 12 + subW + 8, topY + 240, subW, 40);
     self.rearBatteryBox.layer.cornerRadius = 10;
     self.rearBatteryBox.layer.borderWidth = 0.85;
     self.rearBatteryBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
     self.rearBatteryBox.backgroundColor = innerGlassBg;
     for (UIView *sv in self.rearBatteryBox.subviews) {
-      if (sv.tag == 842) sv.frame = CGRectMake(8, 21, subW - 16, 17);
-      else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 3, subW - 16, 17);
+      if (sv.tag == 842) sv.frame = CGRectMake(8, 20, subW - 16, 17);
+      else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 2, subW - 16, 17);
     }
 
     self.carStatus.hidden = NO;
-    self.carStatus.frame = CGRectMake(centerX + 12, topY + 313, centerW - 24, 42);
+    self.carStatus.frame = CGRectMake(centerX + 12, topY + 286, centerW - 24, 38);
     self.carStatus.numberOfLines = 1;
     self.carStatus.font = [UIFont monospacedDigitSystemFontOfSize:16.5 weight:UIFontWeightBold];
     self.carStatus.adjustsFontSizeToFitWidth = YES;
@@ -6571,6 +6639,22 @@ static NSUInteger gTRDUpdateTicks=0;
     self.carStatus.layer.borderWidth = 0.85;
     self.carStatus.layer.borderColor = innerGlassBorder;
     self.carStatus.backgroundColor = innerGlassBg;
+
+    // Authentic Prius 10-Bar Fuel Gauge Strip (E — ½ — F) inside Home Center Card
+    TRDFuelBarView *homeFuelGauge = (TRDFuelBarView *)[hCenterTopCard viewWithTag:798];
+    if (!homeFuelGauge) {
+      homeFuelGauge = [[TRDFuelBarView alloc] initWithFrame:CGRectZero];
+      homeFuelGauge.tag = 798;
+      [hCenterTopCard addSubview:homeFuelGauge];
+    }
+    homeFuelGauge.hidden = NO;
+    homeFuelGauge.frame = CGRectMake(12, 329, centerW - 24, 27);
+    homeFuelGauge.backgroundColor = innerGlassBg;
+    homeFuelGauge.layer.cornerRadius = 9;
+    homeFuelGauge.layer.borderWidth = 0.85;
+    homeFuelGauge.layer.borderColor = innerGlassBorder;
+    homeFuelGauge.fuelLiters = [TRDOBDClient sharedClient].fuelRemainingLiters;
+    [homeFuelGauge setNeedsDisplay];
 
     // Multimedia Console (Compact sleek 248px height -> gives +50px to Hero Car Stage above!)
     CGFloat mTop = topY + 372;
@@ -12169,6 +12253,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
   if(doorDirty)[self.doorDiagramView setNeedsDisplay];
   if(nowAnyOpen != prevAnyOpen && !self.carplayMode && !self.mapMode){
    [self.view setNeedsLayout];
+  }
+ }
+ UIView *hCenterCardRef = [self.view viewWithTag:791];
+ if(hCenterCardRef && !hCenterCardRef.hidden){
+  TRDFuelBarView *homeFuelGauge = (TRDFuelBarView *)[hCenterCardRef viewWithTag:798];
+  if(homeFuelGauge && fabs(homeFuelGauge.fuelLiters - obd.fuelRemainingLiters) > 0.05){
+   homeFuelGauge.fuelLiters = obd.fuelRemainingLiters;
+   [homeFuelGauge setNeedsDisplay];
   }
  }
  if(self.carStatus){
