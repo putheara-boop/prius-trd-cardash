@@ -1,5 +1,4 @@
 #import <UIKit/UIKit.h>
-#import <WebKit/WebKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
@@ -3388,12 +3387,6 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property BOOL mapMode;
 @property UIView *mapContainer;
 @property UIWebView *mapWebView;
-@property (nonatomic, strong) WKWebView *ytVoiceWebView;
-@property (nonatomic, strong) NSMutableArray *ytVoiceQueue;
-@property (nonatomic, assign) NSInteger ytVoiceIndex;
-@property (nonatomic, assign) BOOL ytVoiceActive;
-@property (nonatomic, assign) BOOL ytVoiceUserPaused;
-@property (nonatomic, strong) NSTimer *ytVoicePollTimer;
 -(void)openMap;
 -(void)updateMapCar;
 -(void)updateMapCarForce:(BOOL)force;
@@ -10570,7 +10563,7 @@ static UIImage *TRDDecodeArtworkData(NSData *data){
  NSString *lb=lastMedia[@"bundle"];
  return [lb isEqualToString:@"com.himais0giiiin.ytnine"]&&![source[@"bundle"]isEqualToString:@"com.legacymusic.app"]&&![source[@"bundle"]isEqualToString:@"com.codex.poddash"];
 }
--(void)media:(UIButton *)button{if(self.ytVoiceActive && self.ytVoiceWebView && (button.tag==20||button.tag==21||button.tag==22)){if(button.tag==21){self.ytVoiceUserPaused=!self.ytVoiceUserPaused;NSString *js=self.ytVoiceUserPaused?@"window._trdUserPaused=true;var v=document.querySelector('video');if(v)v.pause();":@"window._trdUserPaused=false;var v=document.querySelector('video');if(v){v.muted=false;v.volume=1;v.play();}";[self.ytVoiceWebView evaluateJavaScript:js completionHandler:nil];[self refreshTransportState];return;}else if(button.tag==22){[self playYTVoiceAtIndex:self.ytVoiceIndex+1];return;}else if(button.tag==20){[self playYTVoiceAtIndex:MAX(0,self.ytVoiceIndex-1)];return;}}if(self.radioPlayer){if(button.tag==21){if(self.radioPlayer.rate>0){[self.radioPlayer pause];self.song.text=[NSString stringWithFormat:@"[PAUSED] %@",self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio")];self.artist.text=@"Tap Play button to resume";}else{notify_post("com.codex.trd.youtube.pause");TRDSendMediaRemoteExternal(1,^{ [self send:@"libactivator.ipod.pause-playback"]; });[self.radioPlayer play];self.song.text=self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio");self.artist.text=self.offlinePlaybackActive?(self.currentOfflineArtist?:@"OFFLINE MUSIC"):@"Live Radio Broadcast · Playing Live";}[self refreshTransportState];[self refreshMini];return;}else if(button.tag==20||button.tag==22){if(self.offlinePlaybackActive){if(button.tag==22)[self nextOfflineTrack];else [self prevOfflineTrack];return;}[self openRadioStationsMenu];return;}}NSArray *ids=@[@"libactivator.ipod.previous-track",@"libactivator.ipod.toggle-playback",@"libactivator.ipod.next-track",@"com.r333d.eqe.app"];if(button.tag>=20&&button.tag<=23){BOOL youtube=[self isYouTubeMediaActive];if(button.tag==22){if(youtube)notify_post("com.codex.trd.youtube.next");else TRDSendMediaRemoteExternal(4,^{ [self send:ids[2]]; });}else if(button.tag==20){if(youtube)notify_post("com.codex.trd.youtube.previous");else TRDSendMediaRemoteExternal(5,^{ [self send:ids[0]]; });}else if(button.tag==21){if(youtube)notify_post("com.codex.trd.youtube.toggle");else TRDSendMediaRemoteExternal(2,^{ [self send:ids[1]]; });}else{[self send:ids[button.tag-20]];}[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refreshNowPlaying) object:nil];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.15];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.5];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.2];}}
+-(void)media:(UIButton *)button{if(self.radioPlayer){if(button.tag==21){if(self.radioPlayer.rate>0){[self.radioPlayer pause];self.song.text=[NSString stringWithFormat:@"[PAUSED] %@",self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio")];self.artist.text=@"Tap Play button to resume";}else{notify_post("com.codex.trd.youtube.pause");TRDSendMediaRemoteExternal(1,^{ [self send:@"libactivator.ipod.pause-playback"]; });[self.radioPlayer play];self.song.text=self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio");self.artist.text=self.offlinePlaybackActive?(self.currentOfflineArtist?:@"OFFLINE MUSIC"):@"Live Radio Broadcast · Playing Live";}[self refreshTransportState];[self refreshMini];return;}else if(button.tag==20||button.tag==22){if(self.offlinePlaybackActive){if(button.tag==22)[self nextOfflineTrack];else [self prevOfflineTrack];return;}[self openRadioStationsMenu];return;}}NSArray *ids=@[@"libactivator.ipod.previous-track",@"libactivator.ipod.toggle-playback",@"libactivator.ipod.next-track",@"com.r333d.eqe.app"];if(button.tag>=20&&button.tag<=23){BOOL youtube=[self isYouTubeMediaActive];if(button.tag==22){if(youtube)notify_post("com.codex.trd.youtube.next");else TRDSendMediaRemoteExternal(4,^{ [self send:ids[2]]; });}else if(button.tag==20){if(youtube)notify_post("com.codex.trd.youtube.previous");else TRDSendMediaRemoteExternal(5,^{ [self send:ids[0]]; });}else if(button.tag==21){if(youtube)notify_post("com.codex.trd.youtube.toggle");else TRDSendMediaRemoteExternal(2,^{ [self send:ids[1]]; });}else{[self send:ids[button.tag-20]];}[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refreshNowPlaying) object:nil];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.15];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.5];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.2];}}
 -(void)leaveClock{self.focused=NO;self.mapMode=NO;self.returnTap.enabled=NO;[self.view setNeedsLayout];}
 -(void)testSettingsAction:(NSNumber *)index{NSInteger i=index.integerValue;if(i>=0&&i<self.settingsSheet.buttons.count)[(UIButton *)self.settingsSheet.buttons[i] sendActionsForControlEvents:UIControlEventTouchUpInside];}
 -(void)testNav:(NSNumber *)index{NSInteger i=index.integerValue;if(i>=0&&i<self.navButtons.count)[(UIButton *)self.navButtons[i] sendActionsForControlEvents:UIControlEventTouchUpInside];}
@@ -11241,167 +11234,51 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   return;
  }
  if(q.length > 0){
-  [self playVoiceSearchViaYouTubeWeb:q];
+  [[TRDOBDClient sharedClient] obdLog:@"VOICE song search -> '%@' (raw='%@')", q, raw];
+  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหาและเล่น: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
+  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
+  NSDate *reqAt = [NSDate date];
+  [@{@"query":q, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
+  notify_post("com.codex.trd.music.voicesearch");
+  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.6];
+  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.2];
+  // Wake audioNINJA silently in background first via FBSSystemService (__ActivateSuspended) so screen NEVER leaves CarDash!
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
+   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:q]){
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+     Class fbsCls = NSClassFromString(@"FBSSystemService");
+     if(!fbsCls){
+      dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_LAZY);
+      fbsCls = NSClassFromString(@"FBSSystemService");
+     }
+     id svc = (fbsCls && [fbsCls respondsToSelector:@selector(sharedService)]) ? ((id (*)(id, SEL))objc_msgSend)(fbsCls, @selector(sharedService)) : nil;
+     SEL openSel = NSSelectorFromString(@"openApplication:options:withResult:");
+     if(svc && [svc respondsToSelector:openSel]){
+      NSDictionary *opts = @{@"__ActivateSuspended": @YES};
+      ((void (*)(id, SEL, NSString *, NSDictionary *, id))objc_msgSend)(svc, openSel, @"com.legacymusic.app", opts, nil);
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+       notify_post("com.codex.trd.music.voicesearch");
+      });
+     }
+    });
+   }
+  });
+  // Fallback only if suspended background wake was blocked and audioNINJA still hasn't picked up after 2.4s:
+  __weak Dashboard *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   NSDictionary *chk = [NSDictionary dictionaryWithContentsOfFile:vsPath];
+   if([chk[@"pending"] boolValue] && [chk[@"query"] isEqualToString:q]){
+    Dashboard *s = weakSelf;
+    if(s){
+     [[TRDOBDClient sharedClient] obdLog:@"VOICE waking audioNINJA for '%@'", q];
+     [s launchBundleApp:@"com.legacymusic.app"];
+    }
+   }
+  });
  } else {
   [self showVoiceToast:[NSString stringWithFormat:@"🎙️ ได้ยิน: %@", raw] color:[UIColor colorWithRed:1.0 green:0.85 blue:0.35 alpha:1.0] autoHide:2.8];
  }
-}
-
--(void)stopYTVoicePlayer{
- self.ytVoiceActive = NO;
- self.ytVoiceUserPaused = NO;
- [self.ytVoicePollTimer invalidate];
- self.ytVoicePollTimer = nil;
- if(self.ytVoiceWebView){
-  [self.ytVoiceWebView evaluateJavaScript:@"var v=document.querySelector('video');if(v)v.pause();" completionHandler:nil];
-  [self.ytVoiceWebView loadHTMLString:@"" baseURL:nil];
- }
-}
-
--(void)playYTVoiceAtIndex:(NSInteger)idx{
- if(!self.ytVoiceQueue.count) return;
- if(idx < 0) idx = 0;
- if(idx >= (NSInteger)self.ytVoiceQueue.count) idx = 0;
- self.ytVoiceIndex = idx;
- self.ytVoiceActive = YES;
- self.ytVoiceUserPaused = NO;
- NSDictionary *item = self.ytVoiceQueue[idx];
- NSString *vid = item[@"vid"] ?: @"";
- NSString *title = item[@"title"] ?: @"YouTube";
- NSString *artist = item[@"artist"] ?: @"YouTube Music";
- NSString *thumb = item[@"thumb"] ?: @"";
- if(!vid.length) return;
-
- if(self.radioPlayer){ [self.radioPlayer pause]; }
- notify_post("com.codex.trd.youtube.pause");
- Boolean (*pPause)(int, id) = dlsym(RTLD_DEFAULT, "MRMediaRemoteSendCommand");
- if(pPause) pPause(1, nil);
-
- AVAudioSession *sess = [AVAudioSession sharedInstance];
- [sess setCategory:AVAudioSessionCategoryPlayback error:nil];
- [sess setActive:YES error:nil];
-
- if(!self.ytVoiceWebView){
-  WKWebViewConfiguration *cfg = [[WKWebViewConfiguration alloc] init];
-  cfg.allowsInlineMediaPlayback = YES;
-  if([cfg respondsToSelector:@selector(setMediaTypesRequiringUserActionForPlayback:)]){
-   cfg.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
-  }
-  self.ytVoiceWebView = [[WKWebView alloc] initWithFrame:CGRectMake(-2, -2, 1, 1) configuration:cfg];
-  self.ytVoiceWebView.alpha = 0.01;
-  self.ytVoiceWebView.userInteractionEnabled = NO;
-  if([self.ytVoiceWebView respondsToSelector:@selector(setCustomUserAgent:)]){
-   self.ytVoiceWebView.customUserAgent = @"Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
-  }
-  [self.view addSubview:self.ytVoiceWebView];
- }
-
- NSURL *watchURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://m.youtube.com/watch?v=%@&autoplay=1", vid]];
- [self.ytVoiceWebView loadRequest:[NSURLRequest requestWithURL:watchURL]];
-
- self.song.text = title;
- self.artist.text = artist;
- self.trackTime.text = @"0:00 / --:--";
- self.trackProgress.progress = 0.0;
- [self refreshMini];
- [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังเล่นเต็มเพลง: %@", title] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.2];
-
- if(thumb.length){
-  NSURL *tu = [NSURL URLWithString:thumb];
-  if(tu){
-   [[[NSURLSession sharedSession] dataTaskWithURL:tu completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){
-    if(!e && d.length){
-     UIImage *img = [UIImage imageWithData:d];
-     if(img){
-      dispatch_async(dispatch_get_main_queue(), ^{
-       if(self.ytVoiceActive && self.ytVoiceIndex == idx){
-        self.artwork.image = img;
-        [self refreshMini];
-        NSMutableDictionary *np = [([MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo ?: @{}) mutableCopy];
-        np[MPMediaItemPropertyTitle] = title;
-        np[MPMediaItemPropertyArtist] = artist;
-        np[MPMediaItemPropertyArtwork] = [[MPMediaItemArtwork alloc] initWithImage:img];
-        [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = np;
-       }
-      });
-     }
-    }
-   }] resume];
-  }
- }
-
- [self.ytVoicePollTimer invalidate];
- __weak Dashboard *ws = self;
- self.ytVoicePollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer * _Nonnull timer) {
-  Dashboard *s = ws;
-  if(!s || !s.ytVoiceActive || !s.ytVoiceWebView){ [timer invalidate]; return; }
-  NSString *js = @"(function(){var sb=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(sb)sb.click();var v=document.querySelector('video');if(!v)return 'WAIT';if(!window._trdUserPaused){v.muted=false;v.volume=1;if(v.paused && !v.ended){var p=v.play();if(p&&p.catch)p.catch(function(){});}}return (v.currentTime||0)+'|'+(v.duration||0)+'|'+(v.paused?1:0)+'|'+(v.ended?1:0);})();";
-  [s.ytVoiceWebView evaluateJavaScript:js completionHandler:^(id res, NSError *err) {
-   if(err || ![res isKindOfClass:[NSString class]] || [(NSString *)res isEqualToString:@"WAIT"]) return;
-   NSArray *parts = [(NSString *)res componentsSeparatedByString:@"|"];
-   if(parts.count < 4) return;
-   double cur = [parts[0] doubleValue];
-   double dur = [parts[1] doubleValue];
-   BOOL paused = [parts[2] boolValue];
-   BOOL ended = [parts[3] boolValue];
-   if(dur > 1.0 && isfinite(dur)){
-    NSInteger cM = (NSInteger)cur / 60, cS = (NSInteger)cur % 60;
-    NSInteger dM = (NSInteger)dur / 60, dS = (NSInteger)dur % 60;
-    NSInteger rem = MAX(0, (NSInteger)(dur - cur));
-    s.trackTime.text = [NSString stringWithFormat:@"%ld:%02ld / %ld:%02ld  •  -%ld:%02ld", (long)cM, (long)cS, (long)dM, (long)dS, (long)(rem/60), (long)(rem%60)];
-    s.trackProgress.progress = (float)MIN(1.0, MAX(0.0, cur / dur));
-    NSMutableDictionary *np = [([MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo ?: @{}) mutableCopy];
-    np[MPMediaItemPropertyTitle] = title;
-    np[MPMediaItemPropertyArtist] = artist;
-    np[MPMediaItemPropertyPlaybackDuration] = @(dur);
-    np[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(cur);
-    np[MPNowPlayingInfoPropertyPlaybackRate] = @(paused ? 0.0 : 1.0);
-    [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = np;
-   }
-   if(ended && dur > 5.0){
-    [s playYTVoiceAtIndex:s.ytVoiceIndex + 1];
-   }
-  }];
- }];
-}
-
--(void)playVoiceSearchViaYouTubeWeb:(NSString *)q{
- [[TRDOBDClient sharedClient] obdLog:@"VOICE web-player search -> '%@'", q];
- [self showVoiceToast:[NSString stringWithFormat:@"🔍 กำลังค้นหา: %@", q] color:[UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0] autoHide:3.0];
- NSDictionary *body = @{@"query":q, @"context":@{@"client":@{@"clientName":@"WEB", @"clientVersion":@"2.20250312.04.00", @"hl":@"th", @"gl":@"TH"}}};
- NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://www.youtube.com/youtubei/v1/search?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:10.0];
- req.HTTPMethod = @"POST";
- [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
- [req setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15" forHTTPHeaderField:@"User-Agent"];
- req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
- [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
-  NSMutableArray *found = [NSMutableArray array];
-  if(!err && data.length){
-   NSString *rawStr = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-   if(rawStr.length){
-    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"\"videoRenderer\":\\{\"videoId\":\"([A-Za-z0-9_-]{11})\".*?\"title\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"" options:0 error:nil];
-    NSArray *matches = [re matchesInString:rawStr options:0 range:NSMakeRange(0, rawStr.length)];
-    NSMutableSet *seen = [NSMutableSet set];
-    for(NSTextCheckingResult *m in matches){
-     if(m.numberOfRanges < 3) continue;
-     NSString *vid = [rawStr substringWithRange:[m rangeAtIndex:1]];
-     if([seen containsObject:vid]) continue;
-     [seen addObject:vid];
-     NSString *ttl = [rawStr substringWithRange:[m rangeAtIndex:2]];
-     [found addObject:@{@"vid":vid, @"title":ttl, @"artist":@"YouTube • Full Stream", @"thumb":[NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid]}];
-     if(found.count >= 8) break;
-    }
-   }
-  }
-  dispatch_async(dispatch_get_main_queue(), ^{
-   if(found.count > 0){
-    self.ytVoiceQueue = found;
-    [self playYTVoiceAtIndex:0];
-   } else {
-    [self showVoiceToast:@"⚠️ ไม่พบเพลงที่ค้นหา ลองพูดใหม่อีกครั้ง" color:[UIColor colorWithRed:1.0 green:0.55 blue:0.25 alpha:1.0] autoHide:3.0];
-   }
-  });
- }] resume];
 }
 
 -(void)startVoiceListening{
