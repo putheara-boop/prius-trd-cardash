@@ -1,0 +1,180 @@
+import http.server
+import socketserver
+import subprocess
+import threading
+import os
+import re
+import sys
+import json
+import time
+
+PORT = 8787
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CACHE_DIR = os.path.join(BASE_DIR, "cache")
+os.makedirs(CACHE_DIR, exist_ok=True)
+
+PYTHON_EXE = sys.executable
+VID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+_locks_guard = threading.Lock()
+_vid_locks = {}
+
+
+def get_vid_lock(vid):
+    with _locks_guard:
+        lk = _vid_locks.get(vid)
+        if lk is None:
+            lk = threading.Lock()
+            _vid_locks[vid] = lk
+        return lk
+
+
+def prune_cache(max_files=150):
+    try:
+        files = [
+            os.path.join(CACHE_DIR, f)
+            for f in os.listdir(CACHE_DIR)
+            if f.endswith(".m4a") and not f.endswith(".part.m4a")
+        ]
+        if len(files) > max_files:
+            files.sort(key=lambda p: os.path.getmtime(p))
+            for old in files[: len(files) - max_files]:
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
+    except Exception:
+        pass
+
+
+def ensure_audio_file(vid):
+    final_path = os.path.join(CACHE_DIR, f"{vid}.m4a")
+    if os.path.isfile(final_path) and os.path.getsize(final_path) > 50000:
+        try:
+            os.utime(final_path, None)
+        except OSError:
+            pass
+        return final_path
+
+    lk = get_vid_lock(vid)
+    with lk:
+        if os.path.isfile(final_path) and os.path.getsize(final_path) > 50000:
+            return final_path
+        tmp_path = os.path.join(CACHE_DIR, f"{vid}.part.m4a")
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        cmd = [
+            PYTHON_EXE,
+            "-m",
+            "yt_dlp",
+            "--js-runtimes",
+            "node",
+            "--remote-components",
+            "ejs:github",
+            "--no-playlist",
+            "--no-warnings",
+            "-f",
+            "140/bestaudio[ext=m4a]/18/bestaudio",
+            "-o",
+            tmp_path,
+            f"https://www.youtube.com/watch?v={vid}",
+        ]
+        print(f"[YT-PROXY] Downloading full audio for {vid}...", flush=True)
+        t0 = time.time()
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        if r.returncode == 0 and os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 50000:
+            os.replace(tmp_path, final_path)
+            sz = os.path.getsize(final_path)
+            print(f"[YT-PROXY] OK {vid} -> {sz // 1024} KB in {time.time() - t0:.1f}s", flush=True)
+            prune_cache()
+            return final_path
+        print(f"[YT-PROXY] FAIL {vid} rc={r.returncode} err={r.stderr[-200:]}", flush=True)
+        return None
+
+
+class YTAudioHandler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        print(f"[HTTP] {self.address_string()} - {fmt % args}", flush=True)
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/health":
+            body = json.dumps({"ok": True, "service": "prius-yt-audio-proxy"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if path.startswith("/stream/"):
+            vid = path[len("/stream/"):].strip("/")
+            if vid.endswith(".m4a"):
+                vid = vid[:-4]
+            if not VID_RE.match(vid):
+                self.send_error(400, "Invalid videoId")
+                return
+            fpath = ensure_audio_file(vid)
+            if not fpath:
+                self.send_error(502, "Failed to fetch full audio")
+                return
+            total = os.path.getsize(fpath)
+            rng = self.headers.get("Range")
+            start = 0
+            end = total - 1
+            status = 200
+            if rng and rng.startswith("bytes="):
+                spec = rng[6:].split(",")[0].strip()
+                parts = spec.split("-")
+                if parts[0]:
+                    start = int(parts[0])
+                if len(parts) > 1 and parts[1]:
+                    end = min(total - 1, int(parts[1]))
+                if start >= total or start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{total}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                status = 206
+
+            length = end - start + 1
+            self.send_response(status)
+            self.send_header("Content-Type", "audio/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            if status == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+            self.end_headers()
+
+            try:
+                with open(fpath, "rb") as f:
+                    f.seek(start)
+                    rem = length
+                    while rem > 0:
+                        chunk = f.read(min(65536, rem))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        rem -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
+
+        self.send_error(404, "Not Found")
+
+
+class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+if __name__ == "__main__":
+    print(f"[YT-PROXY] Listening on http://0.0.0.0:{PORT} (cache={CACHE_DIR})", flush=True)
+    srv = ThreadedHTTPServer(("0.0.0.0", PORT), YTAudioHandler)
+    srv.serve_forever()

@@ -1672,25 +1672,41 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
    if(!err && [json isKindOfClass:[NSDictionary class]]){
     NSDictionary *sd = json[@"streamingData"];
     if([sd isKindOfClass:[NSDictionary class]]){
-     NSArray *formats = sd[@"formats"];
-     if([formats isKindOfClass:[NSArray class]]){
-      fmCount = formats.count;
-      for(NSDictionary *f in formats){
-       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] length] > 0){
-        hasItag18 = YES;
-        break;
-       }
-      }
-     }
-     // YouTube ANDROID adaptiveFormats (itag=140) returns HTTP 403 past 1 MB without PO-token,
-     // whereas progressive muxed itag=18 downloads 100% cleanly over Range 206! Prefer itag=18 whenever present.
-     if(hasItag18){
+     NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
+     NSString *proxyBase = [proxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? proxyCfg[@"baseURL"] : nil;
+     if(proxyBase.length > 8 && reqVid.length == 11){
+      NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
+      NSString *proxyStreamURL = [NSString stringWithFormat:@"%@/stream/%@", cleanBase, reqVid];
       NSMutableDictionary *mj = [json mutableCopy];
       NSMutableDictionary *msd = [sd mutableCopy];
+      msd[@"formats"] = @[@{@"itag":@18, @"url":proxyStreamURL, @"mimeType":@"audio/mp4; codecs=\"mp4a.40.2\"", @"audioQuality":@"AUDIO_QUALITY_MEDIUM", @"averageBitrate":@128000}];
       [msd removeObjectForKey:@"adaptiveFormats"];
       mj[@"streamingData"] = msd;
       outJson = mj;
+      hasItag18 = YES;
       stripped = YES;
+      fmCount = 1;
+     } else {
+      NSArray *formats = sd[@"formats"];
+      if([formats isKindOfClass:[NSArray class]]){
+       fmCount = formats.count;
+       for(NSDictionary *f in formats){
+        if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] length] > 0){
+         hasItag18 = YES;
+         break;
+        }
+       }
+      }
+      // YouTube ANDROID adaptiveFormats (itag=140) returns HTTP 403 past 1 MB without PO-token,
+      // whereas progressive muxed itag=18 downloads 100% cleanly over Range 206! Prefer itag=18 whenever present.
+      if(hasItag18){
+       NSMutableDictionary *mj = [json mutableCopy];
+       NSMutableDictionary *msd = [sd mutableCopy];
+       [msd removeObjectForKey:@"adaptiveFormats"];
+       mj[@"streamingData"] = msd;
+       outJson = mj;
+       stripped = YES;
+      }
      }
     }
    }
