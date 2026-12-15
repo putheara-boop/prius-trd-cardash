@@ -1740,13 +1740,22 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
      if(proxyBase.length > 8 && reqVid.length == 11){
       NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
       NSString *proxyStreamURL = [NSString stringWithFormat:@"%@/stream/%@", cleanBase, reqVid];
+      NSString *origDurMs = nil;
+      for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
+       if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"approxDurationMs"] isKindOfClass:[NSString class]]){
+        origDurMs = af[@"approxDurationMs"];
+        break;
+       }
+      }
+      NSMutableDictionary *fmt140 = [@{@"itag":@140, @"url":proxyStreamURL, @"mimeType":@"audio/mp4; codecs=\"mp4a.40.2\"", @"audioQuality":@"AUDIO_QUALITY_MEDIUM", @"averageBitrate":@128000, @"bitrate":@128000} mutableCopy];
+      if(origDurMs.length) fmt140[@"approxDurationMs"] = origDurMs;
       NSMutableDictionary *mj = [json mutableCopy];
       NSMutableDictionary *msd = [sd mutableCopy];
-      msd[@"formats"] = @[@{@"itag":@18, @"url":proxyStreamURL, @"mimeType":@"audio/mp4; codecs=\"mp4a.40.2\"", @"audioQuality":@"AUDIO_QUALITY_MEDIUM", @"averageBitrate":@128000}];
-      [msd removeObjectForKey:@"adaptiveFormats"];
+      [msd removeObjectForKey:@"formats"];
+      msd[@"adaptiveFormats"] = @[fmt140];
       mj[@"streamingData"] = msd;
       outJson = mj;
-      hasItag18 = YES;
+      hasItag18 = NO;
       stripped = YES;
       fmCount = 1;
      } else {

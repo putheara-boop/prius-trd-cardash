@@ -180,43 +180,8 @@ def ensure_audio_file(vid):
                 os.remove(tmp_path)
             except OSError:
                 pass
-        cmd = [
-            PYTHON_EXE,
-            "-m",
-            "yt_dlp",
-            "--js-runtimes",
-            "node",
-            "--remote-components",
-            "ejs:github",
-            "--no-playlist",
-            "--no-warnings",
-            "-f",
-            "140/bestaudio[ext=m4a]/18/bestaudio",
-            "-g",
-            f"https://www.youtube.com/watch?v={vid}",
-        ]
-        print(f"[YT-PROXY] Resolving fast audio URL for {vid}...", flush=True)
+        print(f"[YT-PROXY] Downloading full audio for {vid}...", flush=True)
         t0 = time.time()
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
-        stream_url = (r.stdout or "").strip().splitlines()[0].strip() if r.returncode == 0 and (r.stdout or "").strip() else ""
-        if stream_url.startswith("http"):
-            try:
-                req = urllib.request.Request(stream_url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=30) as resp, open(tmp_path, "wb") as out_f:
-                    while True:
-                        buf = resp.read(131072)
-                        if not buf:
-                            break
-                        out_f.write(buf)
-                if os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 50000:
-                    os.replace(tmp_path, final_path)
-                    sz = os.path.getsize(final_path)
-                    print(f"[YT-PROXY] FAST OK {vid} -> {sz // 1024} KB in {time.time() - t0:.1f}s", flush=True)
-                    prune_cache()
-                    return final_path
-            except Exception as ex:
-                print(f"[YT-PROXY] Direct fetch failed ({ex}), running yt-dlp -o download...", flush=True)
-        # Fallback: let yt-dlp itself download the audio with its own session/headers/solver!
         dl_cmd = [
             PYTHON_EXE,
             "-m",
