@@ -204,7 +204,7 @@ def ensure_audio_file(vid):
             f"https://www.youtube.com/watch?v={vid}",
         ]
         if FFMPEG_EXE:
-            dl_cmd[2:2] = ["--ffmpeg-location", FFMPEG_EXE]
+            dl_cmd[3:3] = ["--ffmpeg-location", FFMPEG_EXE]
         r2 = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=60)
         if r2.returncode == 0 and os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 50000:
             os.replace(tmp_path, final_path)
