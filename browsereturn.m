@@ -922,7 +922,7 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  NSString *vid = [reqObj isKindOfClass:[NSDictionary class]] ? reqObj[@"videoId"] : nil;
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
  NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
- NSString *proxyVidURL = [NSString stringWithFormat:@"%@/video/%@.mp4", cleanBase, vid];
+ NSString *proxyHlsURL = [NSString stringWithFormat:@"%@/hls/%@.m3u8", cleanBase, vid];
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
  return [^(NSData *data, NSURLResponse *resp, NSError *err){
   if(!err && data.length > 20){
@@ -930,15 +930,16 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
    if([obj isKindOfClass:[NSMutableDictionary class]]){
     NSMutableDictionary *sd = [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]] ? obj[@"streamingData"] : nil;
     if(sd){
+     sd[@"hlsManifestUrl"] = proxyHlsURL;
      sd[@"formats"] = @[@{
       @"itag": @18,
-      @"url": proxyVidURL,
+      @"url": proxyHlsURL,
       @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
-      @"width": @640,
-      @"height": @360,
+      @"width": @1280,
+      @"height": @720,
       @"fps": @30,
-      @"quality": @"medium",
-      @"qualityLabel": @"360p",
+      @"quality": @"hd720",
+      @"qualityLabel": @"720p",
       @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
      }];
      NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];

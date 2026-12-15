@@ -20,6 +20,7 @@ VID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _locks_guard = threading.Lock()
 _vid_locks = {}
 _video_url_cache = {}  # vid -> (direct_url, expires_ts)
+_hls_cache = {}        # vid -> (m3u8_text, expires_ts)
 
 
 def get_vid_lock(vid):
@@ -47,6 +48,75 @@ def prune_cache(max_files=150):
                     pass
     except Exception:
         pass
+
+
+def resolve_hls_manifest(vid):
+    now = time.time()
+    cached = _hls_cache.get(vid)
+    if cached and cached[1] > now:
+        return cached[0]
+    lk = get_vid_lock("h_" + vid)
+    with lk:
+        cached = _hls_cache.get(vid)
+        if cached and cached[1] > time.time():
+            return cached[0]
+        cmd = [
+            PYTHON_EXE,
+            "-m",
+            "yt_dlp",
+            "--js-runtimes",
+            "node",
+            "--remote-components",
+            "ejs:github",
+            "--no-playlist",
+            "--no-warnings",
+            "-J",
+            f"https://www.youtube.com/watch?v={vid}",
+        ]
+        print(f"[YT-PROXY] Resolving native HLS .m3u8 for {vid}...", flush=True)
+        t0 = time.time()
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+        if r.returncode == 0 and (r.stdout or "").strip():
+            try:
+                d = json.loads(r.stdout)
+                murl = None
+                for f in d.get("formats", []):
+                    if f.get("protocol") == "m3u8_native" and f.get("manifest_url"):
+                        murl = f["manifest_url"]
+                        break
+                if murl:
+                    req = urllib.request.Request(murl, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        raw_m3u8 = resp.read().decode("utf-8", errors="ignore")
+                    # Filter out VP9/AV1 and >720p variants so iPad mini 2 H.264 hardware decoder starts instantly!
+                    out_lines = []
+                    lines = raw_m3u8.splitlines()
+                    i = 0
+                    while i < len(lines):
+                        ln = lines[i]
+                        if ln.startswith("#EXT-X-STREAM-INF:"):
+                            low = ln.lower()
+                            is_bad_codec = ("vp09" in low or "vp9" in low or "av01" in low)
+                            res_m = re.search(r"RESOLUTION=\d+x(\d+)", ln)
+                            too_tall = (res_m and int(res_m.group(1)) > 720)
+                            if is_bad_codec or too_tall:
+                                i += 2
+                                continue
+                            out_lines.append(ln)
+                            if i + 1 < len(lines):
+                                out_lines.append(lines[i + 1])
+                            i += 2
+                            continue
+                        out_lines.append(ln)
+                        i += 1
+                    clean_m3u8 = "\n".join(out_lines) + "\n"
+                    _hls_cache[vid] = (clean_m3u8, time.time() + 1800)
+                    print(f"[YT-PROXY] HLS OK {vid} ({len(clean_m3u8)}B) in {time.time() - t0:.1f}s", flush=True)
+                    return clean_m3u8
+            except Exception as ex:
+                print(f"[YT-PROXY] HLS parse err {vid}: {ex}", flush=True)
+        print(f"[YT-PROXY] HLS FAIL {vid} rc={r.returncode}", flush=True)
+        return None
 
 
 def resolve_video_url(vid):
@@ -163,6 +233,26 @@ class YTAudioHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if path.startswith("/hls/"):
+            vid = path[len("/hls/"):].strip("/")
+            if vid.endswith(".m3u8"):
+                vid = vid[:-5]
+            if not VID_RE.match(vid):
+                self.send_error(400, "Invalid videoId")
+                return
+            m3u8 = resolve_hls_manifest(vid)
+            if not m3u8:
+                self.send_error(502, "Failed to resolve HLS manifest")
+                return
+            body = m3u8.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
             return
