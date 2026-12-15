@@ -916,8 +916,38 @@ static id Hook_NSURLSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id co
  return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, patched, completion) : nil;
 }
 
+static NSArray *TRDSanitizeFormatsForIPadMini1(NSArray *formats){
+ if(!formats.count) return formats;
+ NSMutableArray *clean = [NSMutableArray arrayWithCapacity:formats.count];
+ BOOL hasPlayableVideo = NO;
+ for(id f in formats){
+  if(TRDIsCompatibleAudioFormat(f)){
+   [clean addObject:f];
+   continue;
+  }
+  NSInteger h = [f respondsToSelector:@selector(height)] ? [f height] : 0;
+  NSInteger itag = [f respondsToSelector:@selector(itag)] ? [f itag] : 0;
+  NSString *codec = ([f respondsToSelector:@selector(codec)] && [[f codec] isKindOfClass:[NSString class]]) ? [[f codec] lowercaseString] : @"";
+  NSString *mime = ([f respondsToSelector:@selector(mimeType)] && [[f mimeType] isKindOfClass:[NSString class]]) ? [[f mimeType] lowercaseString] : @"";
+  if(h > 0){
+   // Drop VP9/AV1/WebM (unsupported on iPad mini 1 A5)
+   if([mime containsString:@"webm"] || [codec hasPrefix:@"vp"] || [codec hasPrefix:@"av01"]) continue;
+   // Drop >720p and 60fps High-Profile (itag 298=720p60, 299=1080p60) which fail on A5 hardware decoder
+   if(h > 720 || itag == 298 || itag == 299) continue;
+   hasPlayableVideo = YES;
+   [clean addObject:f];
+  } else {
+   // Drop opus/webm audio so YTNine always pairs with AAC mp4a (itag 140/139)
+   if([mime containsString:@"webm"] || [codec containsString:@"opus"]) continue;
+   [clean addObject:f];
+  }
+ }
+ return hasPlayableVideo ? clean : formats;
+}
+
 static void Hook_YTWatch_setFormats(id self, SEL _cmd, NSArray *formats){
  if(formats.count > 0){
+  formats = TRDSanitizeFormatsForIPadMini1(formats);
   TRDSnapshotOrigAudioFlags(formats);
   objc_setAssociatedObject(self, kTRDRawFormatsKey, [formats copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   BOOL matchedNonOrig = NO;
@@ -1424,7 +1454,13 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
   if(!u) return;
   NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:u cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:30.0];
   [req setValue:[NSString stringWithFormat:@"bytes=%lld-%lld", offset, endByte] forHTTPHeaderField:@"Range"];
-  [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
+  NSString *chunkUA = @"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip";
+  if([urlString containsString:@"c=ANDROID_VR"]){
+   chunkUA = @"com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+  } else if([urlString containsString:@"c=IOS"]){
+   chunkUA = @"com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)";
+  }
+  [req setValue:chunkUA forHTTPHeaderField:@"User-Agent"];
   NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
    NSInteger status = [resp isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)resp statusCode] : 0;
    long long totalLen = knownTotal;
@@ -1679,51 +1715,125 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     sendBody[@"context"] = mc;
    } @catch(NSException *e) {}
 
-   void (^sendGapi)(NSDictionary *, void (^)(id, NSError *)) = ^(NSDictionary *reqDict, void (^cb)(id, NSError *)){
-    NSData *payload = [NSJSONSerialization dataWithJSONObject:reqDict options:0 error:nil];
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12.0];
-    req.HTTPMethod = @"POST";
-    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-    [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
-    [req setValue:@"3" forHTTPHeaderField:@"X-YouTube-Client-Name"];
-    [req setValue:@"20.10.38" forHTTPHeaderField:@"X-YouTube-Client-Version"];
-    req.HTTPBody = payload;
-    [[gTRDAndroidPlayerSession dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *connErr){
-     id obj = (!connErr && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-     dispatch_async(dispatch_get_main_queue(), ^{
-      cb(obj, connErr);
-     });
-    }] resume];
-   };
+   void (^sendAndroidFallback)(void) = ^{
+    void (^sendGapi)(NSDictionary *, void (^)(id, NSError *)) = ^(NSDictionary *reqDict, void (^cb)(id, NSError *)){
+     NSData *payload = [NSJSONSerialization dataWithJSONObject:reqDict options:0 error:nil];
+     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:12.0];
+     req.HTTPMethod = @"POST";
+     [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+     [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
+     [req setValue:@"3" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+     [req setValue:@"20.10.38" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+     req.HTTPBody = payload;
+     [[gTRDAndroidPlayerSession dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *connErr){
+      id obj = (!connErr && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+      dispatch_async(dispatch_get_main_queue(), ^{
+       cb(obj, connErr);
+      });
+     }] resume];
+    };
 
-   sendGapi(sendBody, ^(id obj, NSError *connErr){
-    BOOL has18 = NO;
-    if([obj isKindOfClass:[NSDictionary class]]){
-     for(NSDictionary *f in (obj[@"streamingData"][@"formats"] ?: @[])){
-      if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ has18 = YES; break; }
-     }
-    }
-    if(has18 || connErr || !obj){
-     processPlayerJson(obj, connErr);
-     return;
-    }
-    // Retry once with gl=US if gl=TH had fm=0 (and vice versa)
-    NSMutableDictionary *altBody = [sendBody mutableCopy];
-    NSMutableDictionary *altCtx = [sendBody[@"context"] mutableCopy];
-    NSMutableDictionary *altCli = [sendBody[@"context"][@"client"] mutableCopy];
-    altCli[@"gl"] = [altCli[@"gl"] isEqualToString:@"TH"] ? @"US" : @"TH";
-    altCtx[@"client"] = altCli;
-    altBody[@"context"] = altCtx;
-    sendGapi(altBody, ^(id obj2, NSError *connErr2){
-     BOOL altHas18 = NO;
-     if([obj2 isKindOfClass:[NSDictionary class]]){
-      for(NSDictionary *f in (obj2[@"streamingData"][@"formats"] ?: @[])){
-       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ altHas18 = YES; break; }
+    sendGapi(sendBody, ^(id obj, NSError *connErr){
+     BOOL has18 = NO;
+     if([obj isKindOfClass:[NSDictionary class]]){
+      for(NSDictionary *f in (obj[@"streamingData"][@"formats"] ?: @[])){
+       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ has18 = YES; break; }
       }
      }
-     processPlayerJson((altHas18 && obj2) ? obj2 : obj, connErr);
+     if(has18 || connErr || !obj){
+      processPlayerJson(obj, connErr);
+      return;
+     }
+     // Retry once with gl=US if gl=TH had fm=0 (and vice versa)
+     NSMutableDictionary *altBody = [sendBody mutableCopy];
+     NSMutableDictionary *altCtx = [sendBody[@"context"] mutableCopy];
+     NSMutableDictionary *altCli = [sendBody[@"context"][@"client"] mutableCopy];
+     altCli[@"gl"] = [altCli[@"gl"] isEqualToString:@"TH"] ? @"US" : @"TH";
+     altCtx[@"client"] = altCli;
+     altBody[@"context"] = altCtx;
+     sendGapi(altBody, ^(id obj2, NSError *connErr2){
+      BOOL altHas18 = NO;
+      if([obj2 isKindOfClass:[NSDictionary class]]){
+       for(NSDictionary *f in (obj2[@"streamingData"][@"formats"] ?: @[])){
+        if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 0){ altHas18 = YES; break; }
+       }
+      }
+      processPlayerJson((altHas18 && obj2) ? obj2 : obj, connErr);
+     });
     });
-   });
+   };
+
+   // Stage 1: Try ANDROID_VR 1.65.10 with a fresh visitor_id (returns full progressive itag=18 past 1MB / 1:04!)
+   NSString *vrUA = @"com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+   NSDictionary *vrClientBase = @{
+    @"clientName": @"ANDROID_VR",
+    @"clientVersion": @"1.65.10",
+    @"deviceMake": @"Oculus",
+    @"deviceModel": @"Quest 3",
+    @"osName": @"Android",
+    @"osVersion": @"12L",
+    @"androidSdkVersion": @32,
+    @"hl": @"th",
+    @"gl": @"TH"
+   };
+   NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:6.0];
+   vdReq.HTTPMethod = @"POST";
+   [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+   [vdReq setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+   vdReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"context":@{@"client":vrClientBase}} options:0 error:nil];
+   [[gTRDAndroidPlayerSession dataTaskWithRequest:vdReq completionHandler:^(NSData *vdData, NSURLResponse *vdResp, NSError *vdErr){
+    NSString *freshVD = nil;
+    if(!vdErr && vdData.length){
+     NSDictionary *vdObj = [NSJSONSerialization JSONObjectWithData:vdData options:0 error:nil];
+     if([vdObj isKindOfClass:[NSDictionary class]]) freshVD = vdObj[@"responseContext"][@"visitorData"];
+    }
+    if(![freshVD isKindOfClass:[NSString class]] || freshVD.length < 6){
+     dispatch_async(dispatch_get_main_queue(), sendAndroidFallback);
+     return;
+    }
+    NSMutableDictionary *vrCli = [vrClientBase mutableCopy];
+    vrCli[@"visitorData"] = freshVD;
+    NSString *vidForVR = [body isKindOfClass:[NSDictionary class]] ? (body[@"videoId"] ?: @"") : @"";
+    NSDictionary *vrBody = @{@"videoId":vidForVR, @"contentCheckOk":@YES, @"racyCheckOk":@YES, @"context":@{@"client":vrCli}};
+    NSMutableURLRequest *vrReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:10.0];
+    vrReq.HTTPMethod = @"POST";
+    [vrReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [vrReq setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+    [vrReq setValue:freshVD forHTTPHeaderField:@"X-Goog-Visitor-Id"];
+    [vrReq setValue:@"28" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+    [vrReq setValue:@"1.65.10" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+    vrReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:vrBody options:0 error:nil];
+    [[gTRDAndroidPlayerSession dataTaskWithRequest:vrReq completionHandler:^(NSData *pData, NSURLResponse *pResp, NSError *pErr){
+     id vrObj = (!pErr && pData.length) ? [NSJSONSerialization JSONObjectWithData:pData options:0 error:nil] : nil;
+     NSString *url18 = nil;
+     if([vrObj isKindOfClass:[NSDictionary class]]){
+      for(NSDictionary *f in (vrObj[@"streamingData"][@"formats"] ?: @[])){
+       if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] containsString:@"clen="]){
+        url18 = f[@"url"];
+        break;
+       }
+      }
+     }
+     if(!url18.length){
+      dispatch_async(dispatch_get_main_queue(), sendAndroidFallback);
+      return;
+     }
+     // Quick 1KB pre-flight check past 1.5MB to confirm full-length streaming (no 1:04 403 cutoff)
+     NSMutableURLRequest *probe = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url18] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:6.0];
+     [probe setValue:@"bytes=1572864-1573887" forHTTPHeaderField:@"Range"];
+     [probe setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+     [[gTRDAndroidPlayerSession dataTaskWithRequest:probe completionHandler:^(NSData *prData, NSURLResponse *prResp, NSError *prErr){
+      NSInteger st = [prResp isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)prResp statusCode] : 0;
+      dispatch_async(dispatch_get_main_queue(), ^{
+       if(!prErr && (st == 206 || st == 200 || st == 416)){
+        processPlayerJson(vrObj, nil);
+       } else {
+        sendAndroidFallback();
+       }
+      });
+     }] resume];
+    }] resume];
+   }] resume];
    return;
   }
 
