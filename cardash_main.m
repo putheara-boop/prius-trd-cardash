@@ -11239,18 +11239,21 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   return;
  }
  if(q.length > 0){
-  [[TRDOBDClient sharedClient] obdLog:@"VOICE song search -> '%@' (raw='%@')", q, raw];
-  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหาและเล่น: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
+  NSString *ql = [q lowercaseString];
+  BOOL hasVariant = ([ql containsString:@"mv"] || [ql containsString:@"live"] || [ql containsString:@"cover"] || [ql containsString:@"audio"] || [ql containsString:@"lyric"] || [ql containsString:@"สด"] || [ql containsString:@"เนื้อเพลง"] || [ql containsString:@"มิวสิค"]);
+  NSString *searchQ = hasVariant ? q : [q stringByAppendingString:@" Official Audio"];
+  [[TRDOBDClient sharedClient] obdLog:@"VOICE song search -> '%@' (raw='%@')", searchQ, raw];
+  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหา Audio: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
   NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
   NSDate *reqAt = [NSDate date];
-  [@{@"query":q, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
+  [@{@"query":searchQ, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
   notify_post("com.codex.trd.music.voicesearch");
   [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.6];
   [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.2];
   // Wake audioNINJA silently in background first via FBSSystemService (__ActivateSuspended) so screen NEVER leaves CarDash!
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
    NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
-   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:q]){
+   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:searchQ]){
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
      Class fbsCls = NSClassFromString(@"FBSSystemService");
      if(!fbsCls){
@@ -11273,7 +11276,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   __weak Dashboard *weakSelf = self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
    NSDictionary *chk = [NSDictionary dictionaryWithContentsOfFile:vsPath];
-   if([chk[@"pending"] boolValue] && [chk[@"query"] isEqualToString:q]){
+   if([chk[@"pending"] boolValue] && [chk[@"query"] isEqualToString:searchQ]){
     Dashboard *s = weakSelf;
     if(s){
      [[TRDOBDClient sharedClient] obdLog:@"VOICE waking audioNINJA for '%@'", q];
