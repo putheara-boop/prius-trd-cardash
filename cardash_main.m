@@ -11239,11 +11239,9 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   return;
  }
  if(q.length > 0){
-  NSString *ql = [q lowercaseString];
-  BOOL hasVariant = ([ql containsString:@"mv"] || [ql containsString:@"live"] || [ql containsString:@"cover"] || [ql containsString:@"audio"] || [ql containsString:@"lyric"] || [ql containsString:@"สด"] || [ql containsString:@"เนื้อเพลง"] || [ql containsString:@"มิวสิค"]);
-  NSString *searchQ = hasVariant ? q : [q stringByAppendingString:@" Official Audio"];
+  NSString *searchQ = q;
   [[TRDOBDClient sharedClient] obdLog:@"VOICE song search -> '%@' (raw='%@')", searchQ, raw];
-  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหา Audio: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
+  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหาและเล่น: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
   NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
   NSDate *reqAt = [NSDate date];
   [@{@"query":searchQ, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
