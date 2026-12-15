@@ -9824,7 +9824,12 @@ static NSData *TRDBuildLoudBeepWAVData(void){
  self.radioGeneration++;
  if(self.radioPlayer){[self.radioPlayer pause];[self.radioPlayer replaceCurrentItemWithPlayerItem:nil];self.radioPlayer=nil;}
  [self setCarDashRemoteControlEnabled:NO];
- [self logNavigation:@"opening YouTube (ytnine)"];
+ BOOL launchedFromDrive = self.driveMode;
+ [@{@"fromDrive":@(launchedFromDrive), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-launch-mode.plist" atomically:YES];
+ if(!launchedFromDrive){
+  self.autoDriveSuppressed = YES;
+ }
+ [self logNavigation:launchedFromDrive ? @"opening YouTube from Drive (auto-return)" : @"opening YouTube from Home (stay in YouTube)"];
  notify_post("com.codex.trd.network.internet.force");
  [self send:@"com.himais0giiiin.ytnine"];
 }

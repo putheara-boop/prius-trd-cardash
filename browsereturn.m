@@ -89,6 +89,11 @@ static const void *kTRDGesturesInstalledKey = &kTRDGesturesInstalledKey;
  }
 }
 +(BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g{
+ NSString *bid = NSBundle.mainBundle.bundleIdentifier ?: @"";
+ // Inside YouTube opened from Home, disable accidental 1-finger swipe-to-home so watching videos never bounces out!
+ if([bid isEqualToString:@"com.himais0giiiin.ytnine"] || [bid isEqualToString:@"com.google.ios.youtube"]){
+  if([g isKindOfClass:[UISwipeGestureRecognizer class]]) return NO;
+ }
  if([g isKindOfClass:[UISwipeGestureRecognizer class]]){
   UISwipeGestureRecognizer *sw = (UISwipeGestureRecognizer *)g;
   if(sw.numberOfTouchesRequired == 1 && sw.view){
@@ -1086,10 +1091,16 @@ static id networkRouteObserver;
 @implementation TRDBrowseReturn
 +(void)selected:(id)source{dispatch_async(dispatch_get_main_queue(),^{
  NSDictionary *arm=[NSDictionary dictionaryWithContentsOfFile:Arm];NSString *bundle=NSBundle.mainBundle.bundleIdentifier;
- if([bundle isEqual:@"com.himais0giiiin.ytnine"]||[bundle isEqual:@"com.google.ios.youtube"])return; // Never auto-return from YouTube
+ BOOL isYT=([bundle isEqual:@"com.himais0giiiin.ytnine"]||[bundle isEqual:@"com.google.ios.youtube"]);
+ BOOL ytFromDrive=NO;
+ if(isYT){
+  NSDictionary *ytMode=[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-launch-mode.plist"];
+  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue]);
+  if(!ytFromDrive) return; // Opened from Home: stay in YouTube forever, NEVER auto-return!
+ }
  if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
  BOOL isNinja=[bundle isEqual:@"com.legacymusic.app"];
- if(!isNinja && (![arm[@"pending"]boolValue]||![arm[@"bundle"]isEqual:bundle]||![arm[@"expires"]isKindOfClass:[NSDate class]]||[arm[@"expires"]timeIntervalSinceNow]<=0))return;
+ if(!isNinja && !ytFromDrive && (![arm[@"pending"]boolValue]||![arm[@"bundle"]isEqual:bundle]||![arm[@"expires"]isKindOfClass:[NSDate class]]||[arm[@"expires"]timeIntervalSinceNow]<=0))return;
  if(!bridge){bridge=[TRDBrowseReturn new];[[NSNotificationCenter defaultCenter]addObserver:bridge selector:@selector(stop) name:UIApplicationDidEnterBackgroundNotification object:nil];}[bridge stop];bridge.source=source;bridge.token=arm[@"token"]?:@"auto-ninja";bridge.oldTitle=arm[@"baselineTitle"]?:@"";bridge.lastTime=-1;bridge.deadline=[NSDate dateWithTimeIntervalSinceNow:25];
  if(isNinja){NSArray *queue=[(id<TRDBrowseNinjaPlayer>)source queue];NSInteger index=[(id<TRDBrowseNinjaPlayer>)source currentIndex];id track=index>=0&&index<(NSInteger)queue.count?queue[index]:nil;bridge.expectedTrackID=[track respondsToSelector:@selector(videoId)]?[track videoId]:nil;}
  bridge.timer=[NSTimer scheduledTimerWithTimeInterval:.45 target:bridge selector:@selector(tick) userInfo:nil repeats:YES];
@@ -1099,8 +1110,15 @@ static id networkRouteObserver;
 -(void)tick{
  NSDictionary *arm=[NSDictionary dictionaryWithContentsOfFile:Arm];NSString *bundle=NSBundle.mainBundle.bundleIdentifier;
  BOOL isNinja=[bundle isEqual:@"com.legacymusic.app"];
+ BOOL isYT=([bundle isEqual:@"com.himais0giiiin.ytnine"]||[bundle isEqual:@"com.google.ios.youtube"]);
+ BOOL ytFromDrive=NO;
+ if(isYT){
+  NSDictionary *ytMode=[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-launch-mode.plist"];
+  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue]);
+  if(!ytFromDrive){[self stop];return;}
+ }
  if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive||[self.deadline timeIntervalSinceNow]<=0){[self stop];return;}
- if(!isNinja && (![arm[@"pending"]boolValue]||![arm[@"token"]isEqual:self.token]||![arm[@"bundle"]isEqual:bundle]||[arm[@"expires"]timeIntervalSinceNow]<=0)){[self stop];return;}
+ if(!isNinja && !ytFromDrive && (![arm[@"pending"]boolValue]||![arm[@"token"]isEqual:self.token]||![arm[@"bundle"]isEqual:bundle]||[arm[@"expires"]timeIntervalSinceNow]<=0)){[self stop];return;}
  BOOL ready=NO;
  if(isNinja){id<TRDBrowseNinjaPlayer> player=self.source;NSArray *queue=[player queue];NSInteger index=[player currentIndex];id track=index>=0&&index<(NSInteger)queue.count?queue[index]:nil;NSString *key=[track respondsToSelector:@selector(videoId)]?[track videoId]:nil;double time=[player currentTime];ready=(!self.expectedTrackID.length||[key isEqual:self.expectedTrackID])&&[player isPlaying]&&isfinite(time)&&time>=0.45&&self.lastTime>=0&&time>self.lastTime+.02;self.lastTime=isfinite(time)?time:-1;}
  else {
@@ -1140,7 +1158,7 @@ static id networkRouteObserver;
   }
   notify_post("com.codex.trd.launch.cardash");
  }
- [[UIApplication sharedApplication]openURL:[NSURL URLWithString:isNinja?@"cardash://home":@"cardash://music"]];
+ [[UIApplication sharedApplication]openURL:[NSURL URLWithString:ytFromDrive?@"cardash://drive":(isNinja?@"cardash://home":@"cardash://music")]];
 }
 @end
 #import "RoadAudio.h"
