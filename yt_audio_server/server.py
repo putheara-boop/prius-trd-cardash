@@ -19,6 +19,7 @@ VID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 _locks_guard = threading.Lock()
 _vid_locks = {}
+_video_url_cache = {}  # vid -> (direct_url, expires_ts)
 
 
 def get_vid_lock(vid):
@@ -46,6 +47,43 @@ def prune_cache(max_files=150):
                     pass
     except Exception:
         pass
+
+
+def resolve_video_url(vid):
+    now = time.time()
+    cached = _video_url_cache.get(vid)
+    if cached and cached[1] > now:
+        return cached[0]
+    lk = get_vid_lock("v_" + vid)
+    with lk:
+        cached = _video_url_cache.get(vid)
+        if cached and cached[1] > time.time():
+            return cached[0]
+        cmd = [
+            PYTHON_EXE,
+            "-m",
+            "yt_dlp",
+            "--js-runtimes",
+            "node",
+            "--remote-components",
+            "ejs:github",
+            "--no-playlist",
+            "--no-warnings",
+            "-f",
+            "18/22/best[ext=mp4][vcodec^=avc1]/best[ext=mp4]",
+            "-g",
+            f"https://www.youtube.com/watch?v={vid}",
+        ]
+        print(f"[YT-PROXY] Resolving fast MP4 video URL for {vid}...", flush=True)
+        t0 = time.time()
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+        u = (r.stdout or "").strip().splitlines()[0].strip() if r.returncode == 0 and (r.stdout or "").strip() else ""
+        if u.startswith("http"):
+            _video_url_cache[vid] = (u, time.time() + 1800)
+            print(f"[YT-PROXY] VIDEO OK {vid} in {time.time() - t0:.1f}s", flush=True)
+            return u
+        print(f"[YT-PROXY] VIDEO FAIL {vid} rc={r.returncode} err={r.stderr[-200:]}", flush=True)
+        return None
 
 
 def ensure_audio_file(vid):
@@ -122,6 +160,44 @@ class YTAudioHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+
+        if path.startswith("/video/"):
+            vid = path[len("/video/"):].strip("/")
+            if vid.endswith(".mp4"):
+                vid = vid[:-4]
+            if not VID_RE.match(vid):
+                self.send_error(400, "Invalid videoId")
+                return
+            direct_url = resolve_video_url(vid)
+            if not direct_url:
+                self.send_error(502, "Failed to resolve video URL")
+                return
+            hdrs = {"User-Agent": "Mozilla/5.0"}
+            if self.headers.get("Range"):
+                hdrs["Range"] = self.headers.get("Range")
+            try:
+                req = urllib.request.Request(direct_url, headers=hdrs)
+                with urllib.request.urlopen(req, timeout=25) as upstream:
+                    self.send_response(upstream.status)
+                    for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
+                        val = upstream.headers.get(h)
+                        if val:
+                            self.send_header(h, val)
+                    self.end_headers()
+                    while True:
+                        chunk = upstream.read(131072)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as ex:
+                print(f"[YT-PROXY] Video stream err {vid}: {ex}", flush=True)
+                try:
+                    self.send_error(502, "Upstream video error")
+                except Exception:
+                    pass
             return
 
         if path.startswith("/stream/"):

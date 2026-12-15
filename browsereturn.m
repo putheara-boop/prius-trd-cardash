@@ -911,14 +911,58 @@ static NSURLRequest *TRDRewriteYTPlayerRequest(NSURLRequest *req){
  return mut;
 }
 
+static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
+ if(!completion || !req || !req.URL) return completion;
+ NSString *urlStr = req.URL.absoluteString ?: @"";
+ if(![urlStr containsString:@"/youtubei/v1/player"] || req.HTTPBody.length < 10) return completion;
+ NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
+ NSString *proxyBase = [proxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? proxyCfg[@"baseURL"] : nil;
+ if(proxyBase.length <= 8) return completion;
+ NSDictionary *reqObj = [NSJSONSerialization JSONObjectWithData:req.HTTPBody options:0 error:nil];
+ NSString *vid = [reqObj isKindOfClass:[NSDictionary class]] ? reqObj[@"videoId"] : nil;
+ if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
+ NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
+ NSString *proxyVidURL = [NSString stringWithFormat:@"%@/video/%@.mp4", cleanBase, vid];
+ void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
+ return [^(NSData *data, NSURLResponse *resp, NSError *err){
+  if(!err && data.length > 20){
+   id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
+   if([obj isKindOfClass:[NSMutableDictionary class]]){
+    NSMutableDictionary *sd = [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]] ? obj[@"streamingData"] : nil;
+    if(sd){
+     sd[@"formats"] = @[@{
+      @"itag": @18,
+      @"url": proxyVidURL,
+      @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+      @"width": @640,
+      @"height": @360,
+      @"fps": @30,
+      @"quality": @"medium",
+      @"qualityLabel": @"360p",
+      @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
+     }];
+     NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
+     if(newData.length){
+      origComp(newData, resp, err);
+      return;
+     }
+    }
+   }
+  }
+  origComp(data, resp, err);
+ } copy];
+}
+
 static id Hook_YTHTTPSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id completion){
  NSURLRequest *patched = TRDRewriteYTPlayerRequest(req);
- return orig_YTHTTPSession_dataTask ? orig_YTHTTPSession_dataTask(self, _cmd, patched, completion) : nil;
+ id wrapped = TRDWrapYTPlayerCompletion(patched, completion);
+ return orig_YTHTTPSession_dataTask ? orig_YTHTTPSession_dataTask(self, _cmd, patched, wrapped) : nil;
 }
 
 static id Hook_NSURLSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id completion){
  NSURLRequest *patched = TRDRewriteYTPlayerRequest(req);
- return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, patched, completion) : nil;
+ id wrapped = TRDWrapYTPlayerCompletion(patched, completion);
+ return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, patched, wrapped) : nil;
 }
 
 static NSArray *TRDSanitizeFormatsForIPadMini1(NSArray *formats){
