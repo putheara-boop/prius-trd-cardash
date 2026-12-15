@@ -1797,6 +1797,27 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     });
    };
 
+   // Fast-path: if local/tunnel yt-proxy.plist is configured, skip all 5 slow ANDROID_VR/visitor_id/gl retries!
+   NSDictionary *fastProxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
+   NSString *fastProxyBase = [fastProxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? fastProxyCfg[@"baseURL"] : nil;
+   if(fastProxyBase.length > 8){
+    NSData *payload = [NSJSONSerialization dataWithJSONObject:sendBody options:0 error:nil];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
+    req.HTTPMethod = @"POST";
+    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [req setValue:@"com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"3" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+    [req setValue:@"20.10.38" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+    req.HTTPBody = payload;
+    [[gTRDAndroidPlayerSession dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *connErr){
+     id obj = (!connErr && data.length) ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+     dispatch_async(dispatch_get_main_queue(), ^{
+      processPlayerJson(obj, connErr);
+     });
+    }] resume];
+    return;
+   }
+
    // Stage 1: Try ANDROID_VR 1.65.10 with a fresh visitor_id (returns full progressive itag=18 past 1MB / 1:04!)
    NSString *vrUA = @"com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
    NSDictionary *vrClientBase = @{
