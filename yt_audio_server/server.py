@@ -71,17 +71,22 @@ def resolve_video_url(vid):
             "--no-warnings",
             "-f",
             "18/22/best[ext=mp4][vcodec^=avc1]/best[ext=mp4]",
-            "-g",
+            "--print",
+            "%(url)s",
+            "--print",
+            "%(http_headers.User-Agent)s",
             f"https://www.youtube.com/watch?v={vid}",
         ]
         print(f"[YT-PROXY] Resolving fast MP4 video URL for {vid}...", flush=True)
         t0 = time.time()
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
-        u = (r.stdout or "").strip().splitlines()[0].strip() if r.returncode == 0 and (r.stdout or "").strip() else ""
+        lines = [ln.strip() for ln in (r.stdout or "").splitlines() if ln.strip()]
+        u = lines[0] if lines else ""
+        ua = lines[1] if len(lines) > 1 and lines[1] != "NA" else "Mozilla/5.0"
         if u.startswith("http"):
-            _video_url_cache[vid] = (u, time.time() + 1800)
+            _video_url_cache[vid] = ((u, ua), time.time() + 1800)
             print(f"[YT-PROXY] VIDEO OK {vid} in {time.time() - t0:.1f}s", flush=True)
-            return u
+            return (u, ua)
         print(f"[YT-PROXY] VIDEO FAIL {vid} rc={r.returncode} err={r.stderr[-200:]}", flush=True)
         return None
 
@@ -169,16 +174,33 @@ class YTAudioHandler(http.server.BaseHTTPRequestHandler):
             if not VID_RE.match(vid):
                 self.send_error(400, "Invalid videoId")
                 return
-            direct_url = resolve_video_url(vid)
-            if not direct_url:
+            resolved = resolve_video_url(vid)
+            if not resolved:
                 self.send_error(502, "Failed to resolve video URL")
                 return
-            hdrs = {"User-Agent": "Mozilla/5.0"}
-            if self.headers.get("Range"):
-                hdrs["Range"] = self.headers.get("Range")
+            direct_url, up_ua = resolved
+            hdrs = {"User-Agent": up_ua}
+            req_rng = self.headers.get("Range")
+            tiny_probe = (req_rng == "bytes=0-1")
+            if tiny_probe:
+                hdrs["Range"] = "bytes=0-65535"
+            elif req_rng:
+                hdrs["Range"] = req_rng
             try:
                 req = urllib.request.Request(direct_url, headers=hdrs)
                 with urllib.request.urlopen(req, timeout=25) as upstream:
+                    if tiny_probe:
+                        cr = upstream.headers.get("Content-Range", "")
+                        total_str = cr.split("/")[-1] if "/" in cr else upstream.headers.get("Content-Length", "2")
+                        two_bytes = upstream.read(2)
+                        self.send_response(206)
+                        self.send_header("Content-Type", upstream.headers.get("Content-Type") or "video/mp4")
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Content-Range", f"bytes 0-1/{total_str}")
+                        self.send_header("Content-Length", str(len(two_bytes)))
+                        self.end_headers()
+                        self.wfile.write(two_bytes)
+                        return
                     self.send_response(upstream.status)
                     for h in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"):
                         val = upstream.headers.get(h)
