@@ -215,8 +215,32 @@ def ensure_audio_file(vid):
                     prune_cache()
                     return final_path
             except Exception as ex:
-                print(f"[YT-PROXY] Direct fetch failed ({ex}), falling back to yt-dlp download", flush=True)
-        print(f"[YT-PROXY] FAIL {vid} rc={r.returncode} err={r.stderr[-200:]}", flush=True)
+                print(f"[YT-PROXY] Direct fetch failed ({ex}), running yt-dlp -o download...", flush=True)
+        # Fallback: let yt-dlp itself download the audio with its own session/headers/solver!
+        dl_cmd = [
+            PYTHON_EXE,
+            "-m",
+            "yt_dlp",
+            "--js-runtimes",
+            "node",
+            "--remote-components",
+            "ejs:github",
+            "--no-playlist",
+            "--no-warnings",
+            "-f",
+            "140/bestaudio[ext=m4a]/18/bestaudio",
+            "-o",
+            tmp_path,
+            f"https://www.youtube.com/watch?v={vid}",
+        ]
+        r2 = subprocess.run(dl_cmd, capture_output=True, text=True, timeout=60)
+        if r2.returncode == 0 and os.path.isfile(tmp_path) and os.path.getsize(tmp_path) > 50000:
+            os.replace(tmp_path, final_path)
+            sz = os.path.getsize(final_path)
+            print(f"[YT-PROXY] DL OK {vid} -> {sz // 1024} KB in {time.time() - t0:.1f}s", flush=True)
+            prune_cache()
+            return final_path
+        print(f"[YT-PROXY] FAIL {vid} rc={r2.returncode} err={r2.stderr[-200:]}", flush=True)
         return None
 
 
