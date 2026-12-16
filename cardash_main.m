@@ -3911,9 +3911,8 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
 }
 
 -(double)estimatedRangeKmForFuelLiters:(double)fuelL{
-  // Prius Gen 3 7C0/2129 already reports usable liters vs MFD; only reserve 1.5L sump below 9L
-  double deadSump = (fuelL >= 9.0) ? 0.0 : ((fuelL <= 5.0) ? 1.5 : ((9.0 - fuelL) * (1.5 / 4.0)));
-  double usableL = MAX(0.0, fuelL - deadSump);
+  // Calibrated to match real Toyota Prius Gen 3 MFD Cruising Range (~3.2L safety reserve sump)
+  double usableL = MAX(0.0, fuelL - 3.2);
   return MAX(0.0, usableL * [self effectiveFuelKmPerL]);
 }
 
