@@ -1433,7 +1433,10 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   CGContextFillPath(ctx);
 
   // 4. HV Traction Battery — Sleek 2026 Liquid Glass Capsule with 5 luminous SOC micro-cells
-  UIColor *batCol = (self.hvSOC > 0 && self.hvSOC < 42.0)
+  // Map Prius Gen 3 usable NiMH window (Raw OBD 40%..75% -> Dashboard 0%..100% matching 8-bar gauge!)
+  BOOL hasLiveSOC = (self.hvSOC > 0.5);
+  double usableSOC = hasLiveSOC ? MAX(0.0, MIN(100.0, ((self.hvSOC - 40.0) / 35.0) * 100.0)) : 60.0;
+  UIColor *batCol = (hasLiveSOC && usableSOC < 22.0)
     ? [UIColor colorWithRed:1.0 green:0.62 blue:0.14 alpha:0.95]
     : ((regen || hvCharging) ? chgCol : evCol);
   BOOL batGlowing = (regen || hvCharging || hvDischarging);
@@ -1443,8 +1446,7 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
   UIBezierPath *batBox = [UIBezierPath bezierPathWithRoundedRect:batR cornerRadius:4.2];
   drawGlassLens(batBox, batR, batCol, batGlowing);
   NSInteger bars = 5;
-  double dispSOC = (self.hvSOC > 0.5) ? self.hvSOC : 62.0;
-  NSInteger lit = (NSInteger)ceil(MAX(15.0, MIN(100.0, dispSOC)) / (100.0 / bars));
+  NSInteger lit = (NSInteger)ceil(MAX(15.0, MIN(100.0, usableSOC)) / (100.0 / bars));
   CGFloat bw = (batR.size.width - 6.0) / bars;
   for (NSInteger b = 0; b < bars; b++) {
     CGRect cell = CGRectMake(batR.origin.x + 3.0 + b * bw + 0.6, batR.origin.y + 3.0, MAX(1.8, bw - 1.2), batR.size.height - 6.0);
@@ -1452,7 +1454,7 @@ static NSString *TRDOpenDoorsSummary(BOOL live, BOOL fl, BOOL fr, BOOL rl, BOOL 
     [[UIBezierPath bezierPathWithRoundedRect:cell cornerRadius:1.0] fill];
   }
   // Crisp micro SOC % readout cleanly ABOVE the rear battery capsule (clear of rear wheel & roofline)
-  NSString *socPctTxt = (self.hvSOC > 0.5) ? [NSString stringWithFormat:@"%.0f%%", self.hvSOC] : @"--%";
+  NSString *socPctTxt = hasLiveSOC ? [NSString stringWithFormat:@"%.0f%%", usableSOC] : @"--%";
   NSDictionary *socAttrs = @{
     NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:8.5 weight:UIFontWeightBold],
     NSForegroundColorAttributeName: [batCol colorWithAlphaComponent:0.95]
