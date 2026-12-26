@@ -13368,7 +13368,20 @@ static CGFloat gTRDCacheSavedY = -1.0;
   if([url.host isEqualToString:@"offline"])[v openOfflineMusicMenu];
   if([url.host isEqualToString:@"search"])[v openSearchMusic];
   if([url.host isEqualToString:@"sources"])[v showMusicSources:nil];
-  if([url.host isEqualToString:@"drive"])[v toggleDrive];
+  if([url.host isEqualToString:@"drive"]){
+   if([url.path isEqualToString:@"/enter"]){
+    if(!v.driveMode)[v toggleDrive];
+    else{
+     v.mapMode=NO;v.carplayMode=NO;v.tripMode=NO;v.musicMode=NO;v.mapContainer.hidden=YES;
+     [v.settingsSheet dismiss];
+     [v.driveButton setTitle:@"‹ DASHBOARD" forState:UIControlStateNormal];
+     [v.view setNeedsLayout];
+     [v refreshNowPlaying];
+    }
+   }else{
+    [v toggleDrive];
+   }
+  }
   if([url.host isEqualToString:@"sound"])[v openDriveEQ];
   if([url.host isEqualToString:@"night"])[v toggleNight];
   if([url.host isEqualToString:@"mode"])[v cycleDriveMode];

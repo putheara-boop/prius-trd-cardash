@@ -868,11 +868,19 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
 static void Hook_YTPlayer_showWatch(id self, SEL _cmd, id watch){
  if(orig_YTPlayer_showWatch) orig_YTPlayer_showWatch(self, _cmd, watch);
  TRDKickAdaptiveIfNoProgressive(self, watch, "showWatch");
+ Class brCls = NSClassFromString(@"TRDBrowseReturn");
+ if(brCls && [brCls respondsToSelector:@selector(selected:)]){
+  ((void(*)(id,SEL,id))objc_msgSend)(brCls, @selector(selected:), self);
+ }
 }
 
 static void Hook_YTPlayer_startWatch(id self, SEL _cmd, id watch){
  if(orig_YTPlayer_startWatch) orig_YTPlayer_startWatch(self, _cmd, watch);
  TRDKickAdaptiveIfNoProgressive(self, watch, "startWatch");
+ Class brCls = NSClassFromString(@"TRDBrowseReturn");
+ if(brCls && [brCls respondsToSelector:@selector(selected:)]){
+  ((void(*)(id,SEL,id))objc_msgSend)(brCls, @selector(selected:), self);
+ }
 }
 
 static id (*orig_YTHTTPSession_dataTask)(id, SEL, NSURLRequest *, id) = NULL;
@@ -1175,7 +1183,8 @@ static id networkRouteObserver;
  BOOL ytFromDrive=NO;
  if(isYT){
   NSDictionary *ytMode=[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-launch-mode.plist"];
-  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue]);
+  NSDate *at=[ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"at"] isKindOfClass:[NSDate class]] ? ytMode[@"at"] : nil;
+  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue] && (!at || -[at timeIntervalSinceNow] < 600.0));
   if(!ytFromDrive) return; // Opened from Home: stay in YouTube forever, NEVER auto-return!
  }
  if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
@@ -1194,7 +1203,8 @@ static id networkRouteObserver;
  BOOL ytFromDrive=NO;
  if(isYT){
   NSDictionary *ytMode=[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-launch-mode.plist"];
-  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue]);
+  NSDate *at=[ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"at"] isKindOfClass:[NSDate class]] ? ytMode[@"at"] : nil;
+  ytFromDrive=([ytMode isKindOfClass:[NSDictionary class]] && [ytMode[@"fromDrive"] boolValue] && (!at || -[at timeIntervalSinceNow] < 600.0));
   if(!ytFromDrive){[self stop];return;}
  }
  if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive||[self.deadline timeIntervalSinceNow]<=0){[self stop];return;}
@@ -1203,6 +1213,12 @@ static id networkRouteObserver;
  if(isNinja){id<TRDBrowseNinjaPlayer> player=self.source;NSArray *queue=[player queue];NSInteger index=[player currentIndex];id track=index>=0&&index<(NSInteger)queue.count?queue[index]:nil;NSString *key=[track respondsToSelector:@selector(videoId)]?[track videoId]:nil;double time=[player currentTime];ready=(!self.expectedTrackID.length||[key isEqual:self.expectedTrackID])&&[player isPlaying]&&isfinite(time)&&time>=0.45&&self.lastTime>=0&&time>self.lastTime+.02;self.lastTime=isfinite(time)?time:-1;}
  else {
  id candidate=[self.source respondsToSelector:@selector(player)]?[self.source player]:nil;
+ if(isYT && ![candidate isKindOfClass:[AVPlayer class]]){
+  @try {
+   id pb=[self.source valueForKey:@"_playback"];
+   if(pb && [pb respondsToSelector:@selector(player)]) candidate=[pb player];
+  } @catch(NSException *e){}
+ }
  if(![candidate isKindOfClass:[AVPlayer class]]&&![candidate isKindOfClass:[AVAudioPlayer class]]){unsigned count=0;Ivar *vars=class_copyIvarList([self.source class],&count);for(unsigned i=0;i<count;i++){const char *type=ivar_getTypeEncoding(vars[i]);NSString *name=[NSString stringWithUTF8String:ivar_getName(vars[i])];if(type&&type[0]=='@'&&[name.lowercaseString containsString:@"player"]){id object=object_getIvar(self.source,vars[i]);if([object isKindOfClass:[AVPlayer class]]||[object isKindOfClass:[AVAudioPlayer class]]){candidate=object;break;}}}free(vars);}
 
  if([candidate isKindOfClass:[AVPlayer class]]){AVPlayer *p=candidate;AVPlayerItem *item=p.currentItem;double time=CMTimeGetSeconds(p.currentTime);if(item!=self.item){self.item=item;self.lastTime=-1;}ready=item.status==AVPlayerItemStatusReadyToPlay&&p.rate>0&&isfinite(time)&&self.lastTime>=0&&time>self.lastTime+.05;self.lastTime=isfinite(time)?time:-1;}
@@ -1216,7 +1232,10 @@ static id networkRouteObserver;
  }
  [@{@"event":@"returned",@"bundle":bundle,@"token":self.token?:@""}writeToFile:Log atomically:YES];
  [self stop];
- if(isNinja){
+ if(isNinja || ytFromDrive){
+  if(ytFromDrive){
+   [@{@"fromDrive":@NO, @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-launch-mode.plist" atomically:YES];
+  }
   @try {
    AVAudioSession *s = [AVAudioSession sharedInstance];
    [s setCategory:AVAudioSessionCategoryPlayback error:nil];
@@ -1238,7 +1257,7 @@ static id networkRouteObserver;
   }
   notify_post("com.codex.trd.launch.cardash");
  }
- [[UIApplication sharedApplication]openURL:[NSURL URLWithString:ytFromDrive?@"cardash://drive":(isNinja?@"cardash://home":@"cardash://music")]];
+ [[UIApplication sharedApplication]openURL:[NSURL URLWithString:ytFromDrive?@"cardash://drive/enter":(isNinja?@"cardash://home":@"cardash://music")]];
 }
 @end
 #import "RoadAudio.h"
@@ -1257,6 +1276,7 @@ static void(*oldYT)(id,SEL,id,double);
 static void YouTube(id obj,SEL sel,id watch,double at){
  gYTPlaybackInstance=obj;
  oldYT(obj,sel,watch,at);
+ [TRDBrowseReturn selected:obj];
  [TRDRoadAudio install];[TRDFloatingHome installIfNeeded];[@{@"bundle":@"com.himais0giiiin.ytnine",@"at":[NSDate date]}writeToFile:@"/var/mobile/codex-car/last-media.plist" atomically:YES];
 }
 static void(*oldPod)(id,SEL,NSInteger);
