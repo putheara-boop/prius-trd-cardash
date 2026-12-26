@@ -911,17 +911,50 @@ static NSURLRequest *TRDRewriteYTPlayerRequest(NSURLRequest *req){
  return mut;
 }
 
+static NSString *gTRDCachedProxyBase = nil;
+static NSTimeInterval gTRDLastProxyCheckAt = 0;
+static BOOL gTRDLastProxyOK = NO;
+
+static NSString *TRDGetReachableProxyBase(void){
+ NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
+ NSString *proxyBase = [proxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? proxyCfg[@"baseURL"] : nil;
+ if(proxyBase.length <= 8) return nil;
+ NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
+ NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
+ if([cleanBase isEqualToString:gTRDCachedProxyBase] && (now - gTRDLastProxyCheckAt) < 20.0){
+  return gTRDLastProxyOK ? cleanBase : nil;
+ }
+ gTRDCachedProxyBase = cleanBase;
+ gTRDLastProxyCheckAt = now;
+ __block BOOL reachable = NO;
+ dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+ NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+ cfg.timeoutIntervalForRequest = 0.45;
+ cfg.timeoutIntervalForResource = 0.55;
+ NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
+ NSURL *hu = [NSURL URLWithString:[cleanBase stringByAppendingString:@"/health"]];
+ if(hu){
+  [[sess dataTaskWithURL:hu completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){
+   NSInteger st = [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0;
+   reachable = (!e && st == 200);
+   dispatch_semaphore_signal(sem);
+  }] resume];
+  dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.50 * NSEC_PER_SEC)));
+ }
+ [sess finishTasksAndInvalidate];
+ gTRDLastProxyOK = reachable;
+ return reachable ? cleanBase : nil;
+}
+
 static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  if(!completion || !req || !req.URL) return completion;
  NSString *urlStr = req.URL.absoluteString ?: @"";
  if(![urlStr containsString:@"/youtubei/v1/player"] || req.HTTPBody.length < 10) return completion;
- NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
- NSString *proxyBase = [proxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? proxyCfg[@"baseURL"] : nil;
- if(proxyBase.length <= 8) return completion;
+ NSString *cleanBase = TRDGetReachableProxyBase();
+ if(!cleanBase.length) return completion;
  NSDictionary *reqObj = [NSJSONSerialization JSONObjectWithData:req.HTTPBody options:0 error:nil];
  NSString *vid = [reqObj isKindOfClass:[NSDictionary class]] ? reqObj[@"videoId"] : nil;
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
- NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
  NSString *proxyHlsURL = [NSString stringWithFormat:@"%@/hls/%@.m3u8", cleanBase, vid];
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
  return [^(NSData *data, NSURLResponse *resp, NSError *err){
@@ -1735,10 +1768,8 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
    if(!err && [json isKindOfClass:[NSDictionary class]]){
     NSDictionary *sd = json[@"streamingData"];
     if([sd isKindOfClass:[NSDictionary class]]){
-     NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
-     NSString *proxyBase = [proxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? proxyCfg[@"baseURL"] : nil;
-     if(proxyBase.length > 8 && reqVid.length == 11){
-      NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
+     NSString *cleanBase = TRDGetReachableProxyBase();
+     if(cleanBase.length > 8 && reqVid.length == 11){
       NSString *proxyStreamURL = [NSString stringWithFormat:@"%@/stream/%@", cleanBase, reqVid];
       NSString *origDurMs = nil;
       for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
@@ -1851,9 +1882,8 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     });
    };
 
-   // Fast-path: if local/tunnel yt-proxy.plist is configured, skip all 5 slow ANDROID_VR/visitor_id/gl retries!
-   NSDictionary *fastProxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
-   NSString *fastProxyBase = [fastProxyCfg[@"baseURL"] isKindOfClass:[NSString class]] ? fastProxyCfg[@"baseURL"] : nil;
+   // Fast-path: if local/tunnel yt-proxy.plist is live & reachable, skip all 5 slow ANDROID_VR/visitor_id/gl retries!
+   NSString *fastProxyBase = TRDGetReachableProxyBase();
    if(fastProxyBase.length > 8){
     NSData *payload = [NSJSONSerialization dataWithJSONObject:sendBody options:0 error:nil];
     NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
