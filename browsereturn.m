@@ -614,7 +614,7 @@ static void TRDSwitchLiveYTAudioNow(BOOL userInitiated){
    curItag = [curFmt respondsToSelector:@selector(itag)] ? [curFmt itag] : 0;
   }
   // Prefer a DIFFERENT H.264 adaptive format first so YTNine reloads audio cleanly and never picks VP9/AV1 on iPad mini 1
-  for(NSNumber *prefH in @[@480, @360, @720, @240]){
+  for(NSNumber *prefH in @[@360, @480, @240, @720]){
    for(id vf in playable){
     if([vf respondsToSelector:@selector(progressive)] && [vf progressive]) continue;
     NSString *codec = ([vf respondsToSelector:@selector(codec)] && [[vf codec] isKindOfClass:[NSString class]]) ? [[vf codec] lowercaseString] : @"";
@@ -768,7 +768,7 @@ static void TRDKickAdaptiveIfNoProgressive(id pvc, id watch, const char *fromTag
  Class qmCls = NSClassFromString(@"YTQualityManager");
  NSArray *playable = (qmCls && [qmCls respondsToSelector:@selector(playableFormatsForWatch:)]) ? [qmCls playableFormatsForWatch:watch] : nil;
  id targetFmt = nil;
- for(NSNumber *prefH in @[@480, @360, @720, @240]){
+ for(NSNumber *prefH in @[@360, @480, @240, @720]){
   for(id vf in playable){
    if([vf respondsToSelector:@selector(progressive)] && [vf progressive]) continue;
    NSString *codec = ([vf respondsToSelector:@selector(codec)] && [[vf codec] isKindOfClass:[NSString class]]) ? [[vf codec] lowercaseString] : @"";
@@ -914,6 +914,7 @@ static NSURLRequest *TRDRewriteYTPlayerRequest(NSURLRequest *req){
 static NSString *gTRDCachedProxyBase = nil;
 static NSTimeInterval gTRDLastProxyCheckAt = 0;
 static BOOL gTRDLastProxyOK = NO;
+static BOOL gTRDProxyCheckInFlight = NO;
 
 static NSString *TRDGetReachableProxyBase(void){
  NSDictionary *proxyCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/yt-proxy.plist"];
@@ -921,29 +922,30 @@ static NSString *TRDGetReachableProxyBase(void){
  if(proxyBase.length <= 8) return nil;
  NSString *cleanBase = [proxyBase hasSuffix:@"/"] ? [proxyBase substringToIndex:proxyBase.length - 1] : proxyBase;
  NSTimeInterval now = [NSProcessInfo processInfo].systemUptime;
- if([cleanBase isEqualToString:gTRDCachedProxyBase] && (now - gTRDLastProxyCheckAt) < 20.0){
-  return gTRDLastProxyOK ? cleanBase : nil;
+ BOOL needsCheck = (![cleanBase isEqualToString:gTRDCachedProxyBase] || (now - gTRDLastProxyCheckAt) >= 120.0);
+ if(needsCheck && !gTRDProxyCheckInFlight){
+  gTRDCachedProxyBase = cleanBase;
+  gTRDLastProxyCheckAt = now;
+  gTRDProxyCheckInFlight = YES;
+  NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+  cfg.timeoutIntervalForRequest = 0.6;
+  cfg.timeoutIntervalForResource = 0.8;
+  NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
+  NSURL *hu = [NSURL URLWithString:[cleanBase stringByAppendingString:@"/health"]];
+  if(hu){
+   [[sess dataTaskWithURL:hu completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){
+    NSInteger st = [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0;
+    gTRDLastProxyOK = (!e && st == 200);
+    gTRDProxyCheckInFlight = NO;
+    [sess finishTasksAndInvalidate];
+   }] resume];
+  } else {
+   gTRDLastProxyOK = NO;
+   gTRDProxyCheckInFlight = NO;
+   [sess finishTasksAndInvalidate];
+  }
  }
- gTRDCachedProxyBase = cleanBase;
- gTRDLastProxyCheckAt = now;
- __block BOOL reachable = NO;
- dispatch_semaphore_t sem = dispatch_semaphore_create(0);
- NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
- cfg.timeoutIntervalForRequest = 0.45;
- cfg.timeoutIntervalForResource = 0.55;
- NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
- NSURL *hu = [NSURL URLWithString:[cleanBase stringByAppendingString:@"/health"]];
- if(hu){
-  [[sess dataTaskWithURL:hu completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){
-   NSInteger st = [r isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)r statusCode] : 0;
-   reachable = (!e && st == 200);
-   dispatch_semaphore_signal(sem);
-  }] resume];
-  dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.50 * NSEC_PER_SEC)));
- }
- [sess finishTasksAndInvalidate];
- gTRDLastProxyOK = reachable;
- return reachable ? cleanBase : nil;
+ return gTRDLastProxyOK ? cleanBase : nil;
 }
 
 static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
