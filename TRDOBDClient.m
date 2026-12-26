@@ -464,8 +464,10 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 - (void)beginBLEScan {
     if (!self.centralManager || self.centralManager.state != CBCentralManagerStatePoweredOn) return;
     if (self.isConnected || self.activePeripheral) return;
-    if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground &&
-        [UIDevice currentDevice].batteryState == UIDeviceBatteryStateUnplugged) {
+    UIDeviceBatteryState batState = [UIDevice currentDevice].batteryState;
+    BOOL isUnplugged = (batState == UIDeviceBatteryStateUnplugged);
+    BOOL isInactiveOrBg = ([UIApplication sharedApplication].applicationState != UIApplicationStateActive);
+    if (isInactiveOrBg && isUnplugged) {
         self.pendingScan = NO;
         [self.centralManager stopScan];
         return;
@@ -477,7 +479,8 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
     NSUInteger gen = self.scanGeneration;
 
     NSArray *already = [self.centralManager retrieveConnectedPeripheralsWithServices:[self knownOBDServiceCBUUIDs]];
-    BOOL unfiltered = (gen % 2 == 0);
+    // After 8 empty scans, stop unfiltered scans so iOS Bluetooth hardware filters only OBD service UUIDs.
+    BOOL unfiltered = (gen % 2 == 0) && (self.emptyBLEScanCount < 8);
     if (self.emptyBLEScanCount == 0 || already.count > 0) {
         [self obdLog:@"beginBLEScan gen=%lu mode=%@ state=%ld alreadyConnected=%lu",
          (unsigned long)gen, unfiltered ? @"all" : @"18F0", (long)self.centralManager.state, (unsigned long)already.count];
@@ -507,15 +510,16 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
         }
     }
 
-    // Alternate explicit OBD service UUIDs (reliable on iOS 9.3.6 for 18F0) with unfiltered scan on even cycles.
+    // Alternate explicit OBD service UUIDs (reliable on iOS 9.3.6 for 18F0) with unfiltered scan on early even cycles.
     NSArray *scanServices = unfiltered ? nil : [self knownOBDServiceCBUUIDs];
     BOOL lowPowerScan = (self.emptyBLEScanCount >= 6);
+    NSTimeInterval scanWindow = (self.emptyBLEScanCount >= 12) ? 2.5 : 5.0;
     self.connectionStatus = unfiltered ? @"Auto-scanning all BLE..." : @"Auto-scanning vLinker MC+...";
     self.lastScanSummary = unfiltered ? @"Scanning BLE (all)..." : @"Scanning BLE (18F0)...";
     [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDConnectionStateChangedNotification object:self];
     [self.centralManager scanForPeripheralsWithServices:scanServices options:@{CBCentralManagerScanOptionAllowDuplicatesKey: @(!lowPowerScan)}];
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(scanWindow * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (gen == self.scanGeneration && !self.isConnected && !self.activePeripheral) {
             if (self.seenDeviceSummaries.count == 0) {
                 self.lastScanSummary = @"0 BLE devices seen";
@@ -527,22 +531,43 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             if (self.seenDeviceSummaries.count == 0) {
                 self.emptyBLEScanCount++;
                 NSDate *now = [NSDate date];
-                // Log the first empty scan, then a heartbeat at most once a minute.
-                if (!self.lastEmptyBLEScanLogAt || [now timeIntervalSinceDate:self.lastEmptyBLEScanLogAt] >= 60.0) {
+                NSTimeInterval logInterval = (self.emptyBLEScanCount >= 12) ? 300.0 : 60.0;
+                if (!self.lastEmptyBLEScanLogAt || [now timeIntervalSinceDate:self.lastEmptyBLEScanLogAt] >= logInterval) {
                     self.lastEmptyBLEScanLogAt = now;
-                    [self obdLog:@"Scan 5s summary gen=%lu: %@ (consecutive empty scans=%lu)",
-                     (unsigned long)gen, self.lastScanSummary, (unsigned long)self.emptyBLEScanCount];
+                    [self obdLog:@"Scan %.1fs summary gen=%lu: %@ (consecutive empty scans=%lu)",
+                     scanWindow, (unsigned long)gen, self.lastScanSummary, (unsigned long)self.emptyBLEScanCount];
                 }
             } else {
                 self.emptyBLEScanCount = 0;
                 self.lastEmptyBLEScanLogAt = nil;
-                [self obdLog:@"Scan 5s summary gen=%lu: %@", (unsigned long)gen, self.lastScanSummary];
+                [self obdLog:@"Scan %.1fs summary gen=%lu: %@", scanWindow, (unsigned long)gen, self.lastScanSummary];
             }
+
+            BOOL nowUnplugged = ([UIDevice currentDevice].batteryState == UIDeviceBatteryStateUnplugged);
+            if (nowUnplugged && self.emptyBLEScanCount >= 15) {
+                // Parked / away from car on battery power: enter 0% BLE standby until power returns or app re-activates.
+                self.pendingScan = NO;
+                [self.centralManager stopScan];
+                self.connectionStatus = @"OBD Standby (Battery Saver)";
+                self.lastScanSummary = @"BLE paused (unplugged)";
+                [self obdLog:@"BLE auto-scan paused after %lu empty scans (unplugged battery saver)", (unsigned long)self.emptyBLEScanCount];
+                [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDConnectionStateChangedNotification object:self];
+                return;
+            }
+
             [[NSNotificationCenter defaultCenter] postNotificationName:TRDOBDConnectionStateChangedNotification object:self];
 
             if (self.pendingScan && self.centralManager.state == CBCentralManagerStatePoweredOn) {
-                // Back off BLE scan cadence when parked away from car to reduce idle CPU & radio drain.
-                NSTimeInterval retryPause = (self.emptyBLEScanCount >= 24) ? 15.0 : ((self.emptyBLEScanCount >= 12) ? 8.0 : ((self.emptyBLEScanCount >= 5) ? 4.0 : 0.6));
+                // Smart backoff: fast connect when starting car, deep power-saving cadence when away from OBD.
+                NSTimeInterval retryPause;
+                if (nowUnplugged) {
+                    retryPause = (self.emptyBLEScanCount >= 10) ? 30.0 : ((self.emptyBLEScanCount >= 5) ? 8.0 : 1.0);
+                } else {
+                    retryPause = (self.emptyBLEScanCount >= 48) ? 60.0 :
+                                 ((self.emptyBLEScanCount >= 24) ? 30.0 :
+                                 ((self.emptyBLEScanCount >= 12) ? 12.0 :
+                                 ((self.emptyBLEScanCount >= 5) ? 4.0 : 0.6)));
+                }
                 if (retryPause >= 2.0) {
                     [self.centralManager stopScan];
                 }
