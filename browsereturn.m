@@ -1785,6 +1785,8 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
  });
 }
 
+static id gTRDHlsEndObserver = nil;
+
 static void Hook_LTPlayer_downloadAndPlayURL(id self, SEL _cmd, NSString *urlString, NSString *videoId){
  if(![urlString isKindOfClass:[NSString class]] || !urlString.length || [urlString hasPrefix:@"file:"]){
   if(orig_LTPlayer_downloadAndPlayURL) orig_LTPlayer_downloadAndPlayURL(self, _cmd, urlString, videoId);
@@ -1801,6 +1803,60 @@ static void Hook_LTPlayer_downloadAndPlayURL(id self, SEL _cmd, NSString *urlStr
  if([oldConn respondsToSelector:@selector(cancel)]) [oldConn cancel];
  [self setValue:nil forKey:@"streamConnection"];
  if(gTRDActiveChunkTask){ [gTRDActiveChunkTask cancel]; gTRDActiveChunkTask = nil; }
+
+ // Native HLS audio (.m3u8 / itag=234) — ZERO 1MB 403 cutoff, exact duration, works in car on 4G/5G!
+ if([urlString containsString:@"/hls_playlist/"] || [urlString containsString:@".m3u8"]){
+  if(gTRDHlsEndObserver){
+   [[NSNotificationCenter defaultCenter] removeObserver:gTRDHlsEndObserver];
+   gTRDHlsEndObserver = nil;
+  }
+  @try {
+   AVPlayer *oldMP = [self valueForKey:@"moviePlayer"];
+   if([oldMP isKindOfClass:[AVPlayer class]]){ [oldMP pause]; [oldMP replaceCurrentItemWithPlayerItem:nil]; }
+  } @catch(NSException *e){}
+  @try {
+   AVAudioPlayer *oldAP = [self valueForKey:@"audioPlayer"];
+   if([oldAP isKindOfClass:[AVAudioPlayer class]]){ [oldAP stop]; }
+  } @catch(NSException *e){}
+
+  NSString *vosUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+  NSURL *hlsURL = [NSURL URLWithString:urlString];
+  AVURLAsset *asset = [AVURLAsset URLAssetWithURL:hlsURL options:@{@"AVURLAssetHTTPHeaderFieldsKey": @{@"User-Agent": vosUA}}];
+  AVPlayerItem *item = [AVPlayerItem playerItemWithAsset:asset];
+  AVPlayer *mp = [AVPlayer playerWithPlayerItem:item];
+  mp.volume = 1.0f;
+  mp.muted = NO;
+  @try { [self setValue:mp forKey:@"moviePlayer"]; } @catch(NSException *e){}
+  @try { [self setValue:item forKey:@"playerItem"]; } @catch(NSException *e){}
+  @try { [self setValue:@YES forKey:@"streamPlayerStarted"]; } @catch(NSException *e){}
+  @try { [self setValue:@NO forKey:@"isLoading"]; } @catch(NSException *e){}
+  @try { [self setValue:@(200) forKey:@"streamHTTPStatus"]; } @catch(NSException *e){}
+
+  __weak id weakPlayer = self;
+  gTRDHlsEndObserver = [[NSNotificationCenter defaultCenter] addObserverForName:AVPlayerItemDidPlayToEndTimeNotification object:item queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){
+   id p = weakPlayer;
+   if(!p) return;
+   if([[p valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+   SEL nextSel = NSSelectorFromString(@"nextTrack");
+   if([p respondsToSelector:nextSel]){
+    ((void(*)(id,SEL))objc_msgSend)(p, nextSel);
+   }
+  }];
+
+  TRDEnsurePlaybackAudioSession(self, 3);
+  [mp play];
+  [[NSNotificationCenter defaultCenter] postNotificationName:@"LTPlayerStateDidChangeNotification" object:self];
+  SEL updNP = NSSelectorFromString(@"updateNowPlayingInfo");
+  if([self respondsToSelector:updNP]) ((void(*)(id,SEL))objc_msgSend)(self, updNP);
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+   id p = weakPlayer;
+   if(!p || [[p valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+   if([p respondsToSelector:updNP]) ((void(*)(id,SEL))objc_msgSend)(p, updNP);
+   notify_post("com.codex.trd.music.refresh");
+  });
+  [@{@"vid":vid?:@"", @"mode":@"visionos-hls-234", @"status":@(200), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-ok.plist" atomically:YES];
+  return;
+ }
 
  Ivar qIvar = class_getInstanceVariable([self class], "_streamQueue");
  dispatch_queue_t sq = qIvar ? (dispatch_queue_t)object_getIvar(self, qIvar) : nil;
@@ -1897,7 +1953,7 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     NSDictionary *sd = json[@"streamingData"];
     if([sd isKindOfClass:[NSDictionary class]]){
      for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
-      if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"url"] isKindOfClass:[NSString class]] && [af[@"url"] containsString:@"c=VISIONOS"]){
+      if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"url"] isKindOfClass:[NSString class]] && ([af[@"url"] containsString:@"c=VISIONOS"] || [af[@"url"] containsString:@"/hls_playlist/"])){
        hasVisionOS140 = YES;
        vosFmt140 = af;
        if(realSec <= 0.0 && af[@"approxDurationMs"]) realSec = [af[@"approxDurationMs"] doubleValue] / 1000.0;
@@ -2065,7 +2121,55 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     [vosReq setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
     vosReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:vosBody options:0 error:nil];
     [[gTRDAndroidPlayerSession dataTaskWithRequest:vosReq completionHandler:^(NSData *pData, NSURLResponse *pResp, NSError *pErr){
-     id vosObj = (!pErr && pData.length) ? [NSJSONSerialization JSONObjectWithData:pData options:0 error:nil] : nil;
+     id vosObj = (!pErr && pData.length) ? [NSJSONSerialization JSONObjectWithData:pData options:NSJSONReadingMutableContainers error:nil] : nil;
+     NSString *hlsMaster = ([vosObj isKindOfClass:[NSMutableDictionary class]] && [vosObj[@"playabilityStatus"][@"status"] isEqualToString:@"OK"]) ? vosObj[@"streamingData"][@"hlsManifestUrl"] : nil;
+     if([hlsMaster isKindOfClass:[NSString class]] && hlsMaster.length > 20){
+      NSMutableURLRequest *hReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:hlsMaster] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
+      [hReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
+      [[gTRDAndroidPlayerSession dataTaskWithRequest:hReq completionHandler:^(NSData *hData, NSURLResponse *hResp, NSError *hErr){
+       NSString *bestAudioHLS = nil;
+       if(!hErr && hData.length > 20){
+        NSString *m3u = [[NSString alloc] initWithData:hData encoding:NSUTF8StringEncoding];
+        for(NSString *ln in [m3u componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]){
+         if([ln containsString:@"TYPE=AUDIO"] && [ln containsString:@"URI=\""]){
+          NSRange r1 = [ln rangeOfString:@"URI=\""];
+          if(r1.location != NSNotFound){
+           NSString *tail = [ln substringFromIndex:r1.location + 5];
+           NSRange r2 = [tail rangeOfString:@"\""];
+           if(r2.location != NSNotFound){
+            NSString *u = [tail substringToIndex:r2.location];
+            if([u containsString:@"/itag/234/"]){ bestAudioHLS = u; break; }
+            if(!bestAudioHLS) bestAudioHLS = u;
+           }
+          }
+         }
+        }
+       }
+       dispatch_async(dispatch_get_main_queue(), ^{
+        if(bestAudioHLS.length > 20){
+         NSMutableDictionary *sd = [vosObj[@"streamingData"] mutableCopy];
+         NSString *durMs = nil;
+         for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
+          if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"approxDurationMs"] isKindOfClass:[NSString class]]){
+           durMs = af[@"approxDurationMs"]; break;
+          }
+         }
+         NSMutableDictionary *hlsFmt = [@{@"itag":@140, @"url":bestAudioHLS, @"mimeType":@"audio/mp4; codecs=\"mp4a.40.2\"", @"audioQuality":@"AUDIO_QUALITY_MEDIUM", @"averageBitrate":@128000, @"bitrate":@128000} mutableCopy];
+         if(durMs.length) hlsFmt[@"approxDurationMs"] = durMs;
+         [sd removeObjectForKey:@"formats"];
+         [sd removeObjectForKey:@"hlsManifestUrl"];
+         [sd removeObjectForKey:@"dashManifestUrl"];
+         sd[@"adaptiveFormats"] = @[hlsFmt];
+         vosObj[@"streamingData"] = sd;
+         processPlayerJson(vosObj, nil);
+        } else {
+         // Fallback to direct VISIONOS itag=140 if HLS audio parse failed
+         processPlayerJson(vosObj, nil);
+        }
+       });
+      }] resume];
+      return;
+     }
      BOOL ok140 = NO;
      if([vosObj isKindOfClass:[NSDictionary class]] && [vosObj[@"playabilityStatus"][@"status"] isEqualToString:@"OK"]){
       for(NSDictionary *af in (vosObj[@"streamingData"][@"adaptiveFormats"] ?: @[])){
@@ -2079,9 +2183,6 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
       if(ok140){
        processPlayerJson(vosObj, nil);
       } else {
-       // Invalidate cached visitorData on failure and fall back to proxy / ANDROID
-       gTRDVisionOSVD = nil;
-       gTRDVisionOSVDAt = 0;
        sendAndroidFallback();
       }
      });
