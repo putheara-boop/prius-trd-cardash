@@ -7548,6 +7548,7 @@ static NSUInteger gTRDUpdateTicks=0;
    }
   }
   [hObd evaluateAutoDoorLockForSpeed:(CGFloat)MAX(hSpd, gpsKmh)];
+  [self evaluateSpeedSensitiveVolume:(CGFloat)MAX(hSpd, gpsKmh) obdLive:(hObd.isConnected && hObd.obdInitialized)];
   NSString *hGear=hObd.currentGear.length?hObd.currentGear:(hSpd>=1.0?@"D":@"P");
   double hSoc=(hObd.hybridBatterySOC>0.5)?hObd.hybridBatterySOC:72.0;
   double hEct=(hObd.coolantTempC>1.0)?hObd.coolantTempC:86.0;
@@ -12667,6 +12668,51 @@ static CGFloat gTRDCacheSavedY = -1.0;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.18*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
    [weakSelf resumeAudioAfterReverseWithGen:rGen srcKind:srcKind attempt:0];
   });
+ }
+}
+
+-(void)evaluateSpeedSensitiveVolume:(CGFloat)speedKmh obdLive:(BOOL)obdLive{
+ static NSInteger sASLStep = 0;
+ static BOOL sDidAutoResumeTrip = NO;
+ NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+ // 1. Speed-Sensitive Volume (ASL: 0=<60, +1=60-95, +2=>=95 km/h with hysteresis)
+ if(![ud boolForKey:@"TRD_ASL_DISABLED"] && !self.isReverseActive){
+  NSInteger nextStep = sASLStep;
+  if(speedKmh >= 95.0) nextStep = 2;
+  else if(speedKmh >= 60.0) nextStep = (sASLStep == 2 && speedKmh >= 85.0) ? 2 : 1;
+  else if(speedKmh < 50.0) nextStep = 0;
+  if(nextStep != sASLStep){
+   float delta = (float)(nextStep - sASLStep) * 0.05f;
+   Class avsc = NSClassFromString(@"AVSystemController");
+   if(avsc && [avsc respondsToSelector:@selector(sharedAVSystemController)]){
+    id ctrl = [avsc performSelector:@selector(sharedAVSystemController)];
+    SEL getSel = NSSelectorFromString(@"getVolume:forCategory:");
+    SEL setSel = NSSelectorFromString(@"setVolumeTo:forCategory:");
+    if(ctrl && [ctrl respondsToSelector:getSel] && [ctrl respondsToSelector:setSel]){
+     float curVol = 0.5f;
+     BOOL (*getFn)(id, SEL, float *, NSString *) = (BOOL (*)(id, SEL, float *, NSString *))[ctrl methodForSelector:getSel];
+     BOOL (*setFn)(id, SEL, float, NSString *) = (BOOL (*)(id, SEL, float, NSString *))[ctrl methodForSelector:setSel];
+     if(getFn(ctrl, getSel, &curVol, @"Audio/Video")){
+      float newVol = fminf(0.98f, fmaxf(0.15f, curVol + delta));
+      setFn(ctrl, setSel, newVol, @"Audio/Video");
+     }
+    }
+   }
+   sASLStep = nextStep;
+  }
+ }
+ // 2. Auto-Resume Last Song on Engine Start (once per trip when internet ready)
+ if(!sDidAutoResumeTrip && ![ud boolForKey:@"TRD_AUTORESUME_DISABLED"] && !self.isReverseActive && (obdLive || self.carSessionConfirmed)){
+  if(self.mediaRate <= 0.05 && !self.radioPlayer){
+   NSDictionary *ns = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/network-state.plist"];
+   if([ns[@"mode"] isEqualToString:@"internet"] && [ns[@"phase"] isEqualToString:@"ready"]){
+    sDidAutoResumeTrip = YES;
+    notify_post("com.codex.trd.music.play");
+    TRDSendMediaRemoteExternal(0, nil);
+   }
+  } else {
+   sDidAutoResumeTrip = YES;
+  }
  }
 }
 

@@ -468,6 +468,18 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         [prevBtn addTarget:self action:@selector(transportTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:prevBtn];
 
+        UIButton *mvBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        mvBtn.frame = CGRectMake(trMidX + 124, trMidY - 18, 78, 36);
+        mvBtn.layer.cornerRadius = 18.0;
+        mvBtn.backgroundColor = [UIColor colorWithRed:0.95 green:0.18 blue:0.24 alpha:0.20];
+        mvBtn.layer.borderWidth = 1.0;
+        mvBtn.layer.borderColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.36 alpha:0.55].CGColor;
+        [mvBtn setTitle:@"▶ MV" forState:UIControlStateNormal];
+        [mvBtn setTitleColor:[UIColor colorWithRed:1.0 green:0.65 blue:0.68 alpha:1.0] forState:UIControlStateNormal];
+        mvBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+        [mvBtn addTarget:self action:@selector(watchCurrentMVTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:mvBtn];
+
         UIButton *playBtn = [UIButton buttonWithType:UIButtonTypeCustom];
         playBtn.frame = CGRectMake(trMidX - 30, trMidY - 30, 60, 60);
         playBtn.tag = 21;
@@ -808,6 +820,28 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.24 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [del musicDeckDidTapVoiceMic];
         });
+    }
+}
+
+- (void)watchCurrentMVTapped:(id)sender {
+    NSString *vid = nil;
+    if (self.queueIndex >= 0 && self.queueIndex < (NSInteger)self.queueTracks.count) {
+        vid = self.queueTracks[self.queueIndex][@"videoId"];
+    }
+    if (!vid.length) {
+        NSDictionary *q = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/music-queue.plist"];
+        vid = q[@"currentVideoId"];
+    }
+    notify_post("com.codex.trd.music.pause");
+    [self dismiss];
+    if (vid.length) {
+        NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"ytnine://watch?v=%@", vid]];
+        if (![[UIApplication sharedApplication] canOpenURL:u]) {
+            u = [NSURL URLWithString:[NSString stringWithFormat:@"youtube://watch?v=%@", vid]];
+        }
+        if (u) [[UIApplication sharedApplication] openURL:u];
+    } else {
+        notify_post("com.codex.trd.launch.ytnine");
     }
 }
 
