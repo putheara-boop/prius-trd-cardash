@@ -8054,6 +8054,9 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [self refreshFavoriteHeartState];
  [self showVoiceToast:(isFav ? [NSString stringWithFormat:@"❤️ บันทึกเพลงโปรด: %@", title ?: @""] : @"💔 ลบออกจากเพลงโปรดแล้ว") color:(isFav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:1.0] : [UIColor colorWithWhite:0.72 alpha:1.0]) autoHide:2.0];
 }
+-(void)musicDeckDidTapVoiceMic{
+ [self toggleVoiceCommand];
+}
 -(void)musicDeckDidDismiss{
  self.musicDeck = nil;
 }

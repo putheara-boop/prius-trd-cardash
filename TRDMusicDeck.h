@@ -5,6 +5,7 @@
 - (void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle;
 - (void)musicDeckTransportCommand:(NSInteger)tag;
 - (void)musicDeckDidToggleFavorite:(BOOL)isFav title:(NSString *)title;
+- (void)musicDeckDidTapVoiceMic;
 - (void)musicDeckDidDismiss;
 @end
 
@@ -109,12 +110,15 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     return [NSString stringWithFormat:@"%lld:%02lld", s / 60, s % 60];
 }
 
-@interface TRDMusicDeckView : UIView <UITableViewDataSource, UITableViewDelegate>
+@interface TRDMusicDeckView : UIView <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
 @property (nonatomic, weak) id<TRDMusicDeckDelegate> delegate;
 @property (nonatomic, strong) UIView *card;
 @property (nonatomic, strong) CAGradientLayer *cardGlow;
 @property (nonatomic, strong) NSArray<UIButton *> *tabButtons;
 @property (nonatomic, assign) NSInteger selectedTab; // 0=UP NEXT, 1=FAVORITES, 2=RECENT, 3=MOOD MIX
+@property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) UIButton *searchGoBtn;
+@property (nonatomic, strong) UIButton *voiceMicBtn;
 @property (nonatomic, strong) UIImageView *leftArt;
 @property (nonatomic, strong) UILabel *leftTitle;
 @property (nonatomic, strong) UILabel *leftArtist;
@@ -324,12 +328,54 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         vDiv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [self.card addSubview:vDiv];
 
-        // RIGHT PANE: Scrollable Track Table + Mood Mix Grid
+        // RIGHT PANE: In-Deck Search Bar (Text + Voice Mic) + Scrollable Track Table + Mood Mix Grid
         CGFloat rx = 24 + leftW + 34;
         CGFloat rw = cw - rx - 22;
-        CGFloat rh = ch - 90;
 
-        self.tableView = [[UITableView alloc] initWithFrame:CGRectMake(rx, 72, rw, rh) style:UITableViewStylePlain];
+        CGFloat micW = 44.0, goW = 70.0, sGap = 8.0;
+        self.searchField = [[UITextField alloc] initWithFrame:CGRectMake(rx, 70, rw - micW - goW - sGap * 2, 38)];
+        self.searchField.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        self.searchField.textColor = [UIColor whiteColor];
+        self.searchField.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
+        self.searchField.layer.cornerRadius = 11.0;
+        self.searchField.layer.borderWidth = 0.9;
+        self.searchField.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+        self.searchField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 38)];
+        self.searchField.leftViewMode = UITextFieldViewModeAlways;
+        self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
+        self.searchField.returnKeyType = UIReturnKeySearch;
+        self.searchField.keyboardAppearance = UIKeyboardAppearanceDark;
+        self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"🔍 พิมพ์ชื่อเพลง / ศิลปิน..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.56 alpha:1.0]}];
+        self.searchField.delegate = self;
+        [self.card addSubview:self.searchField];
+
+        self.searchGoBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.searchGoBtn.frame = CGRectMake(CGRectGetMaxX(self.searchField.frame) + sGap, 70, goW, 38);
+        self.searchGoBtn.layer.cornerRadius = 11.0;
+        self.searchGoBtn.layer.borderWidth = 1.0;
+        self.searchGoBtn.backgroundColor = [self.glowColor colorWithAlphaComponent:0.26];
+        self.searchGoBtn.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.75].CGColor;
+        [self.searchGoBtn setTitle:@"🔍 เล่น" forState:UIControlStateNormal];
+        [self.searchGoBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        self.searchGoBtn.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightHeavy];
+        [self.searchGoBtn addTarget:self action:@selector(searchGoTapped) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:self.searchGoBtn];
+
+        self.voiceMicBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.voiceMicBtn.frame = CGRectMake(CGRectGetMaxX(self.searchGoBtn.frame) + sGap, 70, micW, 38);
+        self.voiceMicBtn.layer.cornerRadius = 11.0;
+        self.voiceMicBtn.layer.borderWidth = 1.0;
+        self.voiceMicBtn.backgroundColor = [UIColor colorWithRed:0.0 green:0.72 blue:0.46 alpha:0.28];
+        self.voiceMicBtn.layer.borderColor = [UIColor colorWithRed:0.20 green:0.95 blue:0.60 alpha:0.80].CGColor;
+        [self.voiceMicBtn setTitle:@"🎙️" forState:UIControlStateNormal];
+        self.voiceMicBtn.titleLabel.font = [UIFont systemFontOfSize:18.0];
+        [self.voiceMicBtn addTarget:self action:@selector(voiceMicTapped) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:self.voiceMicBtn];
+
+        CGFloat listY = 116.0;
+        CGFloat rh = ch - listY - 18.0;
+
+        self.tableView = [[UITableView alloc] initWithFrame:CGRectMake(rx, listY, rw, rh) style:UITableViewStylePlain];
         self.tableView.backgroundColor = [UIColor clearColor];
         self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.07];
         self.tableView.separatorInset = UIEdgeInsetsMake(0, 62, 0, 12);
@@ -457,6 +503,10 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         (id)[self.glowColor colorWithAlphaComponent:0.06].CGColor,
         (id)[UIColor clearColor].CGColor
     ];
+    if (self.searchGoBtn) {
+        self.searchGoBtn.backgroundColor = [self.glowColor colorWithAlphaComponent:0.26];
+        self.searchGoBtn.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.78].CGColor;
+    }
     [self refreshTabStyling];
 }
 
@@ -540,7 +590,34 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     [self dismiss];
 }
 
+- (void)searchGoTapped {
+    NSString *q = [self.searchField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    [self.searchField resignFirstResponder];
+    if (!q.length) return;
+    if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
+        [self.delegate musicDeckPlayQuery:q displayTitle:q];
+    }
+    [self dismiss];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [self searchGoTapped];
+    return YES;
+}
+
+- (void)voiceMicTapped {
+    [self.searchField resignFirstResponder];
+    id<TRDMusicDeckDelegate> del = self.delegate;
+    [self dismiss];
+    if ([del respondsToSelector:@selector(musicDeckDidTapVoiceMic)]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.24 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [del musicDeckDidTapVoiceMic];
+        });
+    }
+}
+
 - (void)dismiss {
+    [self.searchField resignFirstResponder];
     [UIView animateWithDuration:0.22 animations:^{
         self.alpha = 0.0;
         self.card.transform = CGAffineTransformMakeTranslation(0, 36.0);
