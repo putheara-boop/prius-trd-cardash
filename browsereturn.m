@@ -965,12 +965,23 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
 
- // Always use direct VISIONOS 1.02 native HLS .m3u8 with fresh visitor_id (works on 4G/5G hotspot AND home Wi-Fi with zero PC proxy hang!)
+ // Fast path: if ANDROID already returned progressive H.264+AAC itag=18, strip adaptiveFormats and play immediately (<1s)!
+ // Only fall back to VISIONOS 1.02 HLS if itag=18 is missing.
  return [^(NSData *data, NSURLResponse *resp, NSError *err){
   if(err || data.length <= 20){ origComp(data, resp, err); return; }
   id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
   NSMutableDictionary *sd = ([obj isKindOfClass:[NSMutableDictionary class]] && [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]]) ? obj[@"streamingData"] : nil;
   if(!sd){ origComp(data, resp, err); return; }
+  BOOL has18 = NO;
+  for(NSDictionary *f in (sd[@"formats"] ?: @[])){
+   if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] length] > 20){ has18 = YES; break; }
+  }
+  if(has18){
+   [sd removeObjectForKey:@"adaptiveFormats"];
+   [sd removeObjectForKey:@"dashManifestUrl"];
+   NSData *fastData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
+   if(fastData.length){ origComp(fastData, resp, err); return; }
+  }
 
   NSString *vosUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
   NSDictionary *vosCliBase = @{
