@@ -965,23 +965,12 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
 
- // Fast path: if ANDROID already returned progressive H.264+AAC itag=18, strip adaptiveFormats and play immediately (<1s)!
- // Only fall back to VISIONOS 1.02 HLS if itag=18 is missing.
+ // Always use direct VISIONOS 1.02 native HLS .m3u8 with X-TRD-Bypass to avoid hook recursion!
  return [^(NSData *data, NSURLResponse *resp, NSError *err){
   if(err || data.length <= 20){ origComp(data, resp, err); return; }
   id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
   NSMutableDictionary *sd = ([obj isKindOfClass:[NSMutableDictionary class]] && [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]]) ? obj[@"streamingData"] : nil;
   if(!sd){ origComp(data, resp, err); return; }
-  BOOL has18 = NO;
-  for(NSDictionary *f in (sd[@"formats"] ?: @[])){
-   if([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] isKindOfClass:[NSString class]] && [f[@"url"] length] > 20){ has18 = YES; break; }
-  }
-  if(has18){
-   [sd removeObjectForKey:@"adaptiveFormats"];
-   [sd removeObjectForKey:@"dashManifestUrl"];
-   NSData *fastData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
-   if(fastData.length){ origComp(fastData, resp, err); return; }
-  }
 
   NSString *vosUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
   NSDictionary *vosCliBase = @{
@@ -1001,6 +990,7 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
   NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
   NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"]];
   vdReq.HTTPMethod = @"POST";
+  [vdReq setValue:@"1" forHTTPHeaderField:@"X-TRD-Bypass"];
   [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
   [vdReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
   [vdReq setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
@@ -1021,6 +1011,7 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
    cli[@"visitorData"] = vd;
    NSMutableURLRequest *pReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"]];
    pReq.HTTPMethod = @"POST";
+   [pReq setValue:@"1" forHTTPHeaderField:@"X-TRD-Bypass"];
    [pReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
    [pReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
    [pReq setValue:vd forHTTPHeaderField:@"X-Goog-Visitor-Id"];
@@ -1064,6 +1055,9 @@ static id Hook_YTHTTPSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id c
 }
 
 static id Hook_NSURLSession_dataTask(id self, SEL _cmd, NSURLRequest *req, id completion){
+ if([req valueForHTTPHeaderField:@"X-TRD-Bypass"]){
+  return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, req, completion) : nil;
+ }
  NSURLRequest *patched = TRDRewriteYTPlayerRequest(req);
  id wrapped = TRDWrapYTPlayerCompletion(patched, completion);
  return orig_NSURLSession_dataTask ? orig_NSURLSession_dataTask(self, _cmd, patched, wrapped) : nil;
@@ -2252,7 +2246,8 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
    // Always fetch a fresh visitor_id per song so YouTube never rate-limits reused visitorData past 1MB!
    NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:6.0];
    vdReq.HTTPMethod = @"POST";
-   [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+   [vdReq setValue:@"1" forHTTPHeaderField:@"X-TRD-Bypass"];
+  [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
    [vdReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
    [vdReq setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
    [vdReq setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
