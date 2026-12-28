@@ -8042,6 +8042,7 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  aLbl.text = artist.length ? artist : @"audioNINJA";
  [banner addSubview:aLbl];
 
+ banner.layer.zPosition = 99992.0;
  [self.view addSubview:banner];
  self.trackHudBanner = banner;
  [UIView animateWithDuration:0.34 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{

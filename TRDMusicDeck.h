@@ -444,6 +444,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     [self reloadAllData];
     self.alpha = 0.0;
     self.card.transform = CGAffineTransformMakeTranslation(0, 48.0);
+    self.layer.zPosition = 99995.0;
     [hostView addSubview:self];
     [hostView bringSubviewToFront:self];
     [UIView animateWithDuration:0.30 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
