@@ -5342,7 +5342,15 @@ static NSUInteger gTRDUpdateTicks=0;
     self.carplayAppGrid.hidden = YES;
     self.navigation.hidden = NO;
 
+    self.searchMusicBtn.hidden = YES;
+    self.queueBtn.hidden = YES;
+    self.lyricsBtn.hidden = YES;
+    self.favHeartBtn.hidden = YES;
+    self.lyricsLabel.hidden = YES;
+    self.audioBars.hidden = YES;
+    self.trackScrubOverlay.hidden = YES;
     self.tripView.hidden = NO;
+    self.tripView.layer.zPosition = 900.0;
     self.tripView.frame = CGRectMake(18, 18, w - 36, fullH - 108);
     UIView *parkedInTrip = [self.view viewWithTag:9702];
     if (parkedInTrip) parkedInTrip.hidden = YES;
