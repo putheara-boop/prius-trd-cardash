@@ -2657,6 +2657,7 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 // ============================================================================
 
 @interface TRDCarPlayMediaWidget : UIView
+@property (nonatomic, strong) UIImageView *backdropArtView;
 @property (nonatomic, strong) UIImageView *artworkView;
 @property (nonatomic, strong) UILabel *artPlaceholder;
 @property (nonatomic, strong) UILabel *titleLabel;
@@ -2673,10 +2674,23 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
     self.backgroundColor = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.96];
-    self.layer.cornerRadius = 20;
-    self.layer.borderWidth = 0.85;
-    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    self.layer.cornerRadius = 22;
+    self.layer.borderWidth = 0.9;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
     self.clipsToBounds = YES;
+
+    // Luxury OS 2027 Blurred Album Art Glass Backdrop
+    self.backdropArtView = [[UIImageView alloc] initWithFrame:self.bounds];
+    self.backdropArtView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.backdropArtView.contentMode = UIViewContentModeScaleAspectFill;
+    self.backdropArtView.alpha = 0.28;
+    [self addSubview:self.backdropArtView];
+
+    UIView *frost = [[UIView alloc] initWithFrame:self.bounds];
+    frost.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    frost.backgroundColor = [UIColor colorWithRed:0.035 green:0.045 blue:0.070 alpha:0.72];
+    frost.userInteractionEnabled = NO;
+    [self addSubview:frost];
 
     // Header label
     UILabel *head = [[UILabel alloc] initWithFrame:CGRectMake(20, 12, 200, 16)];
@@ -2830,6 +2844,9 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 @property (nonatomic, strong) UILabel *batteryHeaderLabel;
 @property (nonatomic, strong) UIView *batteryBarTrack;
 @property (nonatomic, strong) UIView *batteryBarFill;
+@property (nonatomic, strong) UIView *hvPowerTrack;
+@property (nonatomic, strong) UIView *hvPowerFill;
+@property (nonatomic, strong) UILabel *hvPowerLabel;
 @property (nonatomic, strong) UILabel *batteryStatusLabel;
 @property (nonatomic, strong) UILabel *thermalsRowLabel;
 @property (nonatomic, strong) UILabel *tripMetricsLabel;
@@ -2841,9 +2858,9 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
 - (instancetype)initWithFrame:(CGRect)frame {
   if ((self = [super initWithFrame:frame])) {
     self.backgroundColor = [UIColor colorWithRed:0.043 green:0.055 blue:0.078 alpha:0.96];
-    self.layer.cornerRadius = 20;
-    self.layer.borderWidth = 0.85;
-    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+    self.layer.cornerRadius = 22;
+    self.layer.borderWidth = 0.9;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
     self.clipsToBounds = YES;
 
     // Header
@@ -2910,6 +2927,28 @@ static UIImage *TRDCropRealWheelFromPrius(UIImage *carImg, CGFloat normX, CGFloa
     self.batteryBarFill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 334 * 0.76, 12)];
     self.batteryBarFill.backgroundColor = [UIColor colorWithRed:.0 green:.85 blue:.45 alpha:1];
     [self.batteryBarTrack addSubview:self.batteryBarFill];
+
+    // Luxury OS 2027 Live HV Power Bar (CHG Green <-> EV Cyan <-> PWR Red)
+    self.hvPowerTrack = [[UIView alloc] initWithFrame:CGRectMake(20, 91, 244, 6)];
+    self.hvPowerTrack.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+    self.hvPowerTrack.layer.cornerRadius = 3;
+    self.hvPowerTrack.clipsToBounds = YES;
+    [self addSubview:self.hvPowerTrack];
+
+    UIView *hvMid = [[UIView alloc] initWithFrame:CGRectMake(121, 0, 2, 6)];
+    hvMid.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.35];
+    [self.hvPowerTrack addSubview:hvMid];
+
+    self.hvPowerFill = [[UIView alloc] initWithFrame:CGRectMake(122, 0, 0, 6)];
+    self.hvPowerFill.backgroundColor = [UIColor colorWithRed:0.15 green:0.90 blue:1.0 alpha:1.0];
+    [self.hvPowerTrack addSubview:self.hvPowerFill];
+
+    self.hvPowerLabel = [[UILabel alloc] initWithFrame:CGRectMake(268, 86, 86, 14)];
+    self.hvPowerLabel.font = [UIFont boldSystemFontOfSize:10.0];
+    self.hvPowerLabel.textAlignment = NSTextAlignmentRight;
+    self.hvPowerLabel.textColor = [UIColor colorWithRed:0.20 green:0.90 blue:1.0 alpha:1.0];
+    self.hvPowerLabel.text = @"EV 0.0 kW";
+    [self addSubview:self.hvPowerLabel];
 
     // Thermals row
     self.thermalsRowLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, 142, 334, 22)];
@@ -5219,19 +5258,24 @@ static NSUInteger gTRDUpdateTicks=0;
     self.audioBars.hidden = YES;
     self.controls.hidden = YES;
 
-    // Right-Hand Drive (RHD) Ergonomic Right Dock (Width: 76, closest to Prius driver!)
+    // Right-Hand Drive (RHD) Ergonomic Floating Glass Dock (Luxury OS 2027)
     CGFloat dockW = 76.0;
     CGFloat dockX = w - dockW;
     self.carplayDock.hidden = NO;
-    self.carplayDock.frame = CGRectMake(dockX, 0, dockW, fullH);
-    self.carplayHomeBtn.frame = CGRectMake(13, 14, 50, 50);
+    self.carplayDock.frame = CGRectMake(dockX + 4, 10, dockW - 8, fullH - 20);
+    self.carplayDock.layer.cornerRadius = 22.0;
+    self.carplayDock.layer.borderWidth = 0.9;
+    self.carplayDock.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    self.carplayDock.backgroundColor = [UIColor colorWithRed:0.040 green:0.050 blue:0.080 alpha:0.92];
+    self.carplayDock.clipsToBounds = YES;
+    self.carplayHomeBtn.frame = CGRectMake(9, 12, 50, 50);
     for (int i = 0; i < self.carplayDockButtons.count; i++) {
       UIView *db = self.carplayDockButtons[i];
-      db.frame = CGRectMake(13, 76 + i * 58, 50, 50);
+      db.frame = CGRectMake(9, 72 + i * 56, 50, 50);
     }
-    self.carplayClock.frame = CGRectMake(4, fullH - 74, 68, 20);
-    self.carplayBattery.frame = CGRectMake(4, fullH - 52, 68, 18);
-    self.carplayWifi.frame = CGRectMake(6, fullH - 32, 64, 18);
+    self.carplayClock.frame = CGRectMake(0, fullH - 94, 68, 20);
+    self.carplayBattery.frame = CGRectMake(0, fullH - 72, 68, 18);
+    self.carplayWifi.frame = CGRectMake(2, fullH - 52, 64, 18);
 
     if (self.carplayGridMode) {
       self.mapContainer.hidden = YES;
@@ -7450,7 +7494,10 @@ static NSUInteger gTRDUpdateTicks=0;
    if(![self.carplayMediaWidget.titleLabel.text isEqualToString:cpTitle])self.carplayMediaWidget.titleLabel.text=cpTitle;
    if(![self.carplayMediaWidget.artistLabel.text isEqualToString:cpArtist])self.carplayMediaWidget.artistLabel.text=cpArtist;
    if(![self.carplayMediaWidget.sourceBadge.text isEqualToString:cpBadge])self.carplayMediaWidget.sourceBadge.text=cpBadge;
-   if(self.carplayMediaWidget.artworkView.image!=self.artwork.image)self.carplayMediaWidget.artworkView.image=self.artwork.image;
+   if(self.carplayMediaWidget.artworkView.image!=self.artwork.image){
+    self.carplayMediaWidget.artworkView.image=self.artwork.image;
+    self.carplayMediaWidget.backdropArtView.image=self.artwork.image;
+   }
    self.carplayMediaWidget.artPlaceholder.hidden=(self.artwork.image!=nil);
    self.carplayMediaWidget.progressBar.progress=self.trackProgress.progress;
    if(![self.carplayMediaWidget.timeCurLabel.text isEqualToString:self.trackTime.text])self.carplayMediaWidget.timeCurLabel.text=self.trackTime.text;
@@ -12747,6 +12794,30 @@ static CGFloat gTRDCacheSavedY = -1.0;
 }
 
 -(void)refreshCarPlayTelemetryWidget:(TRDOBDClient *)obd{
+ if(self.carplayTelemetryWidget && self.carplayTelemetryWidget.hvPowerTrack){
+  double hvKw = (obd.isConnected && obd.hvPackVoltage > 50.0) ? ((obd.hvPackVoltage * obd.hvPackCurrent) / 1000.0) : 0.0;
+  CGFloat halfW = 122.0;
+  CGFloat frac = (CGFloat)fmin(1.0, fabs(hvKw) / 25.0);
+  if(hvKw < -0.5){
+   CGFloat fw = MAX(6.0, halfW * frac);
+   self.carplayTelemetryWidget.hvPowerFill.frame = CGRectMake(halfW - fw, 0, fw, 6);
+   self.carplayTelemetryWidget.hvPowerFill.backgroundColor = [UIColor colorWithRed:0.18 green:0.92 blue:0.48 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.textColor = [UIColor colorWithRed:0.25 green:0.95 blue:0.55 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.text = [NSString stringWithFormat:@"CHG %.1f kW", fabs(hvKw)];
+  } else if(hvKw > 12.0){
+   CGFloat fw = MAX(6.0, halfW * frac);
+   self.carplayTelemetryWidget.hvPowerFill.frame = CGRectMake(halfW, 0, fw, 6);
+   self.carplayTelemetryWidget.hvPowerFill.backgroundColor = [UIColor colorWithRed:1.0 green:0.28 blue:0.32 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.textColor = [UIColor colorWithRed:1.0 green:0.42 blue:0.44 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.text = [NSString stringWithFormat:@"PWR %.1f kW", hvKw];
+  } else {
+   CGFloat fw = (hvKw > 0.3) ? MAX(6.0, halfW * frac) : 0.0;
+   self.carplayTelemetryWidget.hvPowerFill.frame = CGRectMake(halfW, 0, fw, 6);
+   self.carplayTelemetryWidget.hvPowerFill.backgroundColor = [UIColor colorWithRed:0.15 green:0.90 blue:1.0 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.textColor = [UIColor colorWithRed:0.20 green:0.90 blue:1.0 alpha:1.0];
+   self.carplayTelemetryWidget.hvPowerLabel.text = [NSString stringWithFormat:@"EV %.1f kW", MAX(0.0, hvKw)];
+  }
+ }
  if(!self.carplayTelemetryWidget || !self.carplayMode || self.carplayGridMode) return;
  if(self.carplayTelemetryWidget.batteryStatusLabel){
   NSString *batTxt = [NSString stringWithFormat:@"%.0f%% (EV READY)", obd.hybridBatterySOC];
