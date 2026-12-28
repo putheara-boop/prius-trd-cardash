@@ -369,81 +369,88 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         hdrLine.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
         [self.card addSubview:hdrLine];
 
-        // LEFT PANE (352pt): Floating Album Art + Title/Artist + Vector Heart + 3-Line Lyrics + Circular Transport
-        CGFloat leftW = 352.0;
-        self.leftArtShadow = [[UIView alloc] initWithFrame:CGRectMake(24 + (leftW - 220) * 0.5, 76, 220, 220)];
+        // LEFT PANE (520pt — HERO SING-ALONG LIVE LYRICS STAGE!)
+        CGFloat leftW = 520.0;
+        self.leftArtShadow = [[UIView alloc] initWithFrame:CGRectMake(26, 74, 108, 108)];
         self.leftArtShadow.backgroundColor = [UIColor clearColor];
         self.leftArtShadow.layer.shadowColor = self.glowColor.CGColor;
-        self.leftArtShadow.layer.shadowRadius = 22.0;
-        self.leftArtShadow.layer.shadowOpacity = 0.48;
-        self.leftArtShadow.layer.shadowOffset = CGSizeMake(0, 10);
+        self.leftArtShadow.layer.shadowRadius = 18.0;
+        self.leftArtShadow.layer.shadowOpacity = 0.50;
+        self.leftArtShadow.layer.shadowOffset = CGSizeMake(0, 6);
         [self.card addSubview:self.leftArtShadow];
 
         self.leftArt = [[UIImageView alloc] initWithFrame:self.leftArtShadow.bounds];
         self.leftArt.contentMode = UIViewContentModeScaleAspectFill;
         self.leftArt.clipsToBounds = YES;
-        self.leftArt.layer.cornerRadius = 18.0;
+        self.leftArt.layer.cornerRadius = 15.0;
         self.leftArt.layer.borderWidth = 1.0;
         self.leftArt.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
         self.leftArt.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
         [self.leftArtShadow addSubview:self.leftArt];
 
-        self.leftTitle = [[UILabel alloc] initWithFrame:CGRectMake(26, 308, leftW - 56, 25)];
-        self.leftTitle.font = [UIFont systemFontOfSize:18.5 weight:UIFontWeightHeavy];
+        self.leftTitle = [[UILabel alloc] initWithFrame:CGRectMake(148, 86, leftW - 178, 30)];
+        self.leftTitle.font = [UIFont systemFontOfSize:21.0 weight:UIFontWeightHeavy];
         self.leftTitle.textColor = [UIColor whiteColor];
         [self.card addSubview:self.leftTitle];
 
-        self.leftArtist = [[UILabel alloc] initWithFrame:CGRectMake(26, 334, leftW - 56, 20)];
-        self.leftArtist.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
-        self.leftArtist.textColor = [UIColor colorWithWhite:1.0 alpha:0.68];
+        self.leftArtist = [[UILabel alloc] initWithFrame:CGRectMake(148, 118, leftW - 178, 22)];
+        self.leftArtist.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
+        self.leftArtist.textColor = [UIColor colorWithWhite:1.0 alpha:0.70];
         [self.card addSubview:self.leftArtist];
 
         // Circular Ruby Vector Heart Button beside Title
         self.favBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        self.favBtn.frame = CGRectMake(26 + leftW - 44, 310, 40, 40);
-        self.favBtn.layer.cornerRadius = 20.0;
+        self.favBtn.frame = CGRectMake(26 + leftW - 44, 96, 42, 42);
+        self.favBtn.layer.cornerRadius = 21.0;
         self.favBtn.layer.borderWidth = 0.9;
         [self.favBtn addTarget:self action:@selector(favTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:self.favBtn];
 
-        // 3-Line Apple Music Live Lyrics Glass Panel (Vector Header)
-        UIView *lyBox = [[UIView alloc] initWithFrame:CGRectMake(26, 368, leftW, 134)];
-        lyBox.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-        lyBox.layer.cornerRadius = 16.0;
-        lyBox.layer.borderWidth = 0.8;
-        lyBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
+        // HUGE 3-Line Apple Music Sing-Along Live Lyrics Stage (520 x 320 pt!)
+        UIView *lyBox = [[UIView alloc] initWithFrame:CGRectMake(26, 196, leftW, ch - 294)];
+        lyBox.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
+        lyBox.layer.cornerRadius = 20.0;
+        lyBox.layer.borderWidth = 0.9;
+        lyBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
         [self.card addSubview:lyBox];
 
-        UIImageView *lyIc = [[UIImageView alloc] initWithFrame:CGRectMake(14, 9, 13, 13)];
-        lyIc.image = TRDDeckVectorIcon(8, 13.0, [UIColor colorWithWhite:1.0 alpha:0.50]);
+        CGFloat lyH = lyBox.bounds.size.height;
+        UIImageView *lyIc = [[UIImageView alloc] initWithFrame:CGRectMake(18, 14, 15, 15)];
+        lyIc.image = TRDDeckVectorIcon(8, 15.0, [UIColor colorWithWhite:1.0 alpha:0.55]);
         [lyBox addSubview:lyIc];
 
-        UILabel *lyHdr = [[UILabel alloc] initWithFrame:CGRectMake(32, 8, leftW - 44, 15)];
-        lyHdr.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold];
-        lyHdr.textColor = [UIColor colorWithWhite:1.0 alpha:0.50];
-        lyHdr.attributedText = [[NSAttributedString alloc] initWithString:@"LIVE LYRICS" attributes:@{NSKernAttributeName: @(1.5)}];
+        UILabel *lyHdr = [[UILabel alloc] initWithFrame:CGRectMake(38, 13, leftW - 56, 17)];
+        lyHdr.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
+        lyHdr.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+        lyHdr.attributedText = [[NSAttributedString alloc] initWithString:@"LIVE LYRICS  •  SING ALONG" attributes:@{NSKernAttributeName: @(1.6)}];
         [lyBox addSubview:lyHdr];
 
-        self.lyricPrev = [[UILabel alloc] initWithFrame:CGRectMake(14, 28, leftW - 28, 22)];
-        self.lyricPrev.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        self.lyricPrev.textColor = [UIColor colorWithWhite:1.0 alpha:0.36];
+        self.lyricPrev = [[UILabel alloc] initWithFrame:CGRectMake(20, 44, leftW - 40, 56)];
+        self.lyricPrev.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightSemibold];
+        self.lyricPrev.textColor = [UIColor colorWithWhite:1.0 alpha:0.40];
         self.lyricPrev.textAlignment = NSTextAlignmentCenter;
+        self.lyricPrev.numberOfLines = 2;
+        self.lyricPrev.adjustsFontSizeToFitWidth = YES;
+        self.lyricPrev.minimumScaleFactor = 0.78;
         [lyBox addSubview:self.lyricPrev];
 
-        self.lyricCur = [[UILabel alloc] initWithFrame:CGRectMake(12, 53, leftW - 24, 42)];
-        self.lyricCur.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
+        self.lyricCur = [[UILabel alloc] initWithFrame:CGRectMake(18, (lyH - 116) * 0.5 + 8, leftW - 36, 116)];
+        self.lyricCur.font = [UIFont systemFontOfSize:28.0 weight:UIFontWeightHeavy];
         self.lyricCur.textColor = [UIColor whiteColor];
         self.lyricCur.textAlignment = NSTextAlignmentCenter;
-        self.lyricCur.numberOfLines = 2;
+        self.lyricCur.numberOfLines = 3;
         self.lyricCur.adjustsFontSizeToFitWidth = YES;
-        self.lyricCur.minimumScaleFactor = 0.78;
+        self.lyricCur.minimumScaleFactor = 0.72;
         self.lyricCur.text = @"Playing via audioNINJA";
         [lyBox addSubview:self.lyricCur];
 
-        self.lyricNext = [[UILabel alloc] initWithFrame:CGRectMake(14, 100, leftW - 28, 22)];
-        self.lyricNext.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        self.lyricNext.textColor = [UIColor colorWithWhite:1.0 alpha:0.36];
+        self.lyricNext = [[UILabel alloc] initWithFrame:CGRectMake(20, lyH - 68, leftW - 40, 56)];
+        self.lyricNext.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightSemibold];
+        self.lyricNext.textColor = [UIColor colorWithWhite:1.0 alpha:0.40];
         self.lyricNext.textAlignment = NSTextAlignmentCenter;
+        self.lyricNext.numberOfLines = 2;
+        self.lyricNext.adjustsFontSizeToFitWidth = YES;
+        self.lyricNext.minimumScaleFactor = 0.78;
         [lyBox addSubview:self.lyricNext];
 
         // Circular Apple-Music Style Transport Row (Prev · Pure White Play Orb · Next)
@@ -542,8 +549,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.tableView = [[UITableView alloc] initWithFrame:CGRectMake(rx, listY, rw, rh) style:UITableViewStylePlain];
         self.tableView.backgroundColor = [UIColor clearColor];
         self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.06];
-        self.tableView.separatorInset = UIEdgeInsetsMake(0, 62, 0, 12);
-        self.tableView.rowHeight = 64.0;
+        self.tableView.separatorInset = UIEdgeInsetsMake(0, 52, 0, 10);
+        self.tableView.rowHeight = 54.0;
         self.tableView.dataSource = self;
         self.tableView.delegate = self;
         self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
@@ -836,53 +843,53 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         cell.backgroundColor = [UIColor clearColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
-        UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 4, tableView.bounds.size.width - 4, 56)];
+        UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 3, tableView.bounds.size.width - 4, 48)];
         hl.tag = 99100;
-        hl.layer.cornerRadius = 12.0;
+        hl.layer.cornerRadius = 11.0;
         hl.layer.borderWidth = 0.85;
         [cell.contentView addSubview:hl];
 
-        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(8, 18, 26, 28)];
+        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(6, 15, 22, 24)];
         num.tag = 99101;
-        num.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBold];
+        num.font = [UIFont monospacedDigitSystemFontOfSize:11.5 weight:UIFontWeightBold];
         num.textAlignment = NSTextAlignmentCenter;
         [cell.contentView addSubview:num];
 
-        UIImageView *eqIv = [[UIImageView alloc] initWithFrame:CGRectMake(12, 24, 16, 16)];
+        UIImageView *eqIv = [[UIImageView alloc] initWithFrame:CGRectMake(10, 20, 14, 14)];
         eqIv.tag = 99107;
         eqIv.hidden = YES;
         [cell.contentView addSubview:eqIv];
 
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(38, 10, 44, 44)];
+        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(32, 9, 36, 36)];
         iv.tag = 99102;
         iv.contentMode = UIViewContentModeScaleAspectFill;
         iv.clipsToBounds = YES;
-        iv.layer.cornerRadius = 9.0;
+        iv.layer.cornerRadius = 8.0;
         iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [cell.contentView addSubview:iv];
 
-        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(94, 11, tableView.bounds.size.width - 194, 22)];
+        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(76, 8, tableView.bounds.size.width - 156, 20)];
         tt.tag = 99103;
-        tt.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
+        tt.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
-        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(94, 35, tableView.bounds.size.width - 194, 18)];
+        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(76, 29, tableView.bounds.size.width - 156, 16)];
         ar.tag = 99104;
-        ar.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
-        ar.textColor = [UIColor colorWithWhite:1.0 alpha:0.58];
+        ar.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightMedium];
+        ar.textColor = [UIColor colorWithWhite:1.0 alpha:0.56];
         [cell.contentView addSubview:ar];
 
-        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 94, 20, 44, 24)];
+        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 78, 16, 38, 22)];
         du.tag = 99105;
-        du.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightSemibold];
-        du.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+        du.font = [UIFont monospacedDigitSystemFontOfSize:11.0 weight:UIFontWeightSemibold];
+        du.textColor = [UIColor colorWithWhite:1.0 alpha:0.52];
         du.textAlignment = NSTextAlignmentRight;
         [cell.contentView addSubview:du];
 
         UIButton *rowFav = [UIButton buttonWithType:UIButtonTypeCustom];
         rowFav.tag = 99106;
-        rowFav.frame = CGRectMake(tableView.bounds.size.width - 42, 14, 36, 36);
-        rowFav.layer.cornerRadius = 18.0;
+        rowFav.frame = CGRectMake(tableView.bounds.size.width - 36, 11, 32, 32);
+        rowFav.layer.cornerRadius = 16.0;
         [rowFav addTarget:self action:@selector(rowFavTapped:) forControlEvents:UIControlEventTouchUpInside];
         [cell.contentView addSubview:rowFav];
     }
