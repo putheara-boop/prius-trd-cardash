@@ -6373,17 +6373,17 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackScrubOverlay.frame = CGRectMake(artRight, consoleY + 39, textW, 20);
     [self.view bringSubviewToFront:self.trackScrubOverlay];
 
-    // Large, easy-to-tap QUEUE & ❤️ FAV buttons right in Drive Mode bottom console!
+    // Large, easy-to-tap QUEUE & ❤️ FAV buttons right next to transport controls in Drive Mode!
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(artRight, consoleY + 60, 68, 28);
-    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:11.5 weight:UIFontWeightBold];
+    self.trackTime.frame = CGRectMake(artRight, consoleY + 58, 126, 32);
+    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightHeavy];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
-    self.trackTime.minimumScaleFactor = 0.72;
+    self.trackTime.minimumScaleFactor = 0.78;
     self.trackTime.textColor = [UIColor colorWithRed:0.15 green:0.95 blue:1.0 alpha:1];
     self.trackTime.textAlignment = NSTextAlignmentLeft;
 
     self.queueBtn.hidden = NO;
-    self.queueBtn.frame = CGRectMake(artRight + 78, consoleY + 58, 96, 32);
+    self.queueBtn.frame = CGRectMake(artRight + 132, consoleY + 58, 92, 32);
     self.queueBtn.backgroundColor = [UIColor colorWithRed:0.08 green:0.12 blue:0.18 alpha:0.96];
     self.queueBtn.layer.cornerRadius = 9;
     self.queueBtn.layer.borderWidth = 1.0;
@@ -6396,7 +6396,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.favHeartBtn.hidden = NO;
-    self.favHeartBtn.frame = CGRectMake(artRight + 182, consoleY + 58, 78, 32);
+    self.favHeartBtn.frame = CGRectMake(artRight + 230, consoleY + 58, 86, 32);
     self.favHeartBtn.layer.cornerRadius = 9;
     self.favHeartBtn.layer.borderWidth = 1.0;
     self.favHeartBtn.layer.zPosition = 600;
