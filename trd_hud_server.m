@@ -301,6 +301,19 @@ static NSString *const kHUDHTML =
 "\n"
 "  <div class=\"card\">\n"
 "    <div class=\"card-hdr\">\n"
+"      <div class=\"card-title\">❤️ เพลงโปรด & คิวบนจอ iPad</div>\n"
+"      <span style=\"color:#00e5ff;cursor:pointer;font-size:11px;font-weight:700;\" onclick=\"loadDeckSync()\">🔄 รีเฟรช</span>\n"
+"    </div>\n"
+"    <div class=\"chips\" style=\"margin-bottom:8px;\">\n"
+"      <span class=\"chip\" id=\"deckTab_fav\" onclick=\"setDeckTab('fav')\" style=\"border-color:#ff5577;color:#fff;background:rgba(255,60,100,0.26);\">❤️ เพลงโปรด</span>\n"
+"      <span class=\"chip\" id=\"deckTab_queue\" onclick=\"setDeckTab('queue')\">🎵 คิวปัจจุบัน</span>\n"
+"      <span class=\"chip\" id=\"deckTab_recent\" onclick=\"setDeckTab('recent')\">🕘 เพิ่งฟัง</span>\n"
+"    </div>\n"
+"    <div id=\"deckSyncList\" style=\"max-height:240px;overflow-y:auto;\"><div class=\"hint\">กำลังโหลดรายการจาก iPad...</div></div>\n"
+"  </div>\n"
+"\n"
+"  <div class=\"card\">\n"
+"    <div class=\"card-hdr\">\n"
 "      <div class=\"card-title\">🚗 สถานะ PRIUS TRD & iPad สด</div>\n"
 "      <div style=\"font-size:11px;color:#22ff88;font-weight:800;\" id=\"gearMini\">GEAR P • iPad --%</div>\n"
 "    </div>\n"
@@ -969,6 +982,76 @@ static NSString *const kHUDHTML =
 "  document.getElementById('songInput').value = '';\n"
 "}\n"
 "renderSongQueue();\n"
+"var deckSyncData = { favorites:[], queue:[], recent:[], queueIndex:0 };\n"
+"var deckSyncTab = 'fav';\n"
+"function fmtSec(s){ s = Math.round(Number(s)||0); if(s<=0) return ''; var m = Math.floor(s/60), r = s%60; return m + ':' + (r<10?'0':'') + r; }\n"
+"function setDeckTab(t){\n"
+"  deckSyncTab = t;\n"
+"  ['fav','queue','recent'].forEach(function(k){\n"
+"    var el = document.getElementById('deckTab_' + k);\n"
+"    if(!el) return;\n"
+"    if(k === t){ el.style.borderColor = (k==='fav'?'#ff5577':'#00e5ff'); el.style.color='#fff'; el.style.background = (k==='fav'?'rgba(255,60,100,0.28)':'rgba(0,180,255,0.26)'); }\n"
+"    else { el.style.borderColor='rgba(255,255,255,0.18)'; el.style.color='#d8ecff'; el.style.background='rgba(255,255,255,0.07)'; }\n"
+"  });\n"
+"  renderDeckSync();\n"
+"}\n"
+"function loadDeckSync(){\n"
+"  var x = new XMLHttpRequest();\n"
+"  x.open('GET', '/api/deck?t=' + Date.now(), true);\n"
+"  x.onload = function(){\n"
+"    if(x.status === 200){\n"
+"      try { deckSyncData = JSON.parse(x.responseText) || deckSyncData; renderDeckSync(); } catch(e){}\n"
+"    }\n"
+"  };\n"
+"  x.send();\n"
+"}\n"
+"function jumpDeckIdx(idx, title){\n"
+"  var x = new XMLHttpRequest();\n"
+"  x.open('GET', '/api/deck?op=jump&idx=' + idx + '&t=' + Date.now(), true);\n"
+"  x.onload = function(){ showMediaToast('🎵 ข้ามไปเล่นเพลงที่ ' + (idx+1) + ': ' + title); setTimeout(loadDeckSync, 1200); };\n"
+"  x.send();\n"
+"}\n"
+"function playDeckTrack(title, artist){\n"
+"  var bad = (!artist || artist==='NOW PLAYING' || artist==='audioNINJA' || artist==='YouTube / audioNINJA');\n"
+"  var q = bad ? title : (title + ' ' + artist);\n"
+"  sendCmd('music_search', q, 1);\n"
+"  showMediaToast('❤️ กำลังเปิดบน iPad: ' + title);\n"
+"}\n"
+"function renderDeckSync(){\n"
+"  var box = document.getElementById('deckSyncList');\n"
+"  if(!box) return;\n"
+"  var arr = (deckSyncTab==='fav') ? (deckSyncData.favorites||[]) : ((deckSyncTab==='queue') ? (deckSyncData.queue||[]) : (deckSyncData.recent||[]));\n"
+"  if(!arr.length){\n"
+"    box.innerHTML = '<div class=\"hint\">' + (deckSyncTab==='fav'?'ยังไม่มีเพลงโปรด (กด ♡ SAVE บนหน้าจอ iPad ได้เลยครับ)':(deckSyncTab==='queue'?'ยังไม่มีคิวเพลงบน iPad':'ยังไม่มีประวัติเพลงที่เพิ่งฟัง')) + '</div>';\n"
+"    return;\n"
+"  }\n"
+"  box.innerHTML = '';\n"
+"  arr.slice(0, 20).forEach(function(it, i){\n"
+"    var isCur = (deckSyncTab==='queue' && i === deckSyncData.queueIndex);\n"
+"    var row = document.createElement('div');\n"
+"    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:5px;border-radius:10px;cursor:pointer;background:' + (isCur?'rgba(0,229,255,0.16)':'rgba(255,255,255,0.05)') + ';border:1px solid ' + (isCur?'rgba(0,229,255,0.55)':'rgba(255,255,255,0.09)') + ';';\n"
+"    var left = document.createElement('div');\n"
+"    left.style.cssText = 'flex:1;min-width:0;padding-right:8px;';\n"
+"    var tt = document.createElement('div');\n"
+"    tt.style.cssText = 'font-size:13px;font-weight:700;color:' + (isCur?'#00e5ff':'#fff') + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';\n"
+"    tt.textContent = (isCur ? '▶ ' : ((i+1) + '. ')) + (it.title || 'Unknown');\n"
+"    var ar = document.createElement('div');\n"
+"    ar.style.cssText = 'font-size:11px;color:#9db4cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';\n"
+"    var ds = fmtSec(it.duration);\n"
+"    ar.textContent = (it.artist || 'audioNINJA') + (ds ? (' • ' + ds) : '');\n"
+"    left.appendChild(tt); left.appendChild(ar);\n"
+"    var btn = document.createElement('span');\n"
+"    btn.style.cssText = 'font-size:11px;font-weight:800;padding:5px 9px;border-radius:8px;background:rgba(0,210,120,0.22);border:1px solid rgba(0,230,130,0.55);color:#fff;flex-shrink:0;';\n"
+"    btn.textContent = '▶ เล่น';\n"
+"    row.onclick = function(){\n"
+"      if(deckSyncTab === 'queue') jumpDeckIdx(i, it.title || '');\n"
+"      else playDeckTrack(it.title || '', it.artist || '');\n"
+"    };\n"
+"    row.appendChild(left); row.appendChild(btn);\n"
+"    box.appendChild(row);\n"
+"  });\n"
+"}\n"
+"setTimeout(loadDeckSync, 500);\n"
 "function togglePhoneGPS(){\n"
 "  var btn = document.getElementById('gpsBoostBtn');\n"
 "  if(gpsWatchId !== null){\n"
@@ -1637,6 +1720,43 @@ static void handleClientSocket(int clientFd) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
       bodyData = [performYTSuggestJSON(params[@"q"] ?: @"") dataUsingEncoding:NSUTF8StringEncoding];
+    } else if ([path isEqualToString:@"/api/deck"]) {
+      contentType = @"application/json; charset=utf-8";
+      NSDictionary *params = parseQueryParams(query);
+      NSString *op = params[@"op"] ?: @"";
+      if ([op isEqualToString:@"jump"] && params[@"idx"]) {
+        NSInteger idx = [params[@"idx"] integerValue];
+        [@{@"action":@"jump", @"index":@(idx), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
+        notify_post("com.codex.trd.ninja.cmd");
+        bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
+      } else {
+        NSArray *(^cleanTracks)(NSArray *) = ^NSArray *(NSArray *src) {
+          NSMutableArray *out = [NSMutableArray array];
+          if (![src isKindOfClass:[NSArray class]]) return out;
+          for (NSDictionary *d in src) {
+            if (![d isKindOfClass:[NSDictionary class]]) continue;
+            [out addObject:@{
+              @"title": [d[@"title"] isKindOfClass:[NSString class]] ? d[@"title"] : @"",
+              @"artist": [d[@"artist"] isKindOfClass:[NSString class]] ? d[@"artist"] : @"",
+              @"videoId": [d[@"videoId"] isKindOfClass:[NSString class]] ? d[@"videoId"] : @"",
+              @"duration": [d[@"duration"] isKindOfClass:[NSNumber class]] ? d[@"duration"] : @(0)
+            }];
+            if (out.count >= 25) break;
+          }
+          return out;
+        };
+        NSDictionary *qDict = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/last-queue.plist"];
+        NSArray *favArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-favorites.plist"];
+        NSArray *recArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-recent.plist"];
+        NSDictionary *respObj = @{
+          @"queue": cleanTracks(qDict[@"tracks"]),
+          @"queueIndex": [qDict[@"index"] isKindOfClass:[NSNumber class]] ? qDict[@"index"] : @(0),
+          @"favorites": cleanTracks(favArr),
+          @"recent": cleanTracks(recArr)
+        };
+        NSData *jd = [NSJSONSerialization dataWithJSONObject:respObj options:0 error:nil];
+        bodyData = jd ?: [@"{}" dataUsingEncoding:NSUTF8StringEncoding];
+      }
     } else if ([path isEqualToString:@"/api/queue"]) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
