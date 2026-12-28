@@ -64,6 +64,7 @@ static NSString *CurrentAddress(void){
 }
 @property (nonatomic, copy) NSString *cachedInternetSSID;
 @property (nonatomic, assign) BOOL appliedCameraStaticIP;
+@property (nonatomic, assign) NSUInteger disconnectedTicks;
 @property (nonatomic, copy) NSString *mode;
 @property (nonatomic, copy) NSString *target;
 @property (nonatomic, copy) NSString *cameraPrefix;
@@ -618,10 +619,24 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  BOOL currentIsCamera=([current localizedCaseInsensitiveContainsString:@"H109"]||[current localizedCaseInsensitiveContainsString:@"H108"]||[addr hasPrefix:camPrefix]);
  BOOL hasValidInternet=(current.length && !currentIsCamera && addr.length && ![addr hasPrefix:@"169.254."] && ![addr isEqual:@"0.0.0.0"]);
  if(hasValidInternet){
+  self.disconnectedTicks=0;
   if(!self.mode.length)self.mode=@"internet";
+  if(![self.cachedInternetSSID isEqualToString:current] && CopyCurrentNetwork && _device){
+   WiFiRef cur=CopyCurrentNetwork(_device);
+   if(cur){
+    if(_cachedInternetNetwork)CFRelease(_cachedInternetNetwork);
+    _cachedInternetNetwork=CFRetain(cur);
+    self.cachedInternetSSID=current;
+    CFRelease(cur);
+   }
+  }
   self.lastInternetSSID=current;
   return;
  }
+ // Give manual Wi-Fi switches 3 seconds before auto-hunting
+ self.disconnectedTicks++;
+ if(self.disconnectedTicks<3)return;
+ self.disconnectedTicks=0;
  // Active/driving in internet mode (or unattached while awake): auto-hunt hotspot so YouTube/audioNINJA stay online
  [self request:@"internet" force:YES];
 }}
