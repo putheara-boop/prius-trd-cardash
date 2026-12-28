@@ -179,15 +179,50 @@ typedef void (*NowPlayingReader)(dispatch_queue_t,void (^)(CFDictionaryRef));
 @property NSTimer *refreshTimer;
 @property NSString *state;
 @property float rms;
+@property (nonatomic, strong) UIColor *accentGlowColor;
+@property (nonatomic, assign) double animPhase;
+@property (nonatomic, assign) BOOL activePlayback;
 -(void)start;
 -(void)stop;
 @end
 @implementation AudioBars
 -(instancetype)init{if((self=[super init])){self.backgroundColor=[UIColor clearColor];self.userInteractionEnabled=NO;self.state=@"";self.multicolor=YES;}return self;}
--(void)start{}
--(void)stop{self.rms=0;self.state=@"";[self setNeedsDisplay];}
--(void)step{}
--(void)drawRect:(CGRect)rect{CGFloat w=self.bounds.size.width,h=self.bounds.size.height;if(w<=0||h<=0)return;CGFloat gap=3;CGFloat bw=MAX(0,(w-gap*17)/18);static const float kStaticPattern[18]={0.25,0.40,0.55,0.70,0.85,0.60,0.45,0.80,0.95,0.80,0.55,0.40,0.65,0.80,0.45,0.35,0.25,0.20};for(int i=0;i<18;i++){CGFloat bh=2+kStaticPattern[i]*MAX(0,h-4);UIColor *tint=self.multicolor?[UIColor colorWithHue:.52+.45*i/17.0 saturation:.82 brightness:1 alpha:.35]:[UIColor colorWithWhite:.22 alpha:1];[tint setFill];UIRectFill(CGRectMake(i*(bw+gap),h-bh,bw,bh));}}
+-(void)start{
+ if(self.refreshTimer && [self.refreshTimer isValid]) return;
+ self.refreshTimer=[NSTimer scheduledTimerWithTimeInterval:0.09 target:self selector:@selector(step) userInfo:nil repeats:YES];
+}
+-(void)stop{
+ [self.refreshTimer invalidate];self.refreshTimer=nil;self.rms=0;self.state=@"";[self setNeedsDisplay];
+}
+-(void)step{
+ if(self.hidden || !self.window) return;
+ self.animPhase += self.activePlayback ? 0.34 : 0.06;
+ [self setNeedsDisplay];
+}
+-(void)drawRect:(CGRect)rect{
+ CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
+ if(w<=0||h<=0)return;
+ CGContextRef c=UIGraphicsGetCurrentContext();
+ CGFloat gap=2.5;
+ int bars=18;
+ CGFloat bw=MAX(2.0,(w-gap*(bars-1))/bars);
+ UIColor *base=self.accentGlowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
+ CGFloat h0=0.52,s0=0.85,b0=1.0,a0=1.0;
+ [base getHue:&h0 saturation:&s0 brightness:&b0 alpha:&a0];
+ double ph=self.animPhase;
+ for(int i=0;i<bars;i++){
+  double norm=(double)i/(double)(bars-1);
+  double centerWeight=1.0 - fabs(norm - 0.5)*1.15;
+  double wave=self.activePlayback ? (0.28 + 0.72*fabs(sin(ph + i*0.62)*cos(ph*0.53 - i*0.37))*MAX(0.35,centerWeight)) : (0.14 + 0.10*fabs(sin(ph + i*0.4)));
+  CGFloat bh=MAX(3.0, (CGFloat)(wave*(h-2.0)));
+  CGFloat hue=fmod(h0 + (norm-0.5)*0.14 + 1.0, 1.0);
+  UIColor *tint=[UIColor colorWithHue:hue saturation:MIN(1.0,s0+0.08) brightness:MIN(1.0,b0+0.05) alpha:(self.activePlayback ? 0.92 : 0.38)];
+  CGRect barR=CGRectMake(i*(bw+gap), h-bh, bw, bh);
+  UIBezierPath *bp=[UIBezierPath bezierPathWithRoundedRect:barR cornerRadius:bw*0.48];
+  CGContextSetFillColorWithColor(c, tint.CGColor);
+  [bp fill];
+ }
+}
 @end
 @interface PriusWheel:UIView
 @property(nonatomic) CGFloat angle;
@@ -3532,6 +3567,15 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property (nonatomic, strong) UIView *trackHudBanner;
 @property (nonatomic, copy) NSString *lastHudBannerSong;
 @property (nonatomic, assign) NSUInteger hudBannerGen;
+@property (nonatomic, strong) UIButton *lyricsBtn;
+@property (nonatomic, strong) UILabel *lyricsLabel;
+@property (nonatomic, assign) BOOL liveLyricsEnabled;
+@property (nonatomic, copy) NSString *lyricsTrackKey;
+@property (nonatomic, strong) NSArray<NSDictionary *> *syncedLyricsLines;
+@property (nonatomic, assign) NSUInteger lyricsFetchGen;
+-(void)toggleLiveLyrics;
+-(void)fetchLiveLyricsForTitle:(NSString *)title artist:(NSString *)artist;
+-(void)updateLiveLyricAtTime:(double)elapsed;
 -(void)openUpNextQueue;
 -(void)handleTrackScrub:(UIGestureRecognizer *)g;
 -(void)applyMusicAmbientGlow:(UIColor *)glow animated:(BOOL)animated;
@@ -4771,6 +4815,10 @@ static NSInteger gTRDLightShowStage = 0;
  self.trackTime=[self label:10 color:[UIColor colorWithWhite:.65 alpha:1]];self.trackTime.textAlignment=NSTextAlignmentRight;self.trackTime.adjustsFontSizeToFitWidth=YES;self.trackTime.text=@"--:-- / --:--";self.trackProgress=[[UIProgressView alloc]initWithProgressViewStyle:UIProgressViewStyleDefault];self.trackProgress.progressTintColor=blue;self.trackProgress.trackTintColor=[UIColor colorWithWhite:.18 alpha:1];self.trackProgress.userInteractionEnabled=NO;[self.view addSubview:self.trackProgress];
  self.trackScrubOverlay=[[UIView alloc]initWithFrame:CGRectZero];self.trackScrubOverlay.backgroundColor=[UIColor clearColor];self.trackScrubOverlay.userInteractionEnabled=YES;[self.trackScrubOverlay addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(handleTrackScrub:)]];[self.trackScrubOverlay addGestureRecognizer:[[UIPanGestureRecognizer alloc]initWithTarget:self action:@selector(handleTrackScrub:)]];[self.view addSubview:self.trackScrubOverlay];
  self.queueBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.queueBtn.hidden=YES;[self.queueBtn setTitle:@"☰ QUEUE" forState:UIControlStateNormal];[self.queueBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];self.queueBtn.titleLabel.font=[UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];[self.queueBtn addTarget:self action:@selector(openUpNextQueue) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.queueBtn];
+ NSUserDefaults *lyUd=[NSUserDefaults standardUserDefaults];
+ self.liveLyricsEnabled=([lyUd objectForKey:@"TRDLiveLyricsEnabled"] ? [lyUd boolForKey:@"TRDLiveLyricsEnabled"] : YES);
+ self.lyricsBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.lyricsBtn.hidden=YES;[self.lyricsBtn setTitle:@"🎤 LYRICS" forState:UIControlStateNormal];self.lyricsBtn.titleLabel.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];[self.lyricsBtn addTarget:self action:@selector(toggleLiveLyrics) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.lyricsBtn];
+ self.lyricsLabel=[[UILabel alloc]initWithFrame:CGRectZero];self.lyricsLabel.hidden=YES;self.lyricsLabel.font=[UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];self.lyricsLabel.textColor=[UIColor colorWithWhite:0.96 alpha:0.96];self.lyricsLabel.textAlignment=NSTextAlignmentLeft;self.lyricsLabel.lineBreakMode=NSLineBreakByTruncatingTail;self.lyricsLabel.userInteractionEnabled=NO;[self.view addSubview:self.lyricsLabel];
  self.artist=[self label:12 color:[UIColor lightGrayColor]];self.artist.adjustsFontSizeToFitWidth=YES;
  self.carStatus=[self label:13 color:[UIColor lightGrayColor]];self.carStatus.textAlignment=NSTextAlignmentCenter;self.carStatus.text=@"CAR DISCONNECTED";self.carStatus.font=[UIFont boldSystemFontOfSize:13];self.carStatus.userInteractionEnabled=YES;[self.carStatus addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(carStatusTapped)]];
  TRDMarqueeLabel *mqSong=[[TRDMarqueeLabel alloc]initWithFrame:CGRectZero];mqSong.font=[UIFont boldSystemFontOfSize:18];mqSong.textColor=[UIColor colorWithRed:1 green:.78 blue:.42 alpha:1];mqSong.textAlignment=NSTextAlignmentLeft;mqSong.backgroundColor=[UIColor clearColor];mqSong.userInteractionEnabled=YES;[mqSong addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(openUpNextQueue)]];self.song=mqSong;[self.view addSubview:self.song];
@@ -5060,7 +5108,7 @@ static NSUInteger gTRDUpdateTicks=0;
   self.miniPlayer.hidden = YES;
   self.trackProgress.hidden = hide;
   self.trackScrubOverlay.hidden = hide;
-  if(hide) self.queueBtn.hidden = YES;
+  if(hide){ self.queueBtn.hidden = YES; self.lyricsBtn.hidden = YES; self.lyricsLabel.hidden = YES; self.audioBars.hidden = YES; }
   self.trackTime.hidden = hide;
   self.driveEQ.hidden = hide;
   self.searchMusicBtn.hidden = hide;
@@ -5155,6 +5203,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackProgress.hidden = YES;
     self.trackScrubOverlay.hidden = YES;
     self.queueBtn.hidden = YES;
+    self.lyricsBtn.hidden = YES;
+    self.lyricsLabel.hidden = YES;
+    self.audioBars.hidden = YES;
     self.controls.hidden = YES;
 
     // Right-Hand Drive (RHD) Ergonomic Right Dock (Width: 76, closest to Prius driver!)
@@ -5328,6 +5379,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackProgress.hidden = YES;
     self.trackScrubOverlay.hidden = YES;
     self.queueBtn.hidden = YES;
+    self.lyricsBtn.hidden = YES;
+    self.lyricsLabel.hidden = YES;
+    self.audioBars.hidden = YES;
     self.controls.hidden = YES;
     self.navigation.hidden = NO;
 
@@ -6255,6 +6309,21 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackScrubOverlay.frame = CGRectMake(artRight, consoleY + 46, textW, 24);
     [self.view bringSubviewToFront:self.trackScrubOverlay];
     self.queueBtn.hidden = YES;
+    self.lyricsBtn.hidden = YES;
+    self.audioBars.hidden = NO;
+    self.audioBars.frame = CGRectMake(32, consoleY + consoleH - 28, consoleH - 32, 14);
+    [self.view bringSubviewToFront:self.audioBars];
+    BOOL showDrvLyric = (self.liveLyricsEnabled && self.lyricsLabel.text.length > 0);
+    self.lyricsLabel.hidden = !showDrvLyric;
+    self.lyricsLabel.frame = CGRectMake(24, consoleY - 30, w - 48, 24);
+    self.lyricsLabel.textAlignment = NSTextAlignmentCenter;
+    self.lyricsLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
+    self.lyricsLabel.backgroundColor = [UIColor colorWithRed:0.05 green:0.07 blue:0.11 alpha:0.86];
+    self.lyricsLabel.layer.cornerRadius = 11;
+    self.lyricsLabel.layer.masksToBounds = YES;
+    self.lyricsLabel.layer.borderWidth = 0.85;
+    self.lyricsLabel.layer.borderColor = [(self.musicGlowColor ?: TRDAccent()) colorWithAlphaComponent:0.55].CGColor;
+    [self.view bringSubviewToFront:self.lyricsLabel];
 
     self.trackTime.hidden = NO;
     self.trackTime.frame = CGRectMake(artRight, consoleY + 65, textW, 21);
@@ -6849,8 +6918,31 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackScrubOverlay.frame = CGRectMake(centerX + 178, mTop + 121, centerW - 196, 28);
     [self.view bringSubviewToFront:self.trackScrubOverlay];
 
+    self.audioBars.hidden = NO;
+    self.audioBars.frame = CGRectMake(centerX + 24, mTop + 138, 134, 20);
+    [self.view bringSubviewToFront:self.audioBars];
+
+    self.lyricsBtn.hidden = NO;
+    self.lyricsBtn.frame = CGRectMake(centerX + 178, mTop + 143, 76, 22);
+    self.lyricsBtn.layer.cornerRadius = 7;
+    self.lyricsBtn.layer.borderWidth = 0.85;
+    UIColor *lyAcc = self.musicGlowColor ?: accent;
+    self.lyricsBtn.backgroundColor = self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.24] : innerGlassBg;
+    self.lyricsBtn.layer.borderColor = (self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.75] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
+    [self.lyricsBtn setTitleColor:(self.liveLyricsEnabled ? [UIColor whiteColor] : [UIColor colorWithWhite:0.65 alpha:1.0]) forState:UIControlStateNormal];
+    [self.view bringSubviewToFront:self.lyricsBtn];
+
+    self.lyricsLabel.hidden = !(self.liveLyricsEnabled && self.lyricsLabel.text.length > 0);
+    self.lyricsLabel.frame = CGRectMake(centerX + 178, mTop + 111, centerW - 196, 19);
+    self.lyricsLabel.textAlignment = NSTextAlignmentLeft;
+    self.lyricsLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    self.lyricsLabel.backgroundColor = [UIColor clearColor];
+    self.lyricsLabel.layer.borderWidth = 0.0;
+    self.lyricsLabel.textColor = [lyAcc colorWithAlphaComponent:0.98];
+    [self.view bringSubviewToFront:self.lyricsLabel];
+
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(centerX + 178, mTop + 144, centerW - 196, 22);
+    self.trackTime.frame = CGRectMake(centerX + 258, mTop + 144, centerW - 276, 22);
     self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
     self.trackTime.minimumScaleFactor = 0.80;
@@ -7776,6 +7868,12 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   UILabel *mHead = (UILabel *)[self.nowPanel viewWithTag:750];
   if(mHead) mHead.textColor = target;
   if(self.queueBtn) self.queueBtn.layer.borderColor = [target colorWithAlphaComponent:0.50].CGColor;
+  if(self.audioBars){ self.audioBars.accentGlowColor = target; [self.audioBars setNeedsDisplay]; }
+  if(self.lyricsBtn && self.liveLyricsEnabled){
+   self.lyricsBtn.backgroundColor = [target colorWithAlphaComponent:0.24];
+   self.lyricsBtn.layer.borderColor = [target colorWithAlphaComponent:0.75].CGColor;
+  }
+  if(self.lyricsLabel && !self.driveMode) self.lyricsLabel.textColor = [target colorWithAlphaComponent:0.98];
  };
  [CATransaction begin];
  [CATransaction setAnimationDuration:animated ? 0.55 : 0.0];
@@ -7914,6 +8012,113 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   }];
  });
 }
+-(void)toggleLiveLyrics{
+ self.liveLyricsEnabled = !self.liveLyricsEnabled;
+ NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+ [ud setBool:self.liveLyricsEnabled forKey:@"TRDLiveLyricsEnabled"];
+ [ud synchronize];
+ if(self.liveLyricsEnabled){
+  [self showVoiceToast:@"🎤 เปิดเนื้อเพลงอัตโนมัติ (Live Lyrics)" color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.0];
+  if(self.song.text.length && ![self.song.text isEqualToString:@"Choose your music"]){
+   self.lyricsTrackKey = nil;
+   [self fetchLiveLyricsForTitle:self.song.text artist:self.artist.text];
+  }
+ } else {
+  self.lyricsLabel.hidden = YES;
+  [self showVoiceToast:@"🎤 ปิดเนื้อเพลงแล้ว" color:[UIColor colorWithWhite:0.7 alpha:1.0] autoHide:1.8];
+ }
+ [self.view setNeedsLayout];
+}
+-(void)fetchLiveLyricsForTitle:(NSString *)title artist:(NSString *)artist{
+ if(!self.liveLyricsEnabled || !title.length || [title isEqualToString:@"Choose your music"]) return;
+ NSString *key = [NSString stringWithFormat:@"%@|%@", title, artist ?: @""];
+ if([key isEqualToString:self.lyricsTrackKey]) return;
+ self.lyricsTrackKey = key;
+ self.syncedLyricsLines = nil;
+ self.lyricsLabel.text = @"";
+ self.lyricsLabel.hidden = YES;
+ self.lyricsFetchGen++;
+ NSUInteger myGen = self.lyricsFetchGen;
+
+ // Strip YouTube MV/Audio noise tags so LRCLIB matches accurately
+ NSString *clean = title;
+ NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"([\\[\\(【][^\\]\\)】]*[\\]\\)】]|\\|.*$)" options:0 error:nil];
+ if(re) clean = [re stringByReplacingMatchesInString:clean options:0 range:NSMakeRange(0, clean.length) withTemplate:@" "];
+ clean = [clean stringByReplacingOccurrencesOfString:@"Official MV" withString:@"" options:NSCaseInsensitiveSearch range:NSMakeRange(0, clean.length)];
+ clean = [clean stringByReplacingOccurrencesOfString:@"Official Audio" withString:@"" options:NSCaseInsensitiveSearch range:NSMakeRange(0, clean.length)];
+ clean = [clean stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+ if(!clean.length) return;
+
+ NSString *enc = [clean stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+ NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"https://lrclib.net/api/search?q=%@", enc ?: @""]];
+ if(!url) return;
+ NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:6.0];
+ [req setValue:@"PriusTRDCarDash/2.0" forHTTPHeaderField:@"User-Agent"];
+ __weak typeof(self) weakSelf = self;
+ [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
+  if(err || !data.length) return;
+  id arr = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+  if(![arr isKindOfClass:[NSArray class]] || [(NSArray *)arr count] == 0) return;
+  NSString *synced = nil;
+  for(NSDictionary *item in (NSArray *)arr){
+   if([item isKindOfClass:[NSDictionary class]] && [item[@"syncedLyrics"] isKindOfClass:[NSString class]] && [item[@"syncedLyrics"] length] > 20){
+    synced = item[@"syncedLyrics"];
+    break;
+   }
+  }
+  if(!synced.length) return;
+  NSMutableArray *parsed = [NSMutableArray array];
+  NSRegularExpression *lrcRe = [NSRegularExpression regularExpressionWithPattern:@"\\[(\\d+):(\\d+(?:\\.\\d+)?)\\]\\s*(.*)" options:0 error:nil];
+  for(NSString *line in [synced componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]){
+   NSTextCheckingResult *m = [lrcRe firstMatchInString:line options:0 range:NSMakeRange(0, line.length)];
+   if(m && m.numberOfRanges >= 4){
+    double mins = [[line substringWithRange:[m rangeAtIndex:1]] doubleValue];
+    double secs = [[line substringWithRange:[m rangeAtIndex:2]] doubleValue];
+    NSString *txt = [[line substringWithRange:[m rangeAtIndex:3]] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if(txt.length > 0){
+     [parsed addObject:@{@"t":@(mins * 60.0 + secs), @"text":txt}];
+    }
+   }
+  }
+  if(!parsed.count) return;
+  [parsed sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b){
+   return [a[@"t"] compare:b[@"t"]];
+  }];
+  dispatch_async(dispatch_get_main_queue(), ^{
+   if(!weakSelf || weakSelf.lyricsFetchGen != myGen) return;
+   weakSelf.syncedLyricsLines = parsed;
+   [weakSelf refreshTrackProgress];
+  });
+ }] resume];
+}
+-(void)updateLiveLyricAtTime:(double)elapsed{
+ if(!self.liveLyricsEnabled || !self.syncedLyricsLines.count || self.mapMode || self.tripMode || self.carplayMode || self.focused){
+  if(!self.lyricsLabel.hidden) self.lyricsLabel.hidden = YES;
+  return;
+ }
+ double t = elapsed + 0.35;
+ NSString *active = nil;
+ for(NSDictionary *item in self.syncedLyricsLines){
+  if([item[@"t"] doubleValue] <= t) active = item[@"text"];
+  else break;
+ }
+ if(!active.length){
+  self.lyricsLabel.hidden = YES;
+  return;
+ }
+ NSString *display = [NSString stringWithFormat:@"♪ %@", active];
+ if(![self.lyricsLabel.text isEqualToString:display]){
+  CATransition *tr = [CATransition animation];
+  tr.type = kCATransitionFade;
+  tr.duration = 0.24;
+  [self.lyricsLabel.layer addAnimation:tr forKey:@"lyricFade"];
+  self.lyricsLabel.text = display;
+ }
+ if(self.lyricsLabel.hidden){
+  self.lyricsLabel.hidden = NO;
+  [self.view setNeedsLayout];
+ }
+}
 -(void)applyNowPlaying:(NSDictionary *)info{
  if(info&&![info isKindOfClass:[NSDictionary class]])info=nil;
  id elapsed=info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"],duration=info[@"kMRMediaRemoteNowPlayingInfoDuration"],rate=info[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"],stamp=info[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
@@ -7988,6 +8193,12 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
    [self showFloatingTrackBanner:newSong artist:newArtist artwork:self.artwork.image badge:badgeText];
   }
  }
+ if(title.length && ![title isEqualToString:@"Choose your music"]){
+  [self fetchLiveLyricsForTitle:title artist:artist];
+ }
+ if(self.audioBars){
+  self.audioBars.activePlayback = (self.mediaRate > 0.05 || (self.radioPlayer && self.radioPlayer.rate > 0.05));
+ }
  self.artPlaceholder.hidden=self.focused||self.artwork.image!=nil;
 }
 -(void)releaseArtwork{self.artwork.image=nil;self.artworkData=nil;self.artworkLen=0;self.artworkSig=0;self.artPlaceholder.hidden=self.focused;}
@@ -8049,6 +8260,10 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   self.trackTime.text=newTime;
  }
  self.trackProgress.progress=self.mediaDuration>0?MAX(0,MIN(1,elapsed/self.mediaDuration)):0;
+ [self updateLiveLyricAtTime:elapsed];
+ if(self.audioBars){
+  self.audioBars.activePlayback = (self.mediaRate > 0.05);
+ }
 }
 -(void)applyEQPreset:(NSString *)presetName{
  if(!presetName.length)return;
@@ -11493,7 +11708,16 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   if(pMRCmd) pMRCmd(5, nil);
   return;
  }
- // 9. Music play or Song/Artist search on YouTube
+ // 8.5 Voice shortcuts for Live Lyrics & Up Next Queue
+ if([t containsString:@"เนื้อเพลง"] || [t containsString:@"lyrics"]){
+  [self toggleLiveLyrics];
+  return;
+ }
+ if([t containsString:@"คิวเพลง"] || [t containsString:@"up next"]){
+  [self openUpNextQueue];
+  return;
+ }
+ // 9. Music play or Song/Artist search on YouTube (with Voice Mood DJ!)
  NSString *q = raw;
  NSArray *fillers = @[@"เปิดเพลง",@"เล่นเพลง",@"ขอเพลง",@"ค้นหาเพลง",@"หาเพลง",@"เปิดยูทูบ",@"ในยูทูบ",@"ยูทูบ",@"youtube",@"ในคาร์แดช",@"คาร์แดช",@"ให้หน่อย",@"หน่อย",@"ครับ",@"ค่ะ",@"เปิด",@"เล่น"];
  for(NSString *f in fillers){
@@ -11507,8 +11731,25 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
  }
  if(q.length > 0){
   NSString *searchQ = q;
+  NSString *djLabel = nil;
+  NSString *ql = [q lowercaseString];
+  if([ql containsString:@"กลางคืน"] || [ql containsString:@"night drive"]){
+   searchQ = @"เพลงขับรถกลางคืน ฟังสบาย"; djLabel = @"🌙 Night Drive Mix";
+  } else if([ql containsString:@"ชิล"] || [ql containsString:@"ฟังสบาย"] || [ql containsString:@"chill"] || [ql containsString:@"relax"] || [ql containsString:@"lofi"]){
+   searchQ = @"เพลงไทย ฟังสบาย ชิลๆ"; djLabel = @"☕ Chill & Relax Mix";
+  } else if([ql containsString:@"ยุค 90"] || [ql containsString:@"90s"] || [ql containsString:@"เก้าศูนย์"]){
+   searchQ = @"เพลงฮิต ยุค 90"; djLabel = @"🎸 90s Hits Mix";
+  } else if([ql containsString:@"ร็อก"] || [ql containsString:@"rock"] || [ql containsString:@"มันส์"] || [ql containsString:@"แก้ง่วง"]){
+   searchQ = @"เพลงร็อกไทย มันส์ๆ แก้ง่วง"; djLabel = @"🔥 High-Energy Rock Mix";
+  } else if([ql containsString:@"เศร้า"] || [ql containsString:@"อกหัก"] || [ql containsString:@"sad"]){
+   searchQ = @"เพลงเศร้า ซึ้งๆ ฮิต"; djLabel = @"🌧️ Acoustic & Sad Mix";
+  } else if([ql containsString:@"สากล"] || [ql containsString:@"english"] || [ql containsString:@"inter"]){
+   searchQ = @"best english driving songs hits"; djLabel = @"🌍 International Driving Hits";
+  } else if([ql containsString:@"แจ๊ส"] || [ql containsString:@"jazz"] || [ql containsString:@"คาเฟ่"] || [ql containsString:@"cafe"]){
+   searchQ = @"smooth jazz cafe driving music"; djLabel = @"🎷 Smooth Jazz Cafe";
+  }
   [[TRDOBDClient sharedClient] obdLog:@"VOICE song search -> '%@' (raw='%@')", searchQ, raw];
-  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังค้นหาและเล่น: %@", q] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
+  [self showVoiceToast:(djLabel ? [NSString stringWithFormat:@"🎧 Voice DJ: %@", djLabel] : [NSString stringWithFormat:@"🎵 กำลังค้นหาและเล่น: %@", q]) color:[UIColor colorWithRed:0.25 green:0.98 blue:0.55 alpha:1.0] autoHide:3.5];
   NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
   NSDate *reqAt = [NSDate date];
   [@{@"query":searchQ, @"pending":@YES, @"at":reqAt} writeToFile:vsPath atomically:YES];
