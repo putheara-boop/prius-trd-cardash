@@ -354,7 +354,11 @@
     self.kpiSubs[2].text = (live && obd.hvIntakeTempC > 0.5) ? [NSString stringWithFormat:@"Intake %.1f°C", obd.hvIntakeTempC] : @"HV Thermal";
 
     self.kpiValues[3].text = (live && obd.inverterTempC > 0.5) ? [NSString stringWithFormat:@"%.0f°C", obd.inverterTempC] : @"--°C";
-    self.kpiSubs[3].text = (live && obd.coolantTempC > 0.5) ? [NSString stringWithFormat:@"Engine %.0f°C", obd.coolantTempC] : @"Inverter / ECT";
+    if (live && obd.hasLiveFuelTrim) {
+        self.kpiSubs[3].text = [NSString stringWithFormat:@"ECT %.0f°C • LTFT %+.1f%%", obd.coolantTempC, obd.longTermFuelTrimPct];
+    } else {
+        self.kpiSubs[3].text = (live && obd.coolantTempC > 0.5) ? [NSString stringWithFormat:@"Engine %.0f°C", obd.coolantTempC] : @"Inverter / ECT";
+    }
 
     self.kpiValues[4].text = (live && obd.auxBatteryVoltage > 5.0) ? [NSString stringWithFormat:@"%.2f V", obd.auxBatteryVoltage] : @"--.- V";
     self.kpiSubs[4].text = (live && obd.auxBatteryVoltage >= 13.4) ? @"DC-DC CHARGING" : @"12V Aux System";

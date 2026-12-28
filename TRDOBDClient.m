@@ -50,6 +50,10 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 @property (nonatomic, assign) CGFloat coolantTempC;
 @property (nonatomic, assign) CGFloat hybridBatterySOC;
 @property (nonatomic, assign) CGFloat inverterTempC;
+@property (nonatomic, assign) CGFloat shortTermFuelTrimPct;
+@property (nonatomic, assign) CGFloat longTermFuelTrimPct;
+@property (nonatomic, assign) BOOL hasLiveFuelTrim;
+@property (nonatomic, assign) BOOL passengerSeatbeltBeepOff;
 @property (nonatomic, assign) CGFloat auxBatteryVoltage;
 @property (nonatomic, assign) CGFloat currentSpeedKmh;
 @property (nonatomic, assign) CGFloat hvPackVoltage;
@@ -1520,6 +1524,8 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
             @{@"hdr": @"7C0", @"cmd": @"2112"}, // Meter Cluster Indicators
             @{@"hdr": @"7C4", @"cmd": @"2121"}, // A/C Cabin Room Temp Sensor
             @{@"hdr": @"7C4", @"cmd": @"2122"}, // Exterior Ambient Temp Sensor
+            @{@"hdr": @"7DF", @"cmd": @"0106"}, // Short Term Fuel Trim (EGR/Injector health)
+            @{@"hdr": @"7DF", @"cmd": @"0107"}, // Long Term Fuel Trim (EGR/Injector health)
             @{@"hdr": @"7E2", @"cmd": @"2141"}, // Shift Sensor Voltages / Fallback
         ];
     });
@@ -2029,6 +2035,17 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
         return;
     }
 
+    // 0106 / 0107: Short & Long Term Fuel Trim % -> (A - 128) * 100 / 128
+    if ((b = [self bytesFromHex:hex afterPrefix:@"4106" minBytes:1])) {
+        self.shortTermFuelTrimPct = (CGFloat)((([b[0] unsignedIntValue] - 128.0) * 100.0) / 128.0);
+        return;
+    }
+    if ((b = [self bytesFromHex:hex afterPrefix:@"4107" minBytes:1])) {
+        self.longTermFuelTrimPct = (CGFloat)((([b[0] unsignedIntValue] - 128.0) * 100.0) / 128.0);
+        self.hasLiveFuelTrim = YES;
+        return;
+    }
+
     // 0142: Control Module 12V Voltage -> (A*256 + B)/1000
     if ((b = [self bytesFromHex:hex afterPrefix:@"4142" minBytes:2])) {
         self.auxBatteryVoltage = (CGFloat)((([b[0] unsignedIntValue] * 256.0) + [b[1] unsignedIntValue]) / 1000.0);
@@ -2501,6 +2518,18 @@ static NSString * const kTRDOBDPreviousDebugLogPath = @"/var/mobile/codex-car/ob
 - (BOOL)queryPriusReverseBeepMode {
     if (!self.isConnected || !self.obdInitialized) return NO;
     [self.pendingBodyCommands addObjectsFromArray:@[@"ATSH 7C0", @"21AC", @"ATSH 7DF"]];
+    return YES;
+}
+
+- (BOOL)setPriusPassengerSeatbeltBeepOff:(BOOL)mutePassenger {
+    self.passengerSeatbeltBeepOff = mutePassenger;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    [ud setBool:mutePassenger forKey:@"TRDPassengerBeltBeepOff"];
+    [ud synchronize];
+    if (!self.isConnected || !self.obdInitialized) return NO;
+    // Prius ZVW30 7C0 3BA7: 40 = Driver ON / Passenger OFF, C0 = Both ON (Factory)
+    NSString *cmd = mutePassenger ? @"3BA740" : @"3BA7C0";
+    [self.pendingBodyCommands addObjectsFromArray:@[@"ATSH 7C0", cmd, @"ATSH 7DF"]];
     return YES;
 }
 

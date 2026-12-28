@@ -92,6 +92,11 @@ extern NSString * const TRDOBDGearChangedNotification;
 @property (nonatomic, assign, readonly) CGFloat regenBrakingPowerKW;
 
 // Smart HV Cooling Fan, DTC Scanner & Reverse Beep Customizer (Prius ZVW30)
+@property (nonatomic, assign, readonly) CGFloat shortTermFuelTrimPct;   // 0106 STFT % (EGR/Injector health)
+@property (nonatomic, assign, readonly) CGFloat longTermFuelTrimPct;    // 0107 LTFT % (EGR/Injector health)
+@property (nonatomic, assign, readonly) BOOL hasLiveFuelTrim;
+@property (nonatomic, assign, readonly) BOOL passengerSeatbeltBeepOff;  // 7C0 3BA7 passenger-only mute
+- (BOOL)setPriusPassengerSeatbeltBeepOff:(BOOL)mutePassenger;
 @property (nonatomic, assign, readonly) BOOL autoHVFanBoostEnabled;      // Auto-boost HV fan when >= 38.5 C
 @property (nonatomic, assign, readonly) NSInteger manualHVFanSpeed;      // 0 = Auto, 1..6 = Manual speed
 @property (nonatomic, assign, readonly) NSInteger activeHVFanCommanded;  // Current commanded fan speed (0..6)

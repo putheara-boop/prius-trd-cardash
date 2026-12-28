@@ -13041,6 +13041,15 @@ static CGFloat gTRDCacheSavedY = -1.0;
   sAlertedLow12V = NO;
  }
 
+ // 1.5 EGR / Fuel Trim Early-Warning (|LTFT| >= 15% while warm & running)
+ static BOOL sAlertedFuelTrim = NO;
+ if(obd.isConnected && obd.hasLiveFuelTrim && obd.engineRPM > 800 && obd.coolantTempC >= 65.0 && fabs(obd.longTermFuelTrimPct) >= 15.0){
+  if(!sAlertedFuelTrim){
+   sAlertedFuelTrim = YES;
+   [self showVoiceToast:[NSString stringWithFormat:@"⚠️ EGR / FUEL TRIM ผิดปกติ (LTFT %+.1f%%) — แนะนำเช็กท่อ EGR / หัวฉีดครับ", obd.longTermFuelTrimPct] color:[UIColor colorWithRed:1.0 green:0.72 blue:0.20 alpha:1.0] autoHide:5.0];
+  }
+ }
+
  // 2. Automatic 0-60 / 0-100 km/h OBD Acceleration Timer
  static int sAccelState = 0; // 0=idle, 1=armed@0, 2=running
  static NSTimeInterval sAccelStart = 0;
