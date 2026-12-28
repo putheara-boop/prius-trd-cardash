@@ -590,7 +590,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.tableView.backgroundColor = [UIColor clearColor];
         self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.06];
         self.tableView.separatorInset = UIEdgeInsetsMake(0, 52, 0, 10);
-        self.tableView.rowHeight = 54.0;
+        self.tableView.rowHeight = 62.0;
         self.tableView.dataSource = self;
         self.tableView.delegate = self;
         self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
@@ -912,30 +912,30 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         cell.backgroundColor = [UIColor clearColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
-        UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 3, tableView.bounds.size.width - 4, 48)];
+        UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 3, tableView.bounds.size.width - 4, 56)];
         hl.tag = 99100;
-        hl.layer.cornerRadius = 11.0;
+        hl.layer.cornerRadius = 12.0;
         hl.layer.borderWidth = 0.85;
         [cell.contentView addSubview:hl];
 
-        UIView *accentBar = [[UIView alloc] initWithFrame:CGRectMake(3, 11, 3.0, 32.0)];
+        UIView *accentBar = [[UIView alloc] initWithFrame:CGRectMake(3, 13, 3.0, 36.0)];
         accentBar.tag = 99108;
         accentBar.layer.cornerRadius = 1.5;
         accentBar.hidden = YES;
         [cell.contentView addSubview:accentBar];
 
-        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(6, 15, 22, 24)];
+        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(6, 19, 22, 24)];
         num.tag = 99101;
         num.font = [UIFont monospacedDigitSystemFontOfSize:11.5 weight:UIFontWeightBold];
         num.textAlignment = NSTextAlignmentCenter;
         [cell.contentView addSubview:num];
 
-        UIImageView *eqIv = [[UIImageView alloc] initWithFrame:CGRectMake(10, 20, 14, 14)];
+        UIImageView *eqIv = [[UIImageView alloc] initWithFrame:CGRectMake(10, 24, 14, 14)];
         eqIv.tag = 99107;
         eqIv.hidden = YES;
         [cell.contentView addSubview:eqIv];
 
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(32, 9, 36, 36)];
+        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(32, 13, 36, 36)];
         iv.tag = 99102;
         iv.contentMode = UIViewContentModeScaleAspectFill;
         iv.clipsToBounds = YES;
@@ -943,18 +943,18 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [cell.contentView addSubview:iv];
 
-        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(76, 8, tableView.bounds.size.width - 156, 20)];
+        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(76, 10, tableView.bounds.size.width - 156, 22)];
         tt.tag = 99103;
-        tt.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightBold];
+        tt.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
-        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(76, 29, tableView.bounds.size.width - 156, 16)];
+        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(76, 34, tableView.bounds.size.width - 156, 18)];
         ar.tag = 99104;
-        ar.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightMedium];
+        ar.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium];
         ar.textColor = [UIColor colorWithWhite:1.0 alpha:0.56];
         [cell.contentView addSubview:ar];
 
-        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 78, 16, 38, 22)];
+        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 78, 20, 38, 22)];
         du.tag = 99105;
         du.font = [UIFont monospacedDigitSystemFontOfSize:11.0 weight:UIFontWeightSemibold];
         du.textColor = [UIColor colorWithWhite:1.0 alpha:0.52];
@@ -963,7 +963,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 
         UIButton *rowFav = [UIButton buttonWithType:UIButtonTypeCustom];
         rowFav.tag = 99106;
-        rowFav.frame = CGRectMake(tableView.bounds.size.width - 36, 11, 32, 32);
+        rowFav.frame = CGRectMake(tableView.bounds.size.width - 36, 15, 32, 32);
         rowFav.layer.cornerRadius = 16.0;
         [rowFav addTarget:self action:@selector(rowFavTapped:) forControlEvents:UIControlEventTouchUpInside];
         [cell.contentView addSubview:rowFav];
