@@ -81,6 +81,27 @@ static inline void TRDRecordRecentTrack(NSString *title, NSString *artist, NSStr
     TRDSaveTrackStore(kTRDRecentTracksPath, list);
 }
 
+static inline UIImage *TRDQueueVectorIcon(CGFloat sz, UIColor *col) {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(sz, sz), NO, 0.0);
+    CGContextRef c = UIGraphicsGetCurrentContext();
+    CGContextSetStrokeColorWithColor(c, col.CGColor);
+    CGContextSetFillColorWithColor(c, col.CGColor);
+    CGContextSetLineWidth(c, 1.8);
+    CGContextSetLineCap(c, kCGLineCapRound);
+    CGContextMoveToPoint(c, sz * 0.12, sz * 0.24); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.24);
+    CGContextMoveToPoint(c, sz * 0.12, sz * 0.50); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.50);
+    CGContextMoveToPoint(c, sz * 0.12, sz * 0.76); CGContextAddLineToPoint(c, sz * 0.54, sz * 0.76);
+    CGContextStrokePath(c);
+    CGContextMoveToPoint(c, sz * 0.66, sz * 0.64);
+    CGContextAddLineToPoint(c, sz * 0.88, sz * 0.76);
+    CGContextAddLineToPoint(c, sz * 0.66, sz * 0.88);
+    CGContextClosePath(c);
+    CGContextFillPath(c);
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+
 static inline NSString *TRDDeckFormatDuration(double sec) {
     if (!isfinite(sec) || sec <= 0.5) return @"";
     long long s = (long long)llround(sec);

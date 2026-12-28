@@ -6316,7 +6316,19 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackScrubOverlay.hidden = NO;
     self.trackScrubOverlay.frame = CGRectMake(artRight, consoleY + 46, textW, 24);
     [self.view bringSubviewToFront:self.trackScrubOverlay];
-    self.queueBtn.hidden = YES;
+    self.trackTime.frame = CGRectMake(artRight, consoleY + 65, textW - 82, 21);
+    self.queueBtn.hidden = NO;
+    self.queueBtn.frame = CGRectMake(artRight + textW - 78, consoleY + 64, 78, 23);
+    self.queueBtn.backgroundColor = [UIColor colorWithRed:0.08 green:0.11 blue:0.16 alpha:0.95];
+    self.queueBtn.layer.cornerRadius = 8;
+    self.queueBtn.layer.borderWidth = 0.9;
+    self.queueBtn.layer.borderColor = [(self.musicGlowColor ?: TRDAccent()) colorWithAlphaComponent:0.65].CGColor;
+    self.queueBtn.layer.zPosition = 600;
+    [self.queueBtn setImage:TRDQueueVectorIcon(14.0, (self.musicGlowColor ?: TRDAccent())) forState:UIControlStateNormal];
+    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
+    [self.queueBtn setTitle:@"QUEUE" forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];
+    [self.view bringSubviewToFront:self.queueBtn];
     self.lyricsBtn.hidden = YES;
     self.favHeartBtn.hidden = YES;
     self.audioBars.hidden = NO;
@@ -6888,12 +6900,18 @@ static NSUInteger gTRDUpdateTicks=0;
     }
 
     self.queueBtn.hidden = NO;
-    self.queueBtn.frame = CGRectMake(centerX + centerW - 196, mTop + 11, 80, 26);
+    self.queueBtn.frame = CGRectMake(centerX + centerW - 202, mTop + 11, 86, 26);
     self.queueBtn.backgroundColor = innerGlassBg;
     self.queueBtn.layer.cornerRadius = 9;
-    self.queueBtn.layer.borderWidth = 0.85;
-    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.50] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
+    self.queueBtn.layer.borderWidth = 0.9;
+    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.62] : [UIColor colorWithWhite:1.0 alpha:0.22]).CGColor;
+    self.queueBtn.layer.zPosition = 600;
+    [self.queueBtn setImage:TRDQueueVectorIcon(15.0, (self.musicGlowColor ?: accent)) forState:UIControlStateNormal];
+    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.queueBtn setTitle:@"QUEUE" forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
     [self.view bringSubviewToFront:self.queueBtn];
+    self.searchMusicBtn.layer.zPosition = 600;
 
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 11, 94, 26);
@@ -6940,12 +6958,14 @@ static NSUInteger gTRDUpdateTicks=0;
     self.lyricsBtn.backgroundColor = self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.24] : innerGlassBg;
     self.lyricsBtn.layer.borderColor = (self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.75] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
     [self.lyricsBtn setTitleColor:(self.liveLyricsEnabled ? [UIColor whiteColor] : [UIColor colorWithWhite:0.65 alpha:1.0]) forState:UIControlStateNormal];
+    self.lyricsBtn.layer.zPosition = 600;
     [self.view bringSubviewToFront:self.lyricsBtn];
 
     self.favHeartBtn.hidden = NO;
     self.favHeartBtn.frame = CGRectMake(centerX + 258, mTop + 143, 30, 22);
     self.favHeartBtn.layer.cornerRadius = 7;
     self.favHeartBtn.layer.borderWidth = 0.85;
+    self.favHeartBtn.layer.zPosition = 600;
     [self refreshFavoriteHeartState];
     [self.view bringSubviewToFront:self.favHeartBtn];
 
