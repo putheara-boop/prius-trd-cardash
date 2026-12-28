@@ -4824,8 +4824,8 @@ static NSInteger gTRDLightShowStage = 0;
  self.queueBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.queueBtn.hidden=YES;[self.queueBtn setTitle:@"☰ QUEUE" forState:UIControlStateNormal];[self.queueBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];self.queueBtn.titleLabel.font=[UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];[self.queueBtn addTarget:self action:@selector(openUpNextQueue) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.queueBtn];
  NSUserDefaults *lyUd=[NSUserDefaults standardUserDefaults];
  self.liveLyricsEnabled=([lyUd objectForKey:@"TRDLiveLyricsEnabled"] ? [lyUd boolForKey:@"TRDLiveLyricsEnabled"] : YES);
- self.lyricsBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.lyricsBtn.hidden=YES;[self.lyricsBtn setTitle:@"🎤 LYRICS" forState:UIControlStateNormal];self.lyricsBtn.titleLabel.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];[self.lyricsBtn addTarget:self action:@selector(toggleLiveLyrics) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.lyricsBtn];
- self.favHeartBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.favHeartBtn.hidden=YES;[self.favHeartBtn setTitle:@"❤️" forState:UIControlStateNormal];self.favHeartBtn.titleLabel.font=[UIFont boldSystemFontOfSize:14.0];[self.favHeartBtn addTarget:self action:@selector(openFavoritesDeck) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.favHeartBtn];
+ self.lyricsBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.lyricsBtn.hidden=YES;[self.lyricsBtn setTitle:@"LYRICS" forState:UIControlStateNormal];self.lyricsBtn.titleLabel.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];[self.lyricsBtn addTarget:self action:@selector(toggleLiveLyrics) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.lyricsBtn];
+ self.favHeartBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.favHeartBtn.hidden=YES;[self.favHeartBtn setTitle:@"FAV" forState:UIControlStateNormal];self.favHeartBtn.titleLabel.font=[UIFont systemFontOfSize:11.5 weight:UIFontWeightHeavy];[self.favHeartBtn addTarget:self action:@selector(openFavoritesDeck) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.favHeartBtn];
  self.lyricsLabel=[[UILabel alloc]initWithFrame:CGRectZero];self.lyricsLabel.hidden=YES;self.lyricsLabel.font=[UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];self.lyricsLabel.textColor=[UIColor colorWithWhite:0.96 alpha:0.96];self.lyricsLabel.textAlignment=NSTextAlignmentLeft;self.lyricsLabel.lineBreakMode=NSLineBreakByTruncatingTail;self.lyricsLabel.userInteractionEnabled=NO;[self.view addSubview:self.lyricsLabel];
  self.artist=[self label:12 color:[UIColor lightGrayColor]];self.artist.adjustsFontSizeToFitWidth=YES;
  self.carStatus=[self label:13 color:[UIColor lightGrayColor]];self.carStatus.textAlignment=NSTextAlignmentCenter;self.carStatus.text=@"CAR DISCONNECTED";self.carStatus.font=[UIFont boldSystemFontOfSize:13];self.carStatus.userInteractionEnabled=YES;[self.carStatus addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(carStatusTapped)]];
@@ -6969,6 +6969,9 @@ static NSUInteger gTRDUpdateTicks=0;
     UIColor *lyAcc = self.musicGlowColor ?: accent;
     self.lyricsBtn.backgroundColor = self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.24] : innerGlassBg;
     self.lyricsBtn.layer.borderColor = (self.liveLyricsEnabled ? [lyAcc colorWithAlphaComponent:0.75] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
+    [self.lyricsBtn setImage:TRDDeckVectorIcon(8, 13.0, self.liveLyricsEnabled ? [UIColor whiteColor] : [UIColor colorWithWhite:0.65 alpha:1.0]) forState:UIControlStateNormal];
+    self.lyricsBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.lyricsBtn setTitle:@"LYRICS" forState:UIControlStateNormal];
     [self.lyricsBtn setTitleColor:(self.liveLyricsEnabled ? [UIColor whiteColor] : [UIColor colorWithWhite:0.65 alpha:1.0]) forState:UIControlStateNormal];
     self.lyricsBtn.layer.zPosition = 600;
     [self.view bringSubviewToFront:self.lyricsBtn];
@@ -7961,9 +7964,12 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
 -(void)refreshFavoriteHeartState{
  if(!self.favHeartBtn) return;
  BOOL fav = TRDIsTrackFavorited(self.song.text);
- [self.favHeartBtn setTitle:(fav ? @"❤️ FAV" : @"♡ FAV") forState:UIControlStateNormal];
- self.favHeartBtn.backgroundColor = fav ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.32] : [UIColor colorWithRed:0.12 green:0.08 blue:0.12 alpha:0.92];
- self.favHeartBtn.layer.borderColor = (fav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.90] : [UIColor colorWithRed:1.0 green:0.38 blue:0.52 alpha:0.50]).CGColor;
+ UIColor *ruby = [UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0];
+ [self.favHeartBtn setImage:TRDDeckVectorIcon(fav ? 3 : 2, 14.0, fav ? ruby : [UIColor colorWithRed:1.0 green:0.48 blue:0.58 alpha:0.95]) forState:UIControlStateNormal];
+ self.favHeartBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+ [self.favHeartBtn setTitle:@"FAV" forState:UIControlStateNormal];
+ self.favHeartBtn.backgroundColor = fav ? [ruby colorWithAlphaComponent:0.26] : [UIColor colorWithRed:0.10 green:0.08 blue:0.12 alpha:0.92];
+ self.favHeartBtn.layer.borderColor = (fav ? [ruby colorWithAlphaComponent:0.85] : [ruby colorWithAlphaComponent:0.42]).CGColor;
  [self.favHeartBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
 }
 -(void)toggleFavoriteCurrentTrack{
@@ -8113,14 +8119,14 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [banner addSubview:aLbl];
 
  BOOL bFav = TRDIsTrackFavorited(title);
+ UIColor *bRuby = [UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0];
  UIButton *bFavBtn = [UIButton buttonWithType:UIButtonTypeCustom];
  bFavBtn.frame = CGRectMake(bw - 48, 15, 38, 38);
- bFavBtn.layer.cornerRadius = 11.0;
+ bFavBtn.layer.cornerRadius = 19.0;
  bFavBtn.layer.borderWidth = 0.9;
- bFavBtn.backgroundColor = bFav ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.32] : [UIColor colorWithWhite:1.0 alpha:0.08];
- bFavBtn.layer.borderColor = (bFav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.85] : [UIColor colorWithWhite:1.0 alpha:0.18]).CGColor;
- [bFavBtn setTitle:(bFav ? @"❤️" : @"♡") forState:UIControlStateNormal];
- bFavBtn.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
+ bFavBtn.backgroundColor = bFav ? [bRuby colorWithAlphaComponent:0.26] : [UIColor colorWithWhite:1.0 alpha:0.08];
+ bFavBtn.layer.borderColor = (bFav ? [bRuby colorWithAlphaComponent:0.82] : [UIColor colorWithWhite:1.0 alpha:0.18]).CGColor;
+ [bFavBtn setImage:TRDDeckVectorIcon(bFav ? 3 : 2, 17.0, bFav ? bRuby : [UIColor colorWithWhite:0.88 alpha:1.0]) forState:UIControlStateNormal];
  [bFavBtn addTarget:self action:@selector(toggleFavoriteCurrentTrack) forControlEvents:UIControlEventTouchUpInside];
  [banner addSubview:bFavBtn];
 

@@ -82,25 +82,136 @@ static inline void TRDRecordRecentTrack(NSString *title, NSString *artist, NSStr
     TRDSaveTrackStore(kTRDRecentTracksPath, list);
 }
 
-static inline UIImage *TRDQueueVectorIcon(CGFloat sz, UIColor *col) {
+// 100% Crisp Retina Vector Icon Kit (Zero Emojis — Lexus / Apple Music Ultra Aesthetic)
+// kind: 1=Queue, 2=HeartOutline, 3=HeartFilled, 4=RecentClock, 5=MoodSparkle,
+//       6=Search, 7=Mic, 8=Lyrics, 9=CloseX, 10=Prev, 11=Play, 12=Pause, 13=Next, 14=MiniEQ
+static inline UIImage *TRDDeckVectorIcon(NSInteger kind, CGFloat sz, UIColor *col) {
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(sz, sz), NO, 0.0);
     CGContextRef c = UIGraphicsGetCurrentContext();
-    CGContextSetStrokeColorWithColor(c, col.CGColor);
-    CGContextSetFillColorWithColor(c, col.CGColor);
-    CGContextSetLineWidth(c, 1.8);
+    UIColor *ink = col ?: [UIColor whiteColor];
+    CGContextSetStrokeColorWithColor(c, ink.CGColor);
+    CGContextSetFillColorWithColor(c, ink.CGColor);
+    CGContextSetLineWidth(c, MAX(1.4, sz * 0.105));
     CGContextSetLineCap(c, kCGLineCapRound);
-    CGContextMoveToPoint(c, sz * 0.12, sz * 0.24); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.24);
-    CGContextMoveToPoint(c, sz * 0.12, sz * 0.50); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.50);
-    CGContextMoveToPoint(c, sz * 0.12, sz * 0.76); CGContextAddLineToPoint(c, sz * 0.54, sz * 0.76);
-    CGContextStrokePath(c);
-    CGContextMoveToPoint(c, sz * 0.66, sz * 0.64);
-    CGContextAddLineToPoint(c, sz * 0.88, sz * 0.76);
-    CGContextAddLineToPoint(c, sz * 0.66, sz * 0.88);
-    CGContextClosePath(c);
-    CGContextFillPath(c);
+    CGContextSetLineJoin(c, kCGLineJoinRound);
+
+    if (kind == 1) { // Queue
+        CGContextMoveToPoint(c, sz * 0.12, sz * 0.24); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.24);
+        CGContextMoveToPoint(c, sz * 0.12, sz * 0.50); CGContextAddLineToPoint(c, sz * 0.86, sz * 0.50);
+        CGContextMoveToPoint(c, sz * 0.12, sz * 0.76); CGContextAddLineToPoint(c, sz * 0.54, sz * 0.76);
+        CGContextStrokePath(c);
+        CGContextMoveToPoint(c, sz * 0.66, sz * 0.62);
+        CGContextAddLineToPoint(c, sz * 0.89, sz * 0.76);
+        CGContextAddLineToPoint(c, sz * 0.66, sz * 0.90);
+        CGContextClosePath(c);
+        CGContextFillPath(c);
+    } else if (kind == 2 || kind == 3) { // Heart Outline / Filled
+        UIBezierPath *hp = [UIBezierPath bezierPath];
+        [hp moveToPoint:CGPointMake(sz * 0.50, sz * 0.84)];
+        [hp addCurveToPoint:CGPointMake(sz * 0.14, sz * 0.42) controlPoint1:CGPointMake(sz * 0.30, sz * 0.70) controlPoint2:CGPointMake(sz * 0.14, sz * 0.56)];
+        [hp addCurveToPoint:CGPointMake(sz * 0.50, sz * 0.30) controlPoint1:CGPointMake(sz * 0.14, sz * 0.20) controlPoint2:CGPointMake(sz * 0.38, sz * 0.16)];
+        [hp addCurveToPoint:CGPointMake(sz * 0.86, sz * 0.42) controlPoint1:CGPointMake(sz * 0.62, sz * 0.16) controlPoint2:CGPointMake(sz * 0.86, sz * 0.20)];
+        [hp addCurveToPoint:CGPointMake(sz * 0.50, sz * 0.84) controlPoint1:CGPointMake(sz * 0.86, sz * 0.56) controlPoint2:CGPointMake(sz * 0.70, sz * 0.70)];
+        [hp closePath];
+        hp.lineWidth = MAX(1.5, sz * 0.105);
+        if (kind == 3) { [hp fill]; }
+        [hp stroke];
+    } else if (kind == 4) { // Clock / Recent
+        CGContextAddEllipseInRect(c, CGRectMake(sz * 0.14, sz * 0.14, sz * 0.72, sz * 0.72));
+        CGContextMoveToPoint(c, sz * 0.50, sz * 0.28);
+        CGContextAddLineToPoint(c, sz * 0.50, sz * 0.52);
+        CGContextAddLineToPoint(c, sz * 0.68, sz * 0.62);
+        CGContextStrokePath(c);
+    } else if (kind == 5) { // Mood Sparkle
+        UIBezierPath *sp = [UIBezierPath bezierPath];
+        [sp moveToPoint:CGPointMake(sz * 0.50, sz * 0.10)];
+        [sp addQuadCurveToPoint:CGPointMake(sz * 0.90, sz * 0.50) controlPoint:CGPointMake(sz * 0.56, sz * 0.44)];
+        [sp addQuadCurveToPoint:CGPointMake(sz * 0.50, sz * 0.90) controlPoint:CGPointMake(sz * 0.56, sz * 0.56)];
+        [sp addQuadCurveToPoint:CGPointMake(sz * 0.10, sz * 0.50) controlPoint:CGPointMake(sz * 0.44, sz * 0.56)];
+        [sp addQuadCurveToPoint:CGPointMake(sz * 0.50, sz * 0.10) controlPoint:CGPointMake(sz * 0.44, sz * 0.44)];
+        [sp closePath];
+        [sp fill];
+    } else if (kind == 6) { // Search
+        CGContextAddEllipseInRect(c, CGRectMake(sz * 0.14, sz * 0.14, sz * 0.52, sz * 0.52));
+        CGContextMoveToPoint(c, sz * 0.60, sz * 0.60);
+        CGContextAddLineToPoint(c, sz * 0.86, sz * 0.86);
+        CGContextStrokePath(c);
+    } else if (kind == 7) { // Mic
+        UIBezierPath *cap = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.34, sz * 0.12, sz * 0.32, sz * 0.46) cornerRadius:sz * 0.16];
+        cap.lineWidth = MAX(1.5, sz * 0.10);
+        [cap stroke];
+        CGContextAddArc(c, sz * 0.50, sz * 0.46, sz * 0.27, 0.05 * M_PI, 0.95 * M_PI, 0);
+        CGContextMoveToPoint(c, sz * 0.50, sz * 0.73);
+        CGContextAddLineToPoint(c, sz * 0.50, sz * 0.88);
+        CGContextMoveToPoint(c, sz * 0.34, sz * 0.88);
+        CGContextAddLineToPoint(c, sz * 0.66, sz * 0.88);
+        CGContextStrokePath(c);
+    } else if (kind == 8) { // Lyrics
+        UIBezierPath *box = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.12, sz * 0.16, sz * 0.76, sz * 0.58) cornerRadius:sz * 0.14];
+        box.lineWidth = MAX(1.4, sz * 0.095);
+        [box stroke];
+        CGContextMoveToPoint(c, sz * 0.28, sz * 0.36); CGContextAddLineToPoint(c, sz * 0.72, sz * 0.36);
+        CGContextMoveToPoint(c, sz * 0.28, sz * 0.54); CGContextAddLineToPoint(c, sz * 0.58, sz * 0.54);
+        CGContextMoveToPoint(c, sz * 0.36, sz * 0.74); CGContextAddLineToPoint(c, sz * 0.24, sz * 0.88);
+        CGContextStrokePath(c);
+    } else if (kind == 9) { // Close X
+        CGContextMoveToPoint(c, sz * 0.22, sz * 0.22); CGContextAddLineToPoint(c, sz * 0.78, sz * 0.78);
+        CGContextMoveToPoint(c, sz * 0.78, sz * 0.22); CGContextAddLineToPoint(c, sz * 0.22, sz * 0.78);
+        CGContextStrokePath(c);
+    } else if (kind == 10) { // Prev
+        CGContextFillRect(c, CGRectMake(sz * 0.16, sz * 0.22, sz * 0.11, sz * 0.56));
+        CGContextMoveToPoint(c, sz * 0.82, sz * 0.22);
+        CGContextAddLineToPoint(c, sz * 0.32, sz * 0.50);
+        CGContextAddLineToPoint(c, sz * 0.82, sz * 0.78);
+        CGContextClosePath(c);
+        CGContextFillPath(c);
+    } else if (kind == 11) { // Play
+        CGContextMoveToPoint(c, sz * 0.28, sz * 0.18);
+        CGContextAddLineToPoint(c, sz * 0.82, sz * 0.50);
+        CGContextAddLineToPoint(c, sz * 0.28, sz * 0.82);
+        CGContextClosePath(c);
+        CGContextFillPath(c);
+    } else if (kind == 12) { // Pause
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.24, sz * 0.20, sz * 0.18, sz * 0.60) cornerRadius:sz * 0.06] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.58, sz * 0.20, sz * 0.18, sz * 0.60) cornerRadius:sz * 0.06] fill];
+    } else if (kind == 13) { // Next
+        CGContextMoveToPoint(c, sz * 0.18, sz * 0.22);
+        CGContextAddLineToPoint(c, sz * 0.68, sz * 0.50);
+        CGContextAddLineToPoint(c, sz * 0.18, sz * 0.78);
+        CGContextClosePath(c);
+        CGContextFillPath(c);
+        CGContextFillRect(c, CGRectMake(sz * 0.73, sz * 0.22, sz * 0.11, sz * 0.56));
+    } else if (kind == 14) { // Mini 3-Bar EQ
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.14, sz * 0.44, sz * 0.18, sz * 0.42) cornerRadius:sz * 0.08] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.41, sz * 0.16, sz * 0.18, sz * 0.70) cornerRadius:sz * 0.08] fill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(sz * 0.68, sz * 0.32, sz * 0.18, sz * 0.54) cornerRadius:sz * 0.08] fill];
+    }
+
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return img;
+}
+
+static inline UIImage *TRDQueueVectorIcon(CGFloat sz, UIColor *col) {
+    return TRDDeckVectorIcon(1, sz, col);
+}
+
+static inline UIImage *TRDMakeSoftBackdropImage(UIImage *src) {
+    if (!src) return nil;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(20, 20), YES, 1.0);
+    CGContextRef c1 = UIGraphicsGetCurrentContext();
+    CGContextSetInterpolationQuality(c1, kCGInterpolationLow);
+    [src drawInRect:CGRectMake(0, 0, 20, 20)];
+    UIImage *tiny = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (!tiny) return nil;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(140, 140), YES, 1.0);
+    CGContextRef c2 = UIGraphicsGetCurrentContext();
+    CGContextSetInterpolationQuality(c2, kCGInterpolationHigh);
+    [tiny drawInRect:CGRectMake(0, 0, 140, 140)];
+    UIImage *soft = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return soft;
 }
 
 static inline NSString *TRDDeckFormatDuration(double sec) {
@@ -113,12 +224,15 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @interface TRDMusicDeckView : UIView <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
 @property (nonatomic, weak) id<TRDMusicDeckDelegate> delegate;
 @property (nonatomic, strong) UIView *card;
+@property (nonatomic, strong) UIImageView *backdropArtView;
 @property (nonatomic, strong) CAGradientLayer *cardGlow;
 @property (nonatomic, strong) NSArray<UIButton *> *tabButtons;
+@property (nonatomic, strong) UIView *tabUnderline;
 @property (nonatomic, assign) NSInteger selectedTab; // 0=UP NEXT, 1=FAVORITES, 2=RECENT, 3=MOOD MIX
 @property (nonatomic, strong) UITextField *searchField;
 @property (nonatomic, strong) UIButton *searchGoBtn;
 @property (nonatomic, strong) UIButton *voiceMicBtn;
+@property (nonatomic, strong) UIView *leftArtShadow;
 @property (nonatomic, strong) UIImageView *leftArt;
 @property (nonatomic, strong) UILabel *leftTitle;
 @property (nonatomic, strong) UILabel *leftArtist;
@@ -154,19 +268,19 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
-        self.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.66];
+        self.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.72];
         self.thumbCache = [[NSCache alloc] init];
         self.thumbCache.countLimit = 40;
-        self.glowColor = [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
+        self.glowColor = [UIColor colorWithRed:0.18 green:0.86 blue:1.0 alpha:1.0];
         self.moodPresets = @[
-            @{@"icon":@"🌙", @"name":@"Night Drive", @"sub":@"เพลงขับรถกลางคืน ฟังสบาย", @"q":@"เพลงขับรถกลางคืน ฟังสบาย", @"c":@[ @(0.22), @(0.42), @(0.96) ]},
-            @{@"icon":@"☕", @"name":@"Chill & Relax", @"sub":@"เพลงไทยฟังสบาย ชิล ๆ", @"q":@"เพลงไทย ฟังสบาย ชิลๆ", @"c":@[ @(0.12), @(0.76), @(0.72) ]},
-            @{@"icon":@"🎸", @"name":@"90s Thai Hits", @"sub":@"รวมเพลงฮิตยุค 90 ตลอดกาล", @"q":@"เพลงฮิต ยุค 90", @"c":@[ @(0.92), @(0.48), @(0.18) ]},
-            @{@"icon":@"🔥", @"name":@"High-Energy Rock", @"sub":@"เพลงร็อกมันส์ ๆ แก้ง่วง", @"q":@"เพลงร็อกไทย มันส์ๆ แก้ง่วง", @"c":@[ @(0.92), @(0.22), @(0.32) ]},
-            @{@"icon":@"🌧️", @"name":@"Acoustic & Sad", @"sub":@"เพลงซึ้ง ๆ อะคูสติก", @"q":@"เพลงเศร้า ซึ้งๆ ฮิต", @"c":@[ @(0.46), @(0.38), @(0.88) ]},
-            @{@"icon":@"🌍", @"name":@"Inter Driving", @"sub":@"Best English Driving Hits", @"q":@"best english driving songs hits", @"c":@[ @(0.18), @(0.68), @(0.98) ]},
-            @{@"icon":@"🎷", @"name":@"Smooth Jazz Cafe", @"sub":@"แจ๊สเบา ๆ สไตล์รถหรู", @"q":@"smooth jazz cafe driving music", @"c":@[ @(0.84), @(0.64), @(0.22) ]},
-            @{@"icon":@"🚗", @"name":@"Thai Pop Roadtrip", @"sub":@"เพลงป๊อปไทยร้องตามได้", @"q":@"เพลงป๊อปไทย ฮิต ขับรถ", @"c":@[ @(0.20), @(0.82), @(0.48) ]}
+            @{@"tag":@"LATE NIGHT", @"name":@"Night Drive", @"sub":@"เพลงขับรถกลางคืน ฟังสบาย", @"q":@"เพลงขับรถกลางคืน ฟังสบาย", @"c":@[ @(0.28), @(0.52), @(1.00) ]},
+            @{@"tag":@"LOUNGE", @"name":@"Chill & Relax", @"sub":@"เพลงไทยฟังสบาย ชิล ๆ", @"q":@"เพลงไทย ฟังสบาย ชิลๆ", @"c":@[ @(0.14), @(0.84), @(0.78) ]},
+            @{@"tag":@"CLASSIC", @"name":@"90s Thai Hits", @"sub":@"รวมเพลงฮิตยุค 90 ตลอดกาล", @"q":@"เพลงฮิต ยุค 90", @"c":@[ @(0.96), @(0.56), @(0.22) ]},
+            @{@"tag":@"ENERGY", @"name":@"High-Energy Rock", @"sub":@"เพลงร็อกมันส์ ๆ แก้ง่วง", @"q":@"เพลงร็อกไทย มันส์ๆ แก้ง่วง", @"c":@[ @(0.96), @(0.26), @(0.38) ]},
+            @{@"tag":@"ACOUSTIC", @"name":@"Deep & Acoustic", @"sub":@"เพลงซึ้ง ๆ อะคูสติก", @"q":@"เพลงเศร้า ซึ้งๆ ฮิต", @"c":@[ @(0.56), @(0.44), @(0.96) ]},
+            @{@"tag":@"GLOBAL", @"name":@"Inter Driving", @"sub":@"Best English Driving Hits", @"q":@"best english driving songs hits", @"c":@[ @(0.20), @(0.74), @(1.00) ]},
+            @{@"tag":@"HI-FI", @"name":@"Smooth Jazz Cafe", @"sub":@"แจ๊สเบา ๆ สไตล์ห้องโดยสารหรู", @"q":@"smooth jazz cafe driving music", @"c":@[ @(0.88), @(0.68), @(0.26) ]},
+            @{@"tag":@"ROADTRIP", @"name":@"Thai Pop Roadtrip", @"sub":@"เพลงป๊อปไทยร้องตามได้", @"q":@"เพลงป๊อปไทย ฮิต ขับรถ", @"c":@[ @(0.22), @(0.88), @(0.54) ]}
         ];
 
         UIView *bgTap = [[UIView alloc] initWithFrame:self.bounds];
@@ -175,41 +289,59 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         [self addSubview:bgTap];
 
         CGFloat W = frame.size.width, H = frame.size.height;
-        CGFloat cw = MIN(952.0, W - 44.0), ch = MIN(620.0, H - 64.0);
+        CGFloat cw = MIN(956.0, W - 40.0), ch = MIN(626.0, H - 58.0);
         self.card = [[UIView alloc] initWithFrame:CGRectMake((W - cw) * 0.5, (H - ch) * 0.5, cw, ch)];
-        self.card.backgroundColor = [UIColor colorWithRed:0.045 green:0.060 blue:0.095 alpha:0.97];
-        self.card.layer.cornerRadius = 24.0;
-        self.card.layer.borderWidth = 1.25;
-        self.card.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.55].CGColor;
+        self.card.backgroundColor = [UIColor colorWithRed:0.045 green:0.055 blue:0.080 alpha:0.96];
+        self.card.layer.cornerRadius = 26.0;
+        self.card.layer.borderWidth = 1.0;
+        self.card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
         self.card.clipsToBounds = YES;
         [self addSubview:self.card];
+
+        // Blurred Album Art Glass Backdrop (Apple Music Ultra style)
+        self.backdropArtView = [[UIImageView alloc] initWithFrame:self.card.bounds];
+        self.backdropArtView.contentMode = UIViewContentModeScaleAspectFill;
+        self.backdropArtView.alpha = 0.34;
+        [self.card addSubview:self.backdropArtView];
+
+        UIView *frostedTint = [[UIView alloc] initWithFrame:self.card.bounds];
+        frostedTint.backgroundColor = [UIColor colorWithRed:0.04 green:0.05 blue:0.08 alpha:0.74];
+        frostedTint.userInteractionEnabled = NO;
+        [self.card addSubview:frostedTint];
 
         self.cardGlow = [CAGradientLayer layer];
         self.cardGlow.frame = self.card.bounds;
         self.cardGlow.startPoint = CGPointMake(0.0, 0.0);
         self.cardGlow.endPoint = CGPointMake(0.85, 0.85);
-        self.cardGlow.locations = @[@0.0, @0.42, @1.0];
-        [self.card.layer insertSublayer:self.cardGlow atIndex:0];
+        self.cardGlow.locations = @[@0.0, @0.45, @1.0];
+        [frostedTint.layer addSublayer:self.cardGlow];
 
-        // Header Bar
-        UILabel *brand = [[UILabel alloc] initWithFrame:CGRectMake(24, 16, 210, 28)];
-        brand.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightHeavy];
-        brand.textColor = [UIColor whiteColor];
-        brand.text = @"🎵 PRO MUSIC DECK";
+        // Top Specular Glass Rim
+        UIView *topRim = [[UIView alloc] initWithFrame:CGRectMake(24, 0, cw - 48, 1.0)];
+        topRim.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.22];
+        [self.card addSubview:topRim];
+
+        // Header Bar — Minimal Luxury OEM Branding + Underline Tabs
+        UILabel *brand = [[UILabel alloc] initWithFrame:CGRectMake(28, 19, 170, 22)];
+        brand.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+        brand.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+        brand.attributedText = [[NSAttributedString alloc] initWithString:@"AUDIO DECK" attributes:@{NSKernAttributeName: @(2.2)}];
         [self.card addSubview:brand];
 
-        NSArray *tabTitles = @[@"UP NEXT", @"❤️ FAVORITES", @"🕘 RECENT", @"🎧 MOOD MIX"];
+        NSArray *tabTitles = @[@"UP NEXT", @"FAVORITES", @"RECENT", @"MOOD MIX"];
+        NSInteger tabIcons[4] = {1, 3, 4, 5};
         NSMutableArray *tbs = [NSMutableArray array];
-        CGFloat tabX = 244.0;
+        CGFloat tabX = 216.0;
         for (NSInteger i = 0; i < (NSInteger)tabTitles.count; i++) {
             UIButton *tb = [UIButton buttonWithType:UIButtonTypeCustom];
-            CGFloat tw = (i == 0) ? 106.0 : ((i == 1) ? 132.0 : ((i == 2) ? 116.0 : 132.0));
-            tb.frame = CGRectMake(tabX, 13, tw, 34);
+            CGFloat tw = (i == 0) ? 114.0 : ((i == 1) ? 132.0 : ((i == 2) ? 112.0 : 126.0));
+            tb.frame = CGRectMake(tabX, 11, tw, 40);
             tb.tag = i;
             tb.layer.cornerRadius = 11.0;
-            tb.layer.borderWidth = 0.9;
             tb.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
             [tb setTitle:tabTitles[i] forState:UIControlStateNormal];
+            [tb setImage:TRDDeckVectorIcon(tabIcons[i], 14.0, [UIColor colorWithWhite:0.85 alpha:1.0]) forState:UIControlStateNormal];
+            tb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
             [tb addTarget:self action:@selector(tabTapped:) forControlEvents:UIControlEventTouchUpInside];
             [self.card addSubview:tb];
             [tbs addObject:tb];
@@ -217,167 +349,199 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
         self.tabButtons = tbs;
 
+        self.tabUnderline = [[UIView alloc] initWithFrame:CGRectMake(216, 56, 114, 2.5)];
+        self.tabUnderline.layer.cornerRadius = 1.25;
+        self.tabUnderline.backgroundColor = self.glowColor;
+        [self.card addSubview:self.tabUnderline];
+
+        // Circular Minimal Close Button
         UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        closeBtn.frame = CGRectMake(cw - 56, 12, 38, 36);
-        closeBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
-        closeBtn.layer.cornerRadius = 11.0;
+        closeBtn.frame = CGRectMake(cw - 56, 12, 36, 36);
+        closeBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+        closeBtn.layer.cornerRadius = 18.0;
         closeBtn.layer.borderWidth = 0.85;
         closeBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-        [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
-        [closeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:16.0];
+        [closeBtn setImage:TRDDeckVectorIcon(9, 14.0, [UIColor colorWithWhite:0.92 alpha:1.0]) forState:UIControlStateNormal];
         [closeBtn addTarget:self action:@selector(dismiss) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:closeBtn];
 
-        UIView *hdrLine = [[UIView alloc] initWithFrame:CGRectMake(20, 58, cw - 40, 1)];
-        hdrLine.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+        UIView *hdrLine = [[UIView alloc] initWithFrame:CGRectMake(24, 58, cw - 48, 0.8)];
+        hdrLine.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
         [self.card addSubview:hdrLine];
 
-        // LEFT PANE (350pt): Artwork + Title/Artist + Fav + 3-Line Lyrics + Transport
-        CGFloat leftW = 344.0;
-        self.leftArt = [[UIImageView alloc] initWithFrame:CGRectMake(24 + (leftW - 216) * 0.5, 76, 216, 216)];
+        // LEFT PANE (352pt): Floating Album Art + Title/Artist + Vector Heart + 3-Line Lyrics + Circular Transport
+        CGFloat leftW = 352.0;
+        self.leftArtShadow = [[UIView alloc] initWithFrame:CGRectMake(24 + (leftW - 220) * 0.5, 76, 220, 220)];
+        self.leftArtShadow.backgroundColor = [UIColor clearColor];
+        self.leftArtShadow.layer.shadowColor = self.glowColor.CGColor;
+        self.leftArtShadow.layer.shadowRadius = 22.0;
+        self.leftArtShadow.layer.shadowOpacity = 0.48;
+        self.leftArtShadow.layer.shadowOffset = CGSizeMake(0, 10);
+        [self.card addSubview:self.leftArtShadow];
+
+        self.leftArt = [[UIImageView alloc] initWithFrame:self.leftArtShadow.bounds];
         self.leftArt.contentMode = UIViewContentModeScaleAspectFill;
         self.leftArt.clipsToBounds = YES;
         self.leftArt.layer.cornerRadius = 18.0;
-        self.leftArt.layer.borderWidth = 1.4;
+        self.leftArt.layer.borderWidth = 1.0;
+        self.leftArt.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
         self.leftArt.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
-        [self.card addSubview:self.leftArt];
+        [self.leftArtShadow addSubview:self.leftArt];
 
-        self.leftTitle = [[UILabel alloc] initWithFrame:CGRectMake(24, 304, leftW - 96, 26)];
-        self.leftTitle.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightHeavy];
+        self.leftTitle = [[UILabel alloc] initWithFrame:CGRectMake(26, 308, leftW - 56, 25)];
+        self.leftTitle.font = [UIFont systemFontOfSize:18.5 weight:UIFontWeightHeavy];
         self.leftTitle.textColor = [UIColor whiteColor];
         [self.card addSubview:self.leftTitle];
 
-        self.leftArtist = [[UILabel alloc] initWithFrame:CGRectMake(24, 331, leftW - 96, 20)];
+        self.leftArtist = [[UILabel alloc] initWithFrame:CGRectMake(26, 334, leftW - 56, 20)];
         self.leftArtist.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightMedium];
-        self.leftArtist.textColor = [UIColor colorWithWhite:0.74 alpha:1.0];
+        self.leftArtist.textColor = [UIColor colorWithWhite:1.0 alpha:0.68];
         [self.card addSubview:self.leftArtist];
 
+        // Circular Ruby Vector Heart Button beside Title
         self.favBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        self.favBtn.frame = CGRectMake(24 + leftW - 88, 308, 88, 36);
-        self.favBtn.layer.cornerRadius = 11.0;
+        self.favBtn.frame = CGRectMake(26 + leftW - 44, 310, 40, 40);
+        self.favBtn.layer.cornerRadius = 20.0;
         self.favBtn.layer.borderWidth = 0.9;
-        self.favBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
         [self.favBtn addTarget:self action:@selector(favTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:self.favBtn];
 
-        // 3-Line Apple Music Style Live Lyrics Box
-        UIView *lyBox = [[UIView alloc] initWithFrame:CGRectMake(24, 366, leftW, 134)];
-        lyBox.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.05];
-        lyBox.layer.cornerRadius = 14.0;
-        lyBox.layer.borderWidth = 0.85;
-        lyBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.10].CGColor;
+        // 3-Line Apple Music Live Lyrics Glass Panel (Vector Header)
+        UIView *lyBox = [[UIView alloc] initWithFrame:CGRectMake(26, 368, leftW, 134)];
+        lyBox.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+        lyBox.layer.cornerRadius = 16.0;
+        lyBox.layer.borderWidth = 0.8;
+        lyBox.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.11].CGColor;
         [self.card addSubview:lyBox];
 
-        UILabel *lyHdr = [[UILabel alloc] initWithFrame:CGRectMake(14, 8, leftW - 28, 14)];
+        UIImageView *lyIc = [[UIImageView alloc] initWithFrame:CGRectMake(14, 9, 13, 13)];
+        lyIc.image = TRDDeckVectorIcon(8, 13.0, [UIColor colorWithWhite:1.0 alpha:0.50]);
+        [lyBox addSubview:lyIc];
+
+        UILabel *lyHdr = [[UILabel alloc] initWithFrame:CGRectMake(32, 8, leftW - 44, 15)];
         lyHdr.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold];
-        lyHdr.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
-        lyHdr.text = @"🎤 LIVE LYRICS";
+        lyHdr.textColor = [UIColor colorWithWhite:1.0 alpha:0.50];
+        lyHdr.attributedText = [[NSAttributedString alloc] initWithString:@"LIVE LYRICS" attributes:@{NSKernAttributeName: @(1.5)}];
         [lyBox addSubview:lyHdr];
 
         self.lyricPrev = [[UILabel alloc] initWithFrame:CGRectMake(14, 28, leftW - 28, 22)];
         self.lyricPrev.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        self.lyricPrev.textColor = [UIColor colorWithWhite:1.0 alpha:0.38];
+        self.lyricPrev.textColor = [UIColor colorWithWhite:1.0 alpha:0.36];
         self.lyricPrev.textAlignment = NSTextAlignmentCenter;
         [lyBox addSubview:self.lyricPrev];
 
-        self.lyricCur = [[UILabel alloc] initWithFrame:CGRectMake(12, 54, leftW - 24, 42)];
+        self.lyricCur = [[UILabel alloc] initWithFrame:CGRectMake(12, 53, leftW - 24, 42)];
         self.lyricCur.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
         self.lyricCur.textColor = [UIColor whiteColor];
         self.lyricCur.textAlignment = NSTextAlignmentCenter;
         self.lyricCur.numberOfLines = 2;
         self.lyricCur.adjustsFontSizeToFitWidth = YES;
         self.lyricCur.minimumScaleFactor = 0.78;
-        self.lyricCur.text = @"กำลังฟังเพลงบน audioNINJA";
+        self.lyricCur.text = @"Playing via audioNINJA";
         [lyBox addSubview:self.lyricCur];
 
         self.lyricNext = [[UILabel alloc] initWithFrame:CGRectMake(14, 100, leftW - 28, 22)];
         self.lyricNext.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        self.lyricNext.textColor = [UIColor colorWithWhite:1.0 alpha:0.38];
+        self.lyricNext.textColor = [UIColor colorWithWhite:1.0 alpha:0.36];
         self.lyricNext.textAlignment = NSTextAlignmentCenter;
         [lyBox addSubview:self.lyricNext];
 
-        // Transport Controls Row
-        CGFloat trY = ch - 72.0;
-        CGFloat trW = (leftW - 20.0) / 3.0;
-        NSArray *trIcons = @[@"⏮", @"▶", @"⏭"];
-        NSInteger trTags[3] = {20, 21, 22};
-        for (int i = 0; i < 3; i++) {
-            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.frame = CGRectMake(24 + i * (trW + 10.0), trY, trW, 48);
-            b.tag = trTags[i];
-            b.layer.cornerRadius = 13.0;
-            b.layer.borderWidth = 0.9;
-            b.titleLabel.font = [UIFont boldSystemFontOfSize:20.0];
-            [b setTitle:trIcons[i] forState:UIControlStateNormal];
-            [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-            if (i == 1) {
-                b.backgroundColor = [UIColor colorWithRed:0.0 green:0.74 blue:0.42 alpha:1.0];
-                b.layer.borderColor = [UIColor colorWithRed:0.25 green:0.95 blue:0.55 alpha:0.85].CGColor;
-                self.playPauseBtn = b;
-            } else {
-                b.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
-                b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
-            }
-            [b addTarget:self action:@selector(transportTapped:) forControlEvents:UIControlEventTouchUpInside];
-            [self.card addSubview:b];
-        }
+        // Circular Apple-Music Style Transport Row (Prev · Pure White Play Orb · Next)
+        CGFloat trMidX = 26 + leftW * 0.5;
+        CGFloat trMidY = ch - 52.0;
 
-        // Divider between Left & Right Panes
-        UIView *vDiv = [[UIView alloc] initWithFrame:CGRectMake(24 + leftW + 18, 72, 1, ch - 92)];
-        vDiv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        UIButton *prevBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        prevBtn.frame = CGRectMake(trMidX - 102, trMidY - 24, 48, 48);
+        prevBtn.tag = 20;
+        prevBtn.layer.cornerRadius = 24.0;
+        prevBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+        prevBtn.layer.borderWidth = 0.85;
+        prevBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+        [prevBtn setImage:TRDDeckVectorIcon(10, 18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+        [prevBtn addTarget:self action:@selector(transportTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:prevBtn];
+
+        UIButton *playBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        playBtn.frame = CGRectMake(trMidX - 30, trMidY - 30, 60, 60);
+        playBtn.tag = 21;
+        playBtn.layer.cornerRadius = 30.0;
+        playBtn.backgroundColor = [UIColor whiteColor];
+        playBtn.layer.shadowColor = [UIColor whiteColor].CGColor;
+        playBtn.layer.shadowRadius = 12.0;
+        playBtn.layer.shadowOpacity = 0.25;
+        playBtn.layer.shadowOffset = CGSizeZero;
+        [playBtn setImage:TRDDeckVectorIcon(11, 22.0, [UIColor colorWithRed:0.05 green:0.06 blue:0.09 alpha:1.0]) forState:UIControlStateNormal];
+        [playBtn addTarget:self action:@selector(transportTapped:) forControlEvents:UIControlEventTouchUpInside];
+        self.playPauseBtn = playBtn;
+        [self.card addSubview:playBtn];
+
+        UIButton *nextBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        nextBtn.frame = CGRectMake(trMidX + 54, trMidY - 24, 48, 48);
+        nextBtn.tag = 22;
+        nextBtn.layer.cornerRadius = 24.0;
+        nextBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+        nextBtn.layer.borderWidth = 0.85;
+        nextBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+        [nextBtn setImage:TRDDeckVectorIcon(13, 18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+        [nextBtn addTarget:self action:@selector(transportTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:nextBtn];
+
+        // Subtle Vertical Divider
+        UIView *vDiv = [[UIView alloc] initWithFrame:CGRectMake(26 + leftW + 18, 72, 0.8, ch - 94)];
+        vDiv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
         [self.card addSubview:vDiv];
 
-        // RIGHT PANE: In-Deck Search Bar (Text + Voice Mic) + Scrollable Track Table + Mood Mix Grid
-        CGFloat rx = 24 + leftW + 34;
-        CGFloat rw = cw - rx - 22;
+        // RIGHT PANE: Vector Search Bar + Voice Mic + Clean Track Table / Mood Mix Grid
+        CGFloat rx = 26 + leftW + 34;
+        CGFloat rw = cw - rx - 24;
 
-        CGFloat micW = 44.0, goW = 70.0, sGap = 8.0;
-        self.searchField = [[UITextField alloc] initWithFrame:CGRectMake(rx, 70, rw - micW - goW - sGap * 2, 38)];
-        self.searchField.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        CGFloat micW = 40.0, goW = 76.0, sGap = 8.0;
+        self.searchField = [[UITextField alloc] initWithFrame:CGRectMake(rx, 72, rw - micW - goW - sGap * 2, 40)];
+        self.searchField.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.075];
         self.searchField.textColor = [UIColor whiteColor];
         self.searchField.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
-        self.searchField.layer.cornerRadius = 11.0;
-        self.searchField.layer.borderWidth = 0.9;
-        self.searchField.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
-        self.searchField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 12, 38)];
+        self.searchField.layer.cornerRadius = 12.0;
+        self.searchField.layer.borderWidth = 0.85;
+        self.searchField.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.15].CGColor;
+        UIView *sLeft = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 34, 40)];
+        UIImageView *sIc = [[UIImageView alloc] initWithFrame:CGRectMake(11, 12, 16, 16)];
+        sIc.image = TRDDeckVectorIcon(6, 16.0, [UIColor colorWithWhite:1.0 alpha:0.55]);
+        [sLeft addSubview:sIc];
+        self.searchField.leftView = sLeft;
         self.searchField.leftViewMode = UITextFieldViewModeAlways;
         self.searchField.clearButtonMode = UITextFieldViewModeWhileEditing;
         self.searchField.returnKeyType = UIReturnKeySearch;
         self.searchField.keyboardAppearance = UIKeyboardAppearanceDark;
-        self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"🔍 พิมพ์ชื่อเพลง / ศิลปิน..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:0.56 alpha:1.0]}];
+        self.searchField.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"Search song or artist..." attributes:@{NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.42]}];
         self.searchField.delegate = self;
         [self.card addSubview:self.searchField];
 
         self.searchGoBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        self.searchGoBtn.frame = CGRectMake(CGRectGetMaxX(self.searchField.frame) + sGap, 70, goW, 38);
-        self.searchGoBtn.layer.cornerRadius = 11.0;
-        self.searchGoBtn.layer.borderWidth = 1.0;
-        self.searchGoBtn.backgroundColor = [self.glowColor colorWithAlphaComponent:0.26];
-        self.searchGoBtn.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.75].CGColor;
-        [self.searchGoBtn setTitle:@"🔍 เล่น" forState:UIControlStateNormal];
+        self.searchGoBtn.frame = CGRectMake(CGRectGetMaxX(self.searchField.frame) + sGap, 72, goW, 40);
+        self.searchGoBtn.layer.cornerRadius = 12.0;
+        self.searchGoBtn.layer.borderWidth = 0.9;
+        [self.searchGoBtn setTitle:@"PLAY" forState:UIControlStateNormal];
         [self.searchGoBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        self.searchGoBtn.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightHeavy];
+        self.searchGoBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
         [self.searchGoBtn addTarget:self action:@selector(searchGoTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:self.searchGoBtn];
 
         self.voiceMicBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        self.voiceMicBtn.frame = CGRectMake(CGRectGetMaxX(self.searchGoBtn.frame) + sGap, 70, micW, 38);
-        self.voiceMicBtn.layer.cornerRadius = 11.0;
-        self.voiceMicBtn.layer.borderWidth = 1.0;
-        self.voiceMicBtn.backgroundColor = [UIColor colorWithRed:0.0 green:0.72 blue:0.46 alpha:0.28];
-        self.voiceMicBtn.layer.borderColor = [UIColor colorWithRed:0.20 green:0.95 blue:0.60 alpha:0.80].CGColor;
-        [self.voiceMicBtn setTitle:@"🎙️" forState:UIControlStateNormal];
-        self.voiceMicBtn.titleLabel.font = [UIFont systemFontOfSize:18.0];
+        self.voiceMicBtn.frame = CGRectMake(CGRectGetMaxX(self.searchGoBtn.frame) + sGap, 72, micW, 40);
+        self.voiceMicBtn.layer.cornerRadius = 20.0;
+        self.voiceMicBtn.layer.borderWidth = 0.9;
+        self.voiceMicBtn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
+        self.voiceMicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+        [self.voiceMicBtn setImage:TRDDeckVectorIcon(7, 17.0, [UIColor whiteColor]) forState:UIControlStateNormal];
         [self.voiceMicBtn addTarget:self action:@selector(voiceMicTapped) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:self.voiceMicBtn];
 
-        CGFloat listY = 116.0;
+        CGFloat listY = 122.0;
         CGFloat rh = ch - listY - 18.0;
 
         self.tableView = [[UITableView alloc] initWithFrame:CGRectMake(rx, listY, rw, rh) style:UITableViewStylePlain];
         self.tableView.backgroundColor = [UIColor clearColor];
-        self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+        self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.06];
         self.tableView.separatorInset = UIEdgeInsetsMake(0, 62, 0, 12);
         self.tableView.rowHeight = 64.0;
         self.tableView.dataSource = self;
@@ -386,8 +550,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         [self.card addSubview:self.tableView];
 
         self.emptyHint = [[UILabel alloc] initWithFrame:self.tableView.frame];
-        self.emptyHint.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
-        self.emptyHint.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
+        self.emptyHint.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightMedium];
+        self.emptyHint.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
         self.emptyHint.textAlignment = NSTextAlignmentCenter;
         self.emptyHint.numberOfLines = 3;
         self.emptyHint.hidden = YES;
@@ -404,37 +568,46 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 - (void)buildMoodGridWithWidth:(CGFloat)rw {
     CGFloat gap = 12.0;
     CGFloat bw = (rw - gap) * 0.5;
-    CGFloat bh = 104.0;
+    CGFloat bh = 98.0;
     for (NSInteger i = 0; i < (NSInteger)self.moodPresets.count; i++) {
         NSDictionary *m = self.moodPresets[i];
         NSInteger col = i % 2, row = i / 2;
         UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
         btn.frame = CGRectMake(col * (bw + gap), row * (bh + gap), bw, bh);
         btn.tag = i;
-        btn.layer.cornerRadius = 16.0;
-        btn.layer.borderWidth = 1.0;
+        btn.layer.cornerRadius = 15.0;
+        btn.layer.borderWidth = 0.85;
         NSArray *c = m[@"c"];
         UIColor *accent = [UIColor colorWithRed:[c[0] doubleValue] green:[c[1] doubleValue] blue:[c[2] doubleValue] alpha:1.0];
-        btn.backgroundColor = [accent colorWithAlphaComponent:0.18];
-        btn.layer.borderColor = [accent colorWithAlphaComponent:0.55].CGColor;
+        btn.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
+        btn.layer.borderColor = [accent colorWithAlphaComponent:0.42].CGColor;
+        btn.clipsToBounds = YES;
         [btn addTarget:self action:@selector(moodTapped:) forControlEvents:UIControlEventTouchUpInside];
 
-        UILabel *ic = [[UILabel alloc] initWithFrame:CGRectMake(14, 14, 38, 38)];
-        ic.font = [UIFont systemFontOfSize:28.0];
-        ic.text = m[@"icon"];
-        ic.userInteractionEnabled = NO;
-        [btn addSubview:ic];
+        // Luxury Left Accent Bar
+        UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(0, 14, 4.0, bh - 28)];
+        bar.backgroundColor = accent;
+        bar.layer.cornerRadius = 2.0;
+        bar.userInteractionEnabled = NO;
+        [btn addSubview:bar];
 
-        UILabel *nm = [[UILabel alloc] initWithFrame:CGRectMake(56, 18, bw - 68, 24)];
+        UILabel *tg = [[UILabel alloc] initWithFrame:CGRectMake(16, 12, bw - 30, 14)];
+        tg.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold];
+        tg.textColor = accent;
+        tg.attributedText = [[NSAttributedString alloc] initWithString:(m[@"tag"] ?: @"MIX") attributes:@{NSKernAttributeName: @(1.6)}];
+        tg.userInteractionEnabled = NO;
+        [btn addSubview:tg];
+
+        UILabel *nm = [[UILabel alloc] initWithFrame:CGRectMake(16, 30, bw - 30, 24)];
         nm.font = [UIFont systemFontOfSize:16.5 weight:UIFontWeightHeavy];
         nm.textColor = [UIColor whiteColor];
         nm.text = m[@"name"];
         nm.userInteractionEnabled = NO;
         [btn addSubview:nm];
 
-        UILabel *sb = [[UILabel alloc] initWithFrame:CGRectMake(14, 58, bw - 28, 34)];
-        sb.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
-        sb.textColor = [UIColor colorWithWhite:0.84 alpha:1.0];
+        UILabel *sb = [[UILabel alloc] initWithFrame:CGRectMake(16, 56, bw - 30, 32)];
+        sb.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
+        sb.textColor = [UIColor colorWithWhite:1.0 alpha:0.65];
         sb.numberOfLines = 2;
         sb.text = m[@"sub"];
         sb.userInteractionEnabled = NO;
@@ -465,15 +638,24 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 }
 
 - (void)refreshTabStyling {
-    UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
+    UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.18 green:0.86 blue:1.0 alpha:1.0];
+    NSInteger tabIcons[4] = {1, 3, 4, 5};
     for (UIButton *tb in self.tabButtons) {
         BOOL active = (tb.tag == self.selectedTab);
         if (tb.tag == 1) {
-            [tb setTitle:(self.favTracks.count > 0 ? [NSString stringWithFormat:@"❤️ FAV (%lu)", (unsigned long)self.favTracks.count] : @"❤️ FAVORITES") forState:UIControlStateNormal];
+            [tb setTitle:(self.favTracks.count > 0 ? [NSString stringWithFormat:@"FAVORITES (%lu)", (unsigned long)self.favTracks.count] : @"FAVORITES") forState:UIControlStateNormal];
         }
-        tb.backgroundColor = active ? [g colorWithAlphaComponent:0.26] : [UIColor colorWithWhite:1.0 alpha:0.06];
-        tb.layer.borderColor = (active ? [g colorWithAlphaComponent:0.82] : [UIColor colorWithWhite:1.0 alpha:0.14]).CGColor;
-        [tb setTitleColor:(active ? [UIColor whiteColor] : [UIColor colorWithWhite:0.70 alpha:1.0]) forState:UIControlStateNormal];
+        UIColor *icCol = active ? (tb.tag == 1 ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:1.0] : g) : [UIColor colorWithWhite:1.0 alpha:0.50];
+        [tb setImage:TRDDeckVectorIcon(tabIcons[tb.tag], 14.0, icCol) forState:UIControlStateNormal];
+        tb.backgroundColor = active ? [UIColor colorWithWhite:1.0 alpha:0.08] : [UIColor clearColor];
+        [tb setTitleColor:(active ? [UIColor whiteColor] : [UIColor colorWithWhite:1.0 alpha:0.54]) forState:UIControlStateNormal];
+        if (active && self.tabUnderline) {
+            UIColor *barCol = (tb.tag == 1) ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:1.0] : g;
+            [UIView animateWithDuration:0.22 animations:^{
+                self.tabUnderline.frame = CGRectMake(tb.frame.origin.x + 12, 56, tb.frame.size.width - 24, 2.5);
+                self.tabUnderline.backgroundColor = barCol;
+            }];
+        }
     }
     BOOL isMood = (self.selectedTab == 3);
     self.moodGrid.hidden = !isMood;
@@ -481,8 +663,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     if (!isMood) {
         NSArray *list = [self activeTrackList];
         self.emptyHint.hidden = (list.count > 0);
-        if (self.selectedTab == 0) self.emptyHint.text = @"ยังไม่มีคิวเพลงในขณะนี้\nลองสั่งค้นหาเพลงผ่านไมค์หรือเลือกแท็บ 🎧 MOOD MIX ครับ";
-        else if (self.selectedTab == 1) self.emptyHint.text = @"ยังไม่มีเพลงโปรด\nกดปุ่ม ♡ SAVE ด้านซ้ายเพื่อเก็บเพลงที่ชอบได้เลยครับ";
+        if (self.selectedTab == 0) self.emptyHint.text = @"ยังไม่มีคิวเพลงในขณะนี้\nพิมพ์ค้นหาด้านบนหรือเลือกแท็บ MOOD MIX ได้เลยครับ";
+        else if (self.selectedTab == 1) self.emptyHint.text = @"ยังไม่มีเพลงโปรด\nแตะปุ่มหัวใจด้านซ้ายหรือท้ายเพลงเพื่อเก็บเพลงที่ชอบได้เลยครับ";
         else self.emptyHint.text = @"ยังไม่มีประวัติเพลงที่เพิ่งฟัง\nเมื่อเริ่มเล่นเพลง ระบบจะบันทึกให้อัตโนมัติครับ";
     } else {
         self.emptyHint.hidden = YES;
@@ -491,24 +673,23 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 
 - (void)refreshFavoriteButton {
     BOOL fav = TRDIsTrackFavorited(self.currentTitle);
-    [self.favBtn setTitle:(fav ? @"❤️ SAVED" : @"♡ SAVE") forState:UIControlStateNormal];
-    self.favBtn.backgroundColor = fav ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.32] : [UIColor colorWithWhite:1.0 alpha:0.08];
-    self.favBtn.layer.borderColor = (fav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.85] : [UIColor colorWithWhite:1.0 alpha:0.18]).CGColor;
-    [self.favBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    UIColor *ruby = [UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0];
+    [self.favBtn setImage:TRDDeckVectorIcon(fav ? 3 : 2, 18.0, fav ? ruby : [UIColor colorWithWhite:1.0 alpha:0.75]) forState:UIControlStateNormal];
+    self.favBtn.backgroundColor = fav ? [ruby colorWithAlphaComponent:0.22] : [UIColor colorWithWhite:1.0 alpha:0.07];
+    self.favBtn.layer.borderColor = (fav ? [ruby colorWithAlphaComponent:0.75] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
 }
 
 - (void)applyGlow:(UIColor *)glow {
-    self.glowColor = glow ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
-    self.card.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.55].CGColor;
-    self.leftArt.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.80].CGColor;
+    self.glowColor = glow ?: [UIColor colorWithRed:0.18 green:0.86 blue:1.0 alpha:1.0];
+    self.leftArtShadow.layer.shadowColor = self.glowColor.CGColor;
     self.cardGlow.colors = @[
-        (id)[self.glowColor colorWithAlphaComponent:0.24].CGColor,
-        (id)[self.glowColor colorWithAlphaComponent:0.06].CGColor,
+        (id)[self.glowColor colorWithAlphaComponent:0.22].CGColor,
+        (id)[self.glowColor colorWithAlphaComponent:0.05].CGColor,
         (id)[UIColor clearColor].CGColor
     ];
     if (self.searchGoBtn) {
-        self.searchGoBtn.backgroundColor = [self.glowColor colorWithAlphaComponent:0.26];
-        self.searchGoBtn.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.78].CGColor;
+        self.searchGoBtn.backgroundColor = [self.glowColor colorWithAlphaComponent:0.24];
+        self.searchGoBtn.layer.borderColor = [self.glowColor colorWithAlphaComponent:0.75].CGColor;
     }
     [self refreshTabStyling];
 }
@@ -522,11 +703,11 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     [self updateNowPlayingTitle:title artist:artist artwork:art glow:glow duration:dur playing:playing];
     [self reloadAllData];
     self.alpha = 0.0;
-    self.card.transform = CGAffineTransformMakeTranslation(0, 48.0);
+    self.card.transform = CGAffineTransformMakeTranslation(0, 42.0);
     self.layer.zPosition = 99995.0;
     [hostView addSubview:self];
     [hostView bringSubviewToFront:self];
-    [UIView animateWithDuration:0.30 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+    [UIView animateWithDuration:0.30 delay:0 usingSpringWithDamping:0.86 initialSpringVelocity:0.35 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         self.alpha = 1.0;
         self.card.transform = CGAffineTransformIdentity;
     } completion:nil];
@@ -539,8 +720,12 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     self.isPlaying = playing;
     self.leftTitle.text = self.currentTitle;
     self.leftArtist.text = self.currentArtist;
-    if (art) self.leftArt.image = art;
-    [self.playPauseBtn setTitle:(playing ? @"❚❚" : @"▶") forState:UIControlStateNormal];
+    if (art) {
+        self.leftArt.image = art;
+        self.backdropArtView.image = TRDMakeSoftBackdropImage(art);
+    }
+    UIColor *darkInk = [UIColor colorWithRed:0.05 green:0.06 blue:0.09 alpha:1.0];
+    [self.playPauseBtn setImage:TRDDeckVectorIcon(playing ? 12 : 11, 22.0, darkInk) forState:UIControlStateNormal];
     [self applyGlow:glow];
     [self refreshFavoriteButton];
 }
@@ -548,7 +733,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 - (void)updateLyricsLines:(NSArray<NSDictionary *> *)lines atTime:(double)elapsed {
     if (!lines.count) {
         self.lyricPrev.text = @"";
-        self.lyricCur.text = @"กำลังเล่นเพลงจาก audioNINJA";
+        self.lyricCur.text = @"Playing via audioNINJA";
         self.lyricNext.text = @"";
         return;
     }
@@ -588,7 +773,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     if (idx < 0 || idx >= (NSInteger)self.moodPresets.count) return;
     NSDictionary *m = self.moodPresets[idx];
     if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
-        [self.delegate musicDeckPlayQuery:m[@"q"] displayTitle:[NSString stringWithFormat:@"%@ %@", m[@"icon"], m[@"name"]]];
+        [self.delegate musicDeckPlayQuery:m[@"q"] displayTitle:m[@"name"]];
     }
     [self dismiss];
 }
@@ -623,7 +808,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     [self.searchField resignFirstResponder];
     [UIView animateWithDuration:0.22 animations:^{
         self.alpha = 0.0;
-        self.card.transform = CGAffineTransformMakeTranslation(0, 36.0);
+        self.card.transform = CGAffineTransformMakeTranslation(0, 32.0);
     } completion:^(BOOL fin) {
         [self removeFromSuperview];
         if ([self.delegate respondsToSelector:@selector(musicDeckDidDismiss)]) {
@@ -644,7 +829,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    static NSString *cid = @"TRDDeckCell";
+    static NSString *cid = @"TRDDeckCellV2";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cid];
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid];
@@ -654,16 +839,21 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 4, tableView.bounds.size.width - 4, 56)];
         hl.tag = 99100;
         hl.layer.cornerRadius = 12.0;
-        hl.layer.borderWidth = 0.9;
+        hl.layer.borderWidth = 0.85;
         [cell.contentView addSubview:hl];
 
-        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(8, 18, 28, 28)];
+        UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(8, 18, 26, 28)];
         num.tag = 99101;
-        num.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightBold];
+        num.font = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightBold];
         num.textAlignment = NSTextAlignmentCenter;
         [cell.contentView addSubview:num];
 
-        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(40, 10, 44, 44)];
+        UIImageView *eqIv = [[UIImageView alloc] initWithFrame:CGRectMake(12, 24, 16, 16)];
+        eqIv.tag = 99107;
+        eqIv.hidden = YES;
+        [cell.contentView addSubview:eqIv];
+
+        UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(38, 10, 44, 44)];
         iv.tag = 99102;
         iv.contentMode = UIViewContentModeScaleAspectFill;
         iv.clipsToBounds = YES;
@@ -671,30 +861,28 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [cell.contentView addSubview:iv];
 
-        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(96, 11, tableView.bounds.size.width - 196, 22)];
+        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(94, 11, tableView.bounds.size.width - 194, 22)];
         tt.tag = 99103;
         tt.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
-        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(96, 35, tableView.bounds.size.width - 196, 18)];
+        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(94, 35, tableView.bounds.size.width - 194, 18)];
         ar.tag = 99104;
         ar.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
-        ar.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+        ar.textColor = [UIColor colorWithWhite:1.0 alpha:0.58];
         [cell.contentView addSubview:ar];
 
-        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 96, 20, 46, 24)];
+        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 94, 20, 44, 24)];
         du.tag = 99105;
         du.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightSemibold];
-        du.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
+        du.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
         du.textAlignment = NSTextAlignmentRight;
         [cell.contentView addSubview:du];
 
         UIButton *rowFav = [UIButton buttonWithType:UIButtonTypeCustom];
         rowFav.tag = 99106;
-        rowFav.frame = CGRectMake(tableView.bounds.size.width - 44, 14, 36, 36);
-        rowFav.layer.cornerRadius = 10.0;
-        rowFav.layer.borderWidth = 0.85;
-        rowFav.titleLabel.font = [UIFont boldSystemFontOfSize:16.0];
+        rowFav.frame = CGRectMake(tableView.bounds.size.width - 42, 14, 36, 36);
+        rowFav.layer.cornerRadius = 18.0;
         [rowFav addTarget:self action:@selector(rowFavTapped:) forControlEvents:UIControlEventTouchUpInside];
         [cell.contentView addSubview:rowFav];
     }
@@ -709,26 +897,31 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 
     UIView *hl = [cell.contentView viewWithTag:99100];
     UILabel *num = (UILabel *)[cell.contentView viewWithTag:99101];
+    UIImageView *eqIv = (UIImageView *)[cell.contentView viewWithTag:99107];
     UIImageView *iv = (UIImageView *)[cell.contentView viewWithTag:99102];
     UILabel *tt = (UILabel *)[cell.contentView viewWithTag:99103];
     UILabel *ar = (UILabel *)[cell.contentView viewWithTag:99104];
     UILabel *du = (UILabel *)[cell.contentView viewWithTag:99105];
     UIButton *rowFav = (UIButton *)[cell.contentView viewWithTag:99106];
-    rowFav.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
-    [rowFav setTitle:(isFavRow ? @"❤️" : @"♡") forState:UIControlStateNormal];
-    rowFav.backgroundColor = isFavRow ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.28] : [UIColor colorWithWhite:1.0 alpha:0.06];
-    rowFav.layer.borderColor = (isFavRow ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.85] : [UIColor colorWithWhite:1.0 alpha:0.15]).CGColor;
-    [rowFav setTitleColor:(isFavRow ? [UIColor whiteColor] : [UIColor colorWithWhite:0.70 alpha:1.0]) forState:UIControlStateNormal];
 
-    UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
-    hl.backgroundColor = isCurrent ? [g colorWithAlphaComponent:0.18] : [UIColor clearColor];
-    hl.layer.borderColor = (isCurrent ? [g colorWithAlphaComponent:0.62] : [UIColor clearColor]).CGColor;
-    num.text = isCurrent ? @"▶" : [NSString stringWithFormat:@"%02ld", (long)(indexPath.row + 1)];
-    num.textColor = isCurrent ? g : [UIColor colorWithWhite:0.55 alpha:1.0];
+    UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.18 green:0.86 blue:1.0 alpha:1.0];
+    UIColor *ruby = [UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0];
+    hl.backgroundColor = isCurrent ? [g colorWithAlphaComponent:0.16] : [UIColor clearColor];
+    hl.layer.borderColor = (isCurrent ? [g colorWithAlphaComponent:0.55] : [UIColor clearColor]).CGColor;
+    num.hidden = isCurrent;
+    num.text = [NSString stringWithFormat:@"%02ld", (long)(indexPath.row + 1)];
+    num.textColor = [UIColor colorWithWhite:1.0 alpha:0.42];
+    eqIv.hidden = !isCurrent;
+    if (isCurrent) eqIv.image = TRDDeckVectorIcon(14, 16.0, g);
+
     tt.text = title;
     tt.textColor = isCurrent ? g : [UIColor whiteColor];
     ar.text = artist.length ? artist : @"audioNINJA";
     du.text = TRDDeckFormatDuration(dur);
+
+    rowFav.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
+    [rowFav setImage:TRDDeckVectorIcon(isFavRow ? 3 : 2, 16.0, isFavRow ? ruby : [UIColor colorWithWhite:1.0 alpha:0.42]) forState:UIControlStateNormal];
+    rowFav.backgroundColor = isFavRow ? [ruby colorWithAlphaComponent:0.18] : [UIColor clearColor];
 
     NSString *thumbURL = [tr[@"thumbnail"] isKindOfClass:[NSString class]] ? tr[@"thumbnail"] : @"";
     NSString *vid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
