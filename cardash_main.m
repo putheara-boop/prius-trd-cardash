@@ -13017,15 +13017,75 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [self showVoiceToast:greet color:[UIColor colorWithRed:0.25 green:0.95 blue:0.65 alpha:1.0] autoHide:4.5];
  }
  [self updateHeadlightBeamsUI:obd];
+ // 1. 12V Aux Battery Early-Warning (< 11.8V) with Toast + Telegram Push (once per drive)
+ static BOOL sAlertedLow12V = NO;
+ if(obd.isConnected && obd.auxBatteryVoltage > 5.0 && obd.auxBatteryVoltage < 11.8){
+  if(!sAlertedLow12V){
+   sAlertedLow12V = YES;
+   NSString *msg12 = [NSString stringWithFormat:@"⚠️ 12V BATTERY LOW (%.2f V) — ควรเช็กแบตลูกเล็ก 12V ก่อนสตาร์ทไม่ติดครับ!", obd.auxBatteryVoltage];
+   [self showVoiceToast:msg12 color:[UIColor colorWithRed:1.0 green:0.32 blue:0.36 alpha:1.0] autoHide:5.5];
+   NSDictionary *tgCfg = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/telegram-config.plist"];
+   NSString *tk = [tgCfg[@"token"] isKindOfClass:[NSString class]] ? tgCfg[@"token"] : @"";
+   NSString *cid = [tgCfg[@"chatId"] isKindOfClass:[NSString class]] ? tgCfg[@"chatId"] : @"";
+   if(tk.length && cid.length){
+    NSString *uStr = [NSString stringWithFormat:@"https://api.telegram.org/bot%@/sendMessage", tk];
+    NSMutableURLRequest *rq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:uStr]];
+    rq.HTTPMethod = @"POST";
+    [rq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    rq.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"chat_id":cid, @"text":[NSString stringWithFormat:@"🔋 PRIUS 12V WARNING\nแรงดันแบตลูกเล็ก 12V ต่ำ: %.2f V\nแนะนำตรวจเช็กแบตเตอรี่ 12V ครับ", obd.auxBatteryVoltage]} options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:rq completionHandler:^(NSData *d, NSURLResponse *r, NSError *e){}] resume];
+   }
+  }
+ } else if(obd.auxBatteryVoltage >= 12.6){
+  sAlertedLow12V = NO;
+ }
+
+ // 2. Automatic 0-60 / 0-100 km/h OBD Acceleration Timer
+ static int sAccelState = 0; // 0=idle, 1=armed@0, 2=running
+ static NSTimeInterval sAccelStart = 0;
+ static double sAccel60 = 0;
+ if(obd.isConnected){
+  double spd = obd.currentSpeedKmh;
+  NSTimeInterval up = [NSProcessInfo processInfo].systemUptime;
+  if(spd < 1.0){
+   sAccelState = 1; sAccel60 = 0;
+  } else if(sAccelState == 1 && spd >= 3.0){
+   sAccelState = 2; sAccelStart = up; sAccel60 = 0;
+  } else if(sAccelState == 2){
+   double dt = up - sAccelStart;
+   if(dt > 25.0 || spd < 2.0){
+    sAccelState = 0;
+   } else {
+    if(sAccel60 <= 0 && spd >= 60.0){
+     sAccel60 = dt;
+     [self showVoiceToast:[NSString stringWithFormat:@"🏁 0–60 km/h: %.2f sec", sAccel60] color:[UIColor colorWithRed:0.20 green:0.95 blue:1.0 alpha:1.0] autoHide:3.5];
+    }
+    if(spd >= 100.0){
+     [self showVoiceToast:[NSString stringWithFormat:@"🏁 0–100 km/h: %.2f sec (0–60: %.2fs)", dt, sAccel60] color:[UIColor colorWithRed:0.22 green:0.98 blue:0.58 alpha:1.0] autoHide:5.0];
+     sAccelState = 0;
+    }
+   }
+  }
+ }
+
+ // 3. Live HV Power (kW) + Prius S1-S4 Warm-Up Stage on Energy Flow Banner
  if(self.energyFlowLabel){
   NSString *ef = nil;
   NSString *lightSuffix = (obd.headlightSensorsLive && (obd.tailLightsOn || obd.headlightsOn || obd.highBeamOn)) ? [NSString stringWithFormat:@" • 💡 %@", obd.lightStateLabel] : @"";
+  NSString *stageTag = @"S1 WARM";
+  if(obd.coolantTempC >= 73.0) stageTag = @"S4 HYBRID";
+  else if(obd.coolantTempC >= 65.0) stageTag = @"S3 CHECK";
+  else if(obd.coolantTempC >= 40.0) stageTag = @"S2 WARM";
+  NSString *kwTag = @"";
+  if(fabs(hvKW) >= 0.4){
+   kwTag = (hvKW < 0) ? [NSString stringWithFormat:@" • ♻️ REGEN %.1f kW", fabs(hvKW)] : [NSString stringWithFormat:@" • ⚡ +%.1f kW", hvKW];
+  }
   if(!obd.isConnected){
    ef = [NSString stringWithFormat:@"🔍 %@  •  RPM %ld", obd.connectionStatus ?: @"Scanning", (long)obd.engineRPM];
   } else if(obd.engineRPM > 100){
-   ef = [NSString stringWithFormat:@"🔥 ICE %ld RPM • ⛽ %.1f L (~%.0f กม.)%@", (long)obd.engineRPM, obd.fuelRemainingLiters, estRangeKm, lightSuffix];
+   ef = [NSString stringWithFormat:@"🔥 ICE %ld RPM • %@%@ • ⛽ %.1fL%@", (long)obd.engineRPM, stageTag, kwTag, obd.fuelRemainingLiters, lightSuffix];
   } else {
-   ef = [NSString stringWithFormat:@"🍃 EV READY • ⛽ %.1f L (~%.0f กม.)%@", obd.fuelRemainingLiters, estRangeKm, lightSuffix];
+   ef = [NSString stringWithFormat:@"🍃 EV • %@%@ • ⛽ %.1fL (~%.0f km)%@", stageTag, kwTag, obd.fuelRemainingLiters, estRangeKm, lightSuffix];
   }
   if(![self.energyFlowLabel.text isEqualToString:ef]) self.energyFlowLabel.text = ef;
  }
