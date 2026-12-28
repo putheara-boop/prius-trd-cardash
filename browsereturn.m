@@ -1560,6 +1560,60 @@ static void TRDHandleVoiceSearchIfPending(void){
 static void (*orig_LTPlayer_downloadAndPlayURL)(id, SEL, NSString *, NSString *) = NULL;
 static NSURLSessionDataTask *gTRDActiveChunkTask = nil;
 static NSURLSession *gTRDAndroidPlayerSession = nil;
+static NSMutableDictionary *gTRDRealDurationByVid = nil;
+
+static NSString *TRDCurrentNinjaVid(id player){
+ if(!player){
+  Class plCls = NSClassFromString(@"LTPlayerController");
+  if(plCls && [plCls respondsToSelector:@selector(sharedController)]) player = [plCls sharedController];
+ }
+ if(!player) return nil;
+ @try {
+  NSString *v = [player valueForKey:@"streamVideoId"];
+  if([v isKindOfClass:[NSString class]] && v.length == 11) return v;
+  v = [player valueForKey:@"pendingVideoId"];
+  if([v isKindOfClass:[NSString class]] && v.length == 11) return v;
+  NSArray *q = [player respondsToSelector:@selector(queue)] ? [(id<TRDBrowseNinjaPlayer>)player queue] : nil;
+  NSInteger idx = [player respondsToSelector:@selector(currentIndex)] ? [(id<TRDBrowseNinjaPlayer>)player currentIndex] : -1;
+  if([q isKindOfClass:[NSArray class]] && idx >= 0 && idx < (NSInteger)q.count){
+   id tr = q[idx];
+   if([tr respondsToSelector:@selector(videoId)]){
+    NSString *qv = [tr videoId];
+    if([qv isKindOfClass:[NSString class]] && qv.length == 11) return qv;
+   }
+  }
+ } @catch(NSException *e){}
+ return nil;
+}
+
+static double (*orig_LTPlayer_duration)(id, SEL) = NULL;
+static double Hook_LTPlayer_duration(id self, SEL _cmd){
+ double origDur = orig_LTPlayer_duration ? orig_LTPlayer_duration(self, _cmd) : 0.0;
+ NSString *vid = TRDCurrentNinjaVid(self);
+ double realDur = (vid.length && gTRDRealDurationByVid) ? [gTRDRealDurationByVid[vid] doubleValue] : 0.0;
+ if(realDur > 5.0 && (!isfinite(origDur) || origDur <= 0.0 || origDur > realDur * 1.15 || origDur < realDur * 0.65)){
+  return realDur;
+ }
+ return origDur;
+}
+
+static void (*orig_MPNowPlaying_setInfo)(id, SEL, NSDictionary *) = NULL;
+static void Hook_MPNowPlaying_setInfo(id self, SEL _cmd, NSDictionary *info){
+ NSDictionary *outInfo = info;
+ if([info isKindOfClass:[NSDictionary class]] && gTRDRealDurationByVid.count > 0){
+  NSString *vid = TRDCurrentNinjaVid(nil);
+  double realDur = (vid.length) ? [gTRDRealDurationByVid[vid] doubleValue] : 0.0;
+  if(realDur > 5.0){
+   double curDur = [info[MPMediaItemPropertyPlaybackDuration] doubleValue];
+   if(!isfinite(curDur) || curDur <= 0.0 || curDur > realDur * 1.15 || curDur < realDur * 0.65){
+    NSMutableDictionary *m = [info mutableCopy];
+    m[MPMediaItemPropertyPlaybackDuration] = @(realDur);
+    outInfo = m;
+   }
+  }
+ }
+ if(orig_MPNowPlaying_setInfo) orig_MPNowPlaying_setInfo(self, _cmd, outInfo);
+}
 
 static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, NSUInteger gen, dispatch_queue_t sq, long long offset, long long knownTotal){
  dispatch_async(sq, ^{
@@ -1804,15 +1858,23 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
    BOOL hasVisionOS140 = NO;
    NSDictionary *vosFmt140 = nil;
    if(!err && [json isKindOfClass:[NSDictionary class]]){
+    double realSec = 0.0;
+    NSDictionary *vDet = [json[@"videoDetails"] isKindOfClass:[NSDictionary class]] ? json[@"videoDetails"] : nil;
+    if(vDet[@"lengthSeconds"]) realSec = [vDet[@"lengthSeconds"] doubleValue];
     NSDictionary *sd = json[@"streamingData"];
     if([sd isKindOfClass:[NSDictionary class]]){
      for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
       if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"url"] isKindOfClass:[NSString class]] && [af[@"url"] containsString:@"c=VISIONOS"]){
        hasVisionOS140 = YES;
        vosFmt140 = af;
+       if(realSec <= 0.0 && af[@"approxDurationMs"]) realSec = [af[@"approxDurationMs"] doubleValue] / 1000.0;
        fmCount = 1;
        break;
       }
+     }
+     if(reqVid.length == 11 && realSec > 5.0){
+      if(!gTRDRealDurationByVid) gTRDRealDurationByVid = [NSMutableDictionary dictionary];
+      gTRDRealDurationByVid[reqVid] = @(realSec);
      }
      if(hasVisionOS140 && vosFmt140){
       NSMutableDictionary *mj = [json mutableCopy];
@@ -2358,6 +2420,18 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
   Method mDlPlay = playerClass ? class_getInstanceMethod(playerClass, NSSelectorFromString(@"downloadAndPlayURL:videoId:")) : NULL;
   if(mDlPlay){
    orig_LTPlayer_downloadAndPlayURL = (void (*)(id, SEL, NSString *, NSString *))method_setImplementation(mDlPlay, (IMP)Hook_LTPlayer_downloadAndPlayURL);
+  }
+  Method mDur = playerClass ? class_getInstanceMethod(playerClass, @selector(duration)) : NULL;
+  if(mDur && method_getNumberOfArguments(mDur) == 2){
+   char *rt = method_copyReturnType(mDur);
+   if(rt && rt[0] == 'd'){
+    orig_LTPlayer_duration = (double (*)(id, SEL))method_setImplementation(mDur, (IMP)Hook_LTPlayer_duration);
+   }
+   free(rt);
+  }
+  Method mNP = class_getInstanceMethod([MPNowPlayingInfoCenter class], @selector(setNowPlayingInfo:));
+  if(mNP){
+   orig_MPNowPlaying_setInfo = (void (*)(id, SEL, NSDictionary *))method_setImplementation(mNP, (IMP)Hook_MPNowPlaying_setInfo);
   }
 
    name=@"LTPlayerController";selector=@"playQueue:atIndex:";replacement=(IMP)Music;original=(IMP *)&oldMusic;a="@";b="iIqQ";
