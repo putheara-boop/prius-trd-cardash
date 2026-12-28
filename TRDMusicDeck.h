@@ -468,6 +468,9 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
     for (UIButton *tb in self.tabButtons) {
         BOOL active = (tb.tag == self.selectedTab);
+        if (tb.tag == 1) {
+            [tb setTitle:(self.favTracks.count > 0 ? [NSString stringWithFormat:@"❤️ FAV (%lu)", (unsigned long)self.favTracks.count] : @"❤️ FAVORITES") forState:UIControlStateNormal];
+        }
         tb.backgroundColor = active ? [g colorWithAlphaComponent:0.26] : [UIColor colorWithWhite:1.0 alpha:0.06];
         tb.layer.borderColor = (active ? [g colorWithAlphaComponent:0.82] : [UIColor colorWithWhite:1.0 alpha:0.14]).CGColor;
         [tb setTitleColor:(active ? [UIColor whiteColor] : [UIColor colorWithWhite:0.70 alpha:1.0]) forState:UIControlStateNormal];
@@ -668,23 +671,32 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [cell.contentView addSubview:iv];
 
-        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(96, 11, tableView.bounds.size.width - 156, 22)];
+        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(96, 11, tableView.bounds.size.width - 196, 22)];
         tt.tag = 99103;
         tt.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
-        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(96, 35, tableView.bounds.size.width - 156, 18)];
+        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(96, 35, tableView.bounds.size.width - 196, 18)];
         ar.tag = 99104;
         ar.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
         ar.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
         [cell.contentView addSubview:ar];
 
-        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 56, 20, 48, 24)];
+        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 96, 20, 46, 24)];
         du.tag = 99105;
         du.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightSemibold];
         du.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
         du.textAlignment = NSTextAlignmentRight;
         [cell.contentView addSubview:du];
+
+        UIButton *rowFav = [UIButton buttonWithType:UIButtonTypeCustom];
+        rowFav.tag = 99106;
+        rowFav.frame = CGRectMake(tableView.bounds.size.width - 44, 14, 36, 36);
+        rowFav.layer.cornerRadius = 10.0;
+        rowFav.layer.borderWidth = 0.85;
+        rowFav.titleLabel.font = [UIFont boldSystemFontOfSize:16.0];
+        [rowFav addTarget:self action:@selector(rowFavTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [cell.contentView addSubview:rowFav];
     }
 
     NSArray *list = [self activeTrackList];
@@ -693,6 +705,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     NSString *artist = [tr[@"artist"] isKindOfClass:[NSString class]] ? tr[@"artist"] : @"";
     double dur = [tr[@"duration"] isKindOfClass:[NSNumber class]] ? [tr[@"duration"] doubleValue] : 0;
     BOOL isCurrent = (self.selectedTab == 0 && indexPath.row == self.queueIndex) || ([title isEqualToString:self.currentTitle]);
+    BOOL isFavRow = TRDIsTrackFavorited(title);
 
     UIView *hl = [cell.contentView viewWithTag:99100];
     UILabel *num = (UILabel *)[cell.contentView viewWithTag:99101];
@@ -700,6 +713,12 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     UILabel *tt = (UILabel *)[cell.contentView viewWithTag:99103];
     UILabel *ar = (UILabel *)[cell.contentView viewWithTag:99104];
     UILabel *du = (UILabel *)[cell.contentView viewWithTag:99105];
+    UIButton *rowFav = (UIButton *)[cell.contentView viewWithTag:99106];
+    rowFav.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
+    [rowFav setTitle:(isFavRow ? @"❤️" : @"♡") forState:UIControlStateNormal];
+    rowFav.backgroundColor = isFavRow ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.28] : [UIColor colorWithWhite:1.0 alpha:0.06];
+    rowFav.layer.borderColor = (isFavRow ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.85] : [UIColor colorWithWhite:1.0 alpha:0.15]).CGColor;
+    [rowFav setTitleColor:(isFavRow ? [UIColor whiteColor] : [UIColor colorWithWhite:0.70 alpha:1.0]) forState:UIControlStateNormal];
 
     UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
     hl.backgroundColor = isCurrent ? [g colorWithAlphaComponent:0.18] : [UIColor clearColor];
@@ -742,6 +761,23 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
     }
     return cell;
+}
+
+- (void)rowFavTapped:(UIButton *)sender {
+    NSInteger idx = [sender.accessibilityValue integerValue];
+    NSArray *list = [self activeTrackList];
+    if (idx < 0 || idx >= (NSInteger)list.count) return;
+    NSDictionary *tr = list[idx];
+    NSString *tt = [tr[@"title"] isKindOfClass:[NSString class]] ? tr[@"title"] : @"";
+    NSString *ar = [tr[@"artist"] isKindOfClass:[NSString class]] ? tr[@"artist"] : @"";
+    NSString *vid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
+    NSString *thumb = [tr[@"thumbnail"] isKindOfClass:[NSString class]] ? tr[@"thumbnail"] : @"";
+    double dur = [tr[@"duration"] isKindOfClass:[NSNumber class]] ? [tr[@"duration"] doubleValue] : 0;
+    BOOL nowFav = TRDToggleFavoriteTrack(tt, ar, vid, thumb, dur);
+    [self reloadAllData];
+    if ([self.delegate respondsToSelector:@selector(musicDeckDidToggleFavorite:title:)]) {
+        [self.delegate musicDeckDidToggleFavorite:nowFav title:tt];
+    }
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

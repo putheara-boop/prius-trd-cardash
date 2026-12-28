@@ -8100,17 +8100,29 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  bLbl.text = [NSString stringWithFormat:@"NOW PLAYING  •  %@", badge.length ? badge : @"DIRECT AAC"];
  [banner addSubview:bLbl];
 
- UILabel *tLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 23, bw - 82, 22)];
+ UILabel *tLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 23, bw - 126, 22)];
  tLbl.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
  tLbl.textColor = [UIColor whiteColor];
  tLbl.text = title;
  [banner addSubview:tLbl];
 
- UILabel *aLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 45, bw - 82, 16)];
+ UILabel *aLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 45, bw - 126, 16)];
  aLbl.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
  aLbl.textColor = [UIColor colorWithWhite:0.76 alpha:1.0];
  aLbl.text = artist.length ? artist : @"audioNINJA";
  [banner addSubview:aLbl];
+
+ BOOL bFav = TRDIsTrackFavorited(title);
+ UIButton *bFavBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+ bFavBtn.frame = CGRectMake(bw - 48, 15, 38, 38);
+ bFavBtn.layer.cornerRadius = 11.0;
+ bFavBtn.layer.borderWidth = 0.9;
+ bFavBtn.backgroundColor = bFav ? [UIColor colorWithRed:0.88 green:0.16 blue:0.32 alpha:0.32] : [UIColor colorWithWhite:1.0 alpha:0.08];
+ bFavBtn.layer.borderColor = (bFav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:0.85] : [UIColor colorWithWhite:1.0 alpha:0.18]).CGColor;
+ [bFavBtn setTitle:(bFav ? @"❤️" : @"♡") forState:UIControlStateNormal];
+ bFavBtn.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
+ [bFavBtn addTarget:self action:@selector(toggleFavoriteCurrentTrack) forControlEvents:UIControlEventTouchUpInside];
+ [banner addSubview:bFavBtn];
 
  banner.layer.zPosition = 99992.0;
  [self.view addSubview:banner];
