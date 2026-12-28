@@ -4815,7 +4815,7 @@ static NSInteger gTRDLightShowStage = 0;
  self.gps=[CLLocationManager new];self.gps.delegate=self;self.gps.desiredAccuracy=kCLLocationAccuracyBest;self.gps.distanceFilter=kCLDistanceFilterNone;self.gps.activityType=CLActivityTypeAutomotiveNavigation;
  self.audioBars=[[AudioBars alloc]init];[self.view addSubview:self.audioBars];
  self.network=[self label:14 color:[UIColor lightGrayColor]];self.network.textAlignment=NSTextAlignmentRight;self.network.hidden=YES;
- self.statusStrip=[UIView new];[self.view addSubview:self.statusStrip];NSMutableArray *chips=[NSMutableArray array];for(NSString *name in @[@"CAR BT",@"WI-FI",@"AUDIO",@"GPS",@"POWER"]){UIButton *chip=[UIButton buttonWithType:UIButtonTypeCustom];chip.backgroundColor=[UIColor colorWithWhite:.055 alpha:1];chip.layer.cornerRadius=5;chip.layer.borderWidth=1;chip.layer.borderColor=[UIColor colorWithWhite:.14 alpha:1].CGColor;chip.tag=310+chips.count;[chip addTarget:self action:@selector(statusChipTapped:) forControlEvents:UIControlEventTouchUpInside];UILabel *title=[UILabel new];title.tag=301;title.text=name;title.font=[UIFont boldSystemFontOfSize:8];title.textColor=[UIColor colorWithWhite:.48 alpha:1];title.textAlignment=NSTextAlignmentCenter;title.userInteractionEnabled=NO;[chip addSubview:title];UILabel *value=[UILabel new];value.tag=302;value.font=[UIFont boldSystemFontOfSize:11];value.adjustsFontSizeToFitWidth=YES;value.minimumScaleFactor=.7;value.textColor=[UIColor lightGrayColor];value.textAlignment=NSTextAlignmentCenter;value.lineBreakMode=NSLineBreakByTruncatingMiddle;value.userInteractionEnabled=NO;[chip addSubview:value];[self.statusStrip addSubview:chip];[chips addObject:chip];}self.statusChips=chips;
+ self.statusStrip=[UIView new];self.statusStrip.backgroundColor=[UIColor colorWithRed:0.045 green:0.060 blue:0.090 alpha:0.92];self.statusStrip.layer.cornerRadius=11;self.statusStrip.layer.borderWidth=0.85;self.statusStrip.layer.borderColor=[UIColor colorWithWhite:1.0 alpha:0.12].CGColor;self.statusStrip.clipsToBounds=YES;[self.view addSubview:self.statusStrip];NSMutableArray *chips=[NSMutableArray array];for(NSString *name in @[@"CAR BT",@"WI-FI",@"AUDIO",@"GPS",@"POWER"]){UIButton *chip=[UIButton buttonWithType:UIButtonTypeCustom];chip.backgroundColor=[UIColor clearColor];chip.layer.cornerRadius=6;chip.layer.borderWidth=0;chip.tag=310+chips.count;[chip addTarget:self action:@selector(statusChipTapped:) forControlEvents:UIControlEventTouchUpInside];UILabel *title=[UILabel new];title.tag=301;title.text=name;title.font=[UIFont boldSystemFontOfSize:8];title.textColor=[UIColor colorWithWhite:.52 alpha:1];title.textAlignment=NSTextAlignmentCenter;title.userInteractionEnabled=NO;[chip addSubview:title];UILabel *value=[UILabel new];value.tag=302;value.font=[UIFont boldSystemFontOfSize:11];value.adjustsFontSizeToFitWidth=YES;value.minimumScaleFactor=.7;value.textColor=[UIColor lightGrayColor];value.textAlignment=NSTextAlignmentCenter;value.lineBreakMode=NSLineBreakByTruncatingMiddle;value.userInteractionEnabled=NO;[chip addSubview:value];[self.statusStrip addSubview:chip];[chips addObject:chip];}self.statusChips=chips;
  self.clock=[self label:160 color:[UIColor whiteColor]];self.clock.font=[UIFont fontWithName:@"HelveticaNeue-UltraLight" size:160]?:[UIFont systemFontOfSize:160];self.clock.textAlignment=NSTextAlignmentCenter;self.clock.adjustsFontSizeToFitWidth=YES;
  self.date=[self label:22 color:[UIColor colorWithWhite:.72 alpha:1]];self.date.textAlignment=NSTextAlignmentCenter;
  self.nowPanel=[[UIView alloc]init];self.nowPanel.backgroundColor=[UIColor colorWithWhite:.055 alpha:.95];self.nowPanel.layer.cornerRadius=6;self.nowPanel.layer.borderWidth=1;self.nowPanel.layer.borderColor=[UIColor colorWithWhite:.17 alpha:1].CGColor;[self.view addSubview:self.nowPanel];
@@ -7939,6 +7939,27 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
    self.lyricsBtn.layer.borderColor = [target colorWithAlphaComponent:0.75].CGColor;
   }
   if(self.lyricsLabel && !self.driveMode) self.lyricsLabel.textColor = [target colorWithAlphaComponent:0.98];
+  // Cabin Ambient Sync across BOTH Home & Drive Mode cards + OLED Clock Halo!
+  CGColorRef subtleAmb = [target colorWithAlphaComponent:0.30].CGColor;
+  if(self.driveLeftCard) self.driveLeftCard.layer.borderColor = subtleAmb;
+  if(self.driveRightCard) self.driveRightCard.layer.borderColor = subtleAmb;
+  if(self.clock){
+   self.clock.layer.shadowColor = target.CGColor;
+   self.clock.layer.shadowRadius = 12.0;
+   self.clock.layer.shadowOpacity = 0.42;
+   self.clock.layer.shadowOffset = CGSizeZero;
+  }
+  if(self.carGlow){
+   for(CALayer *sub in self.carGlow.layer.sublayers){
+    if([sub isKindOfClass:[CAGradientLayer class]]){
+     ((CAGradientLayer *)sub).colors = @[
+      (id)[UIColor clearColor].CGColor,
+      (id)[target colorWithAlphaComponent:0.24].CGColor,
+      (id)[UIColor clearColor].CGColor
+     ];
+    }
+   }
+  }
  };
  [CATransaction begin];
  [CATransaction setAnimationDuration:animated ? 0.55 : 0.0];
