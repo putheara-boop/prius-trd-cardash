@@ -6333,6 +6333,7 @@ static NSUInteger gTRDUpdateTicks=0;
     self.lyricsLabel.layer.borderWidth = 0.85;
     self.lyricsLabel.layer.borderColor = [(self.musicGlowColor ?: TRDAccent()) colorWithAlphaComponent:0.55].CGColor;
     [self.view bringSubviewToFront:self.lyricsLabel];
+    if(self.musicDeck) [self.view bringSubviewToFront:self.musicDeck];
 
     self.trackTime.hidden = NO;
     self.trackTime.frame = CGRectMake(artRight, consoleY + 65, textW, 21);
@@ -6956,9 +6957,11 @@ static NSUInteger gTRDUpdateTicks=0;
     self.lyricsLabel.layer.borderWidth = 0.0;
     self.lyricsLabel.textColor = [lyAcc colorWithAlphaComponent:0.98];
     [self.view bringSubviewToFront:self.lyricsLabel];
+    if(self.musicDeck) [self.view bringSubviewToFront:self.musicDeck];
 
     self.trackTime.hidden = NO;
     self.trackTime.frame = CGRectMake(centerX + 292, mTop + 144, centerW - 310, 22);
+    if(self.musicDeck) [self.view bringSubviewToFront:self.musicDeck];
     self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
     self.trackTime.minimumScaleFactor = 0.80;

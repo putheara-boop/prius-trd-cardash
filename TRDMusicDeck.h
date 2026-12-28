@@ -445,6 +445,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     self.alpha = 0.0;
     self.card.transform = CGAffineTransformMakeTranslation(0, 48.0);
     [hostView addSubview:self];
+    [hostView bringSubviewToFront:self];
     [UIView animateWithDuration:0.30 delay:0 usingSpringWithDamping:0.85 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
         self.alpha = 1.0;
         self.card.transform = CGAffineTransformIdentity;
@@ -544,19 +545,19 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
         UIView *hl = [[UIView alloc] initWithFrame:CGRectMake(2, 4, tableView.bounds.size.width - 4, 56)];
-        hl.tag = 900;
+        hl.tag = 99100;
         hl.layer.cornerRadius = 12.0;
         hl.layer.borderWidth = 0.9;
         [cell.contentView addSubview:hl];
 
         UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(8, 18, 28, 28)];
-        num.tag = 901;
+        num.tag = 99101;
         num.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightBold];
         num.textAlignment = NSTextAlignmentCenter;
         [cell.contentView addSubview:num];
 
         UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(40, 10, 44, 44)];
-        iv.tag = 902;
+        iv.tag = 99102;
         iv.contentMode = UIViewContentModeScaleAspectFill;
         iv.clipsToBounds = YES;
         iv.layer.cornerRadius = 9.0;
@@ -564,18 +565,18 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         [cell.contentView addSubview:iv];
 
         UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(96, 11, tableView.bounds.size.width - 156, 22)];
-        tt.tag = 903;
+        tt.tag = 99103;
         tt.font = [UIFont systemFontOfSize:14.5 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
         UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(96, 35, tableView.bounds.size.width - 156, 18)];
-        ar.tag = 904;
+        ar.tag = 99104;
         ar.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
         ar.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
         [cell.contentView addSubview:ar];
 
         UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 56, 20, 48, 24)];
-        du.tag = 905;
+        du.tag = 99105;
         du.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightSemibold];
         du.textColor = [UIColor colorWithWhite:0.68 alpha:1.0];
         du.textAlignment = NSTextAlignmentRight;
@@ -589,12 +590,12 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     double dur = [tr[@"duration"] isKindOfClass:[NSNumber class]] ? [tr[@"duration"] doubleValue] : 0;
     BOOL isCurrent = (self.selectedTab == 0 && indexPath.row == self.queueIndex) || ([title isEqualToString:self.currentTitle]);
 
-    UIView *hl = [cell.contentView viewWithTag:900];
-    UILabel *num = (UILabel *)[cell.contentView viewWithTag:901];
-    UIImageView *iv = (UIImageView *)[cell.contentView viewWithTag:902];
-    UILabel *tt = (UILabel *)[cell.contentView viewWithTag:903];
-    UILabel *ar = (UILabel *)[cell.contentView viewWithTag:904];
-    UILabel *du = (UILabel *)[cell.contentView viewWithTag:905];
+    UIView *hl = [cell.contentView viewWithTag:99100];
+    UILabel *num = (UILabel *)[cell.contentView viewWithTag:99101];
+    UIImageView *iv = (UIImageView *)[cell.contentView viewWithTag:99102];
+    UILabel *tt = (UILabel *)[cell.contentView viewWithTag:99103];
+    UILabel *ar = (UILabel *)[cell.contentView viewWithTag:99104];
+    UILabel *du = (UILabel *)[cell.contentView viewWithTag:99105];
 
     UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.15 green:0.88 blue:1.0 alpha:1.0];
     hl.backgroundColor = isCurrent ? [g colorWithAlphaComponent:0.18] : [UIColor clearColor];
@@ -629,7 +630,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
                     [ws.thumbCache setObject:img forKey:key];
                     dispatch_async(dispatch_get_main_queue(), ^{
                         UITableViewCell *vis = [ws.tableView cellForRowAtIndexPath:targetIP];
-                        UIImageView *visIv = (UIImageView *)[vis.contentView viewWithTag:902];
+                        UIImageView *visIv = (UIImageView *)[vis.contentView viewWithTag:99102];
                         if (visIv) visIv.image = img;
                     });
                 }] resume];
