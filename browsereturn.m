@@ -1559,6 +1559,7 @@ static void TRDHandleVoiceSearchIfPending(void){
 
 static void (*orig_LTPlayer_downloadAndPlayURL)(id, SEL, NSString *, NSString *) = NULL;
 static NSURLSessionDataTask *gTRDActiveChunkTask = nil;
+static NSURLSession *gTRDAndroidPlayerSession = nil;
 
 static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, NSUInteger gen, dispatch_queue_t sq, long long offset, long long knownTotal){
  dispatch_async(sq, ^{
@@ -1581,7 +1582,8 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
    chunkUA = @"com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)";
   }
   [req setValue:chunkUA forHTTPHeaderField:@"User-Agent"];
-  NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
+  NSURLSession *chunkSess = gTRDAndroidPlayerSession ?: [NSURLSession sharedSession];
+  NSURLSessionDataTask *task = [chunkSess dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err){
    NSInteger status = [resp isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)resp statusCode] : 0;
    long long totalLen = knownTotal;
    if([resp isKindOfClass:[NSHTTPURLResponse class]]){
@@ -1597,9 +1599,20 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
    }
    dispatch_async(sq, ^{
     if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+    {
+     NSString *trLine = [NSString stringWithFormat:@"vid=%@ off=%lld st=%ld len=%lu tot=%lld err=%@\n", vid?:@"", offset, (long)status, (unsigned long)data.length, totalLen, err.localizedDescription?:@""];
+     NSString *trPath = @"/var/mobile/codex-car/stream-chunk-trace.txt";
+     if(offset == 0){
+      [trLine writeToFile:trPath atomically:YES encoding:NSUTF8StringEncoding error:nil];
+     } else {
+      NSFileHandle *fh = [NSFileHandle fileHandleForWritingAtPath:trPath];
+      if(fh){ [fh seekToEndOfFile]; [fh writeData:[trLine dataUsingEncoding:NSUTF8StringEncoding]]; [fh closeFile]; }
+     }
+    }
     if(err || status >= 400 || !data.length){
      NSMutableData *curSd = [player valueForKey:@"streamData"];
      if(!isMuxed && status == 403 && curSd && curSd.length >= 524288){
+      [@{@"status":@(status), @"offset":@(offset), @"started":@([[player valueForKey:@"streamPlayerStarted"] boolValue]), @"vid":vid?:@"", @"err":@"403-truncated", @"bytes":@(curSd.length), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-error.plist" atomically:YES];
       [player setValue:@((long long)curSd.length) forKey:@"streamExpectedLength"];
       [player setValue:@YES forKey:@"streamDownloadFinished"];
       if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
@@ -1777,7 +1790,6 @@ static void Hook_LTPlayer_playMovie(id self, SEL _cmd){
  TRDEnsurePlaybackAudioSession(self, 3);
 }
 
-static NSURLSession *gTRDAndroidPlayerSession = nil;
 static void (*orig_LTYouTube_postToHost)(id, SEL, NSString *, NSString *, NSDictionary *, void (^)(id, NSError *)) = NULL;
 static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSString *path, NSDictionary *body, void (^completion)(id, NSError *)){
  if([path isEqualToString:@"player"] && completion){
@@ -1790,17 +1802,30 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
    BOOL stripped = NO;
    NSString *reqVid = [body isKindOfClass:[NSDictionary class]] ? (body[@"videoId"] ?: @"") : @"";
    BOOL hasVisionOS140 = NO;
+   NSDictionary *vosFmt140 = nil;
    if(!err && [json isKindOfClass:[NSDictionary class]]){
     NSDictionary *sd = json[@"streamingData"];
     if([sd isKindOfClass:[NSDictionary class]]){
      for(NSDictionary *af in (sd[@"adaptiveFormats"] ?: @[])){
       if([af isKindOfClass:[NSDictionary class]] && [af[@"itag"] intValue] == 140 && [af[@"url"] isKindOfClass:[NSString class]] && [af[@"url"] containsString:@"c=VISIONOS"]){
        hasVisionOS140 = YES;
+       vosFmt140 = af;
        fmCount = 1;
        break;
       }
      }
-     NSString *cleanBase = hasVisionOS140 ? nil : TRDGetReachableProxyBase();
+     if(hasVisionOS140 && vosFmt140){
+      NSMutableDictionary *mj = [json mutableCopy];
+      NSMutableDictionary *msd = [sd mutableCopy];
+      [msd removeObjectForKey:@"formats"];
+      [msd removeObjectForKey:@"hlsManifestUrl"];
+      [msd removeObjectForKey:@"dashManifestUrl"];
+      msd[@"adaptiveFormats"] = @[vosFmt140];
+      mj[@"streamingData"] = msd;
+      outJson = mj;
+      stripped = YES;
+     } else {
+     NSString *cleanBase = TRDGetReachableProxyBase();
      if(cleanBase.length > 8 && reqVid.length == 11){
       NSString *proxyStreamURL = [NSString stringWithFormat:@"%@/stream/%@", cleanBase, reqVid];
       NSString *origDurMs = nil;
@@ -1842,6 +1867,7 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
        outJson = mj;
        stripped = YES;
       }
+     }
      }
     }
    }
