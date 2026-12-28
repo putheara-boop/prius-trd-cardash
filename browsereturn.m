@@ -2386,6 +2386,32 @@ __attribute__((constructor))static void Install(void){@autoreleasepool{
     }
    });
   });
+  static int ninjaCmdTok=0;
+  notify_register_dispatch("com.codex.trd.ninja.cmd",&ninjaCmdTok,dispatch_get_main_queue(),^(int t){
+   NSDictionary *cmd=[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/ninja-cmd.plist"];
+   if(![cmd isKindOfClass:[NSDictionary class]]) return;
+   NSString *act=[cmd[@"action"] isKindOfClass:[NSString class]] ? cmd[@"action"] : nil;
+   Class plCls=NSClassFromString(@"LTPlayerController");
+   id player=(plCls && [plCls respondsToSelector:@selector(sharedController)]) ? [plCls sharedController] : nil;
+   if(!player || !act.length) return;
+   if([act isEqualToString:@"seek"] && [cmd[@"seconds"] isKindOfClass:[NSNumber class]]){
+    double sec=[cmd[@"seconds"] doubleValue];
+    if(isfinite(sec) && sec >= 0.0 && [player respondsToSelector:@selector(seekToTime:)]){
+     ((void(*)(id,SEL,double))objc_msgSend)(player, @selector(seekToTime:), sec);
+    }
+   } else if([act isEqualToString:@"jump"] && [cmd[@"index"] isKindOfClass:[NSNumber class]]){
+    NSInteger idx=[cmd[@"index"] integerValue];
+    NSArray *q=[player respondsToSelector:@selector(queue)] ? [(id<TRDBrowseNinjaPlayer>)player queue] : nil;
+    if([q isKindOfClass:[NSArray class]] && idx >= 0 && idx < (NSInteger)q.count && [player respondsToSelector:@selector(playQueue:atIndex:)]){
+     TRDNormalizeNinjaOutput();
+     TRDRoadSkipInFlight=YES;
+     [(id<TRDLTPlayerController>)player playQueue:q atIndex:(NSUInteger)idx];
+     TRDRoadSkipInFlight=NO;
+     TRDEnsurePlaybackAudioSession(player, 3);
+     TRDSaveQueue();
+    }
+   }
+  });
   TRDAutoPlayIfRequested();TRDSaveQueueLoop();
   for(NSString *event in @[UIApplicationWillResignActiveNotification,UIApplicationDidEnterBackgroundNotification,UIApplicationWillTerminateNotification])[[NSNotificationCenter defaultCenter]addObserverForName:event object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){TRDSaveQueue();}];
   [[NSNotificationCenter defaultCenter]addObserverForName:AVAudioSessionInterruptionNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){TRDAudioInterrupted=[note.userInfo[AVAudioSessionInterruptionTypeKey]unsignedIntegerValue]==AVAudioSessionInterruptionTypeBegan;if(TRDAudioInterrupted)TRDCancelAutoResume(@"audio-interrupted");TRDSaveQueue();}];

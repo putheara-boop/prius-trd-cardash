@@ -3525,6 +3525,18 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property UIImageView *artwork;
 @property UILabel *artPlaceholder,*artist,*carStatus;
 @property UIView *nowPanel;
+@property (nonatomic, strong) UIColor *musicGlowColor;
+@property (nonatomic, strong) CAGradientLayer *nowAmbientGlow;
+@property (nonatomic, strong) UIView *trackScrubOverlay;
+@property (nonatomic, strong) UIButton *queueBtn;
+@property (nonatomic, strong) UIView *trackHudBanner;
+@property (nonatomic, copy) NSString *lastHudBannerSong;
+@property (nonatomic, assign) NSUInteger hudBannerGen;
+-(void)openUpNextQueue;
+-(void)handleTrackScrub:(UIGestureRecognizer *)g;
+-(void)applyMusicAmbientGlow:(UIColor *)glow animated:(BOOL)animated;
+-(void)showFloatingTrackBanner:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art badge:(NSString *)badge;
+-(void)showVoiceToast:(NSString *)text color:(UIColor *)col autoHide:(NSTimeInterval)delay;
 @property UIButton *nightButton;
 @property BOOL nightMode;
 @property CGFloat dayBrightness;
@@ -4757,9 +4769,11 @@ static NSInteger gTRDLightShowStage = 0;
  self.sourceBadge=[[UILabel alloc]init];self.sourceBadge.font=[UIFont boldSystemFontOfSize:10];self.sourceBadge.textAlignment=NSTextAlignmentCenter;self.sourceBadge.layer.cornerRadius=4;self.sourceBadge.clipsToBounds=YES;self.sourceBadge.textColor=[UIColor whiteColor];self.sourceBadge.backgroundColor=[blue colorWithAlphaComponent:.28];self.sourceBadge.layer.borderWidth=1;self.sourceBadge.layer.borderColor=[blue colorWithAlphaComponent:.6].CGColor;self.sourceBadge.text=@"MUSIC";self.sourceBadge.userInteractionEnabled=YES;UITapGestureRecognizer *btap=[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(openMusic)];[self.sourceBadge addGestureRecognizer:btap];[self.nowPanel addSubview:self.sourceBadge];
  self.artwork=[[UIImageView alloc]init];self.artwork.contentMode=UIViewContentModeScaleAspectFill;self.artwork.clipsToBounds=YES;self.artwork.layer.cornerRadius=4;self.artwork.userInteractionEnabled=YES;[self.artwork addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(openMusic)]];[self.view addSubview:self.artwork];self.artPlaceholder=[self label:28 color:blue];self.artPlaceholder.text=@"♫";self.artPlaceholder.textAlignment=NSTextAlignmentCenter;self.artPlaceholder.userInteractionEnabled=YES;[self.artPlaceholder addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(openMusic)]];
  self.trackTime=[self label:10 color:[UIColor colorWithWhite:.65 alpha:1]];self.trackTime.textAlignment=NSTextAlignmentRight;self.trackTime.adjustsFontSizeToFitWidth=YES;self.trackTime.text=@"--:-- / --:--";self.trackProgress=[[UIProgressView alloc]initWithProgressViewStyle:UIProgressViewStyleDefault];self.trackProgress.progressTintColor=blue;self.trackProgress.trackTintColor=[UIColor colorWithWhite:.18 alpha:1];self.trackProgress.userInteractionEnabled=NO;[self.view addSubview:self.trackProgress];
+ self.trackScrubOverlay=[[UIView alloc]initWithFrame:CGRectZero];self.trackScrubOverlay.backgroundColor=[UIColor clearColor];self.trackScrubOverlay.userInteractionEnabled=YES;[self.trackScrubOverlay addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(handleTrackScrub:)]];[self.trackScrubOverlay addGestureRecognizer:[[UIPanGestureRecognizer alloc]initWithTarget:self action:@selector(handleTrackScrub:)]];[self.view addSubview:self.trackScrubOverlay];
+ self.queueBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.queueBtn.hidden=YES;[self.queueBtn setTitle:@"☰ QUEUE" forState:UIControlStateNormal];[self.queueBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];self.queueBtn.titleLabel.font=[UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];[self.queueBtn addTarget:self action:@selector(openUpNextQueue) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.queueBtn];
  self.artist=[self label:12 color:[UIColor lightGrayColor]];self.artist.adjustsFontSizeToFitWidth=YES;
  self.carStatus=[self label:13 color:[UIColor lightGrayColor]];self.carStatus.textAlignment=NSTextAlignmentCenter;self.carStatus.text=@"CAR DISCONNECTED";self.carStatus.font=[UIFont boldSystemFontOfSize:13];self.carStatus.userInteractionEnabled=YES;[self.carStatus addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(carStatusTapped)]];
- TRDMarqueeLabel *mqSong=[[TRDMarqueeLabel alloc]initWithFrame:CGRectZero];mqSong.font=[UIFont boldSystemFontOfSize:18];mqSong.textColor=[UIColor colorWithRed:1 green:.78 blue:.42 alpha:1];mqSong.textAlignment=NSTextAlignmentLeft;mqSong.backgroundColor=[UIColor clearColor];self.song=mqSong;[self.view addSubview:self.song];
+ TRDMarqueeLabel *mqSong=[[TRDMarqueeLabel alloc]initWithFrame:CGRectZero];mqSong.font=[UIFont boldSystemFontOfSize:18];mqSong.textColor=[UIColor colorWithRed:1 green:.78 blue:.42 alpha:1];mqSong.textAlignment=NSTextAlignmentLeft;mqSong.backgroundColor=[UIColor clearColor];mqSong.userInteractionEnabled=YES;[mqSong addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(openUpNextQueue)]];self.song=mqSong;[self.view addSubview:self.song];
  self.hint=[self label:15 color:[UIColor grayColor]];self.hint.textAlignment=NSTextAlignmentCenter;self.hint.text=@"Tap anywhere to return";self.hint.hidden=YES;
  self.clockHud=[[UIView alloc]init];self.clockHud.backgroundColor=[UIColor colorWithRed:.05 green:.05 blue:.06 alpha:.94];self.clockHud.layer.cornerRadius=8;self.clockHud.layer.borderWidth=1;self.clockHud.layer.borderColor=[blue colorWithAlphaComponent:.38].CGColor;self.clockHud.userInteractionEnabled=NO;self.clockHud.hidden=YES;[self.view addSubview:self.clockHud];UIView *hudAccent=[[UIView alloc]initWithFrame:CGRectMake(0,16,4,76)];hudAccent.tag=401;hudAccent.backgroundColor=blue;[self.clockHud addSubview:hudAccent];UILabel *hudSpeed=[[UILabel alloc]initWithFrame:CGRectMake(16,8,168,70)];hudSpeed.tag=402;hudSpeed.font=[UIFont fontWithName:@"HelveticaNeue-CondensedBold" size:72]?:[UIFont boldSystemFontOfSize:72];hudSpeed.textColor=[UIColor whiteColor];hudSpeed.textAlignment=NSTextAlignmentCenter;hudSpeed.adjustsFontSizeToFitWidth=YES;hudSpeed.text=@"--";[self.clockHud addSubview:hudSpeed];UILabel *hudUnit=[[UILabel alloc]initWithFrame:CGRectMake(16,76,168,22)];hudUnit.tag=403;hudUnit.font=[UIFont boldSystemFontOfSize:13];hudUnit.textColor=blue;hudUnit.textAlignment=NSTextAlignmentCenter;hudUnit.text=@"km/h  •  GPS HUD";[self.clockHud addSubview:hudUnit];UIView *hudDiv=[[UIView alloc]initWithFrame:CGRectMake(196,18,1,72)];hudDiv.tag=404;hudDiv.backgroundColor=[UIColor colorWithWhite:.18 alpha:1];[self.clockHud addSubview:hudDiv];UILabel *hudGps=[[UILabel alloc]initWithFrame:CGRectMake(214,16,230,22)];hudGps.tag=405;hudGps.font=[UIFont boldSystemFontOfSize:13];hudGps.textColor=[UIColor colorWithWhite:.76 alpha:1];hudGps.adjustsFontSizeToFitWidth=YES;hudGps.text=@"WAITING FOR GPS";[self.clockHud addSubview:hudGps];UILabel *hudAcc=[[UILabel alloc]initWithFrame:CGRectMake(214,43,230,20)];hudAcc.tag=406;hudAcc.font=[UIFont systemFontOfSize:12];hudAcc.textColor=[UIColor colorWithWhite:.55 alpha:1];hudAcc.adjustsFontSizeToFitWidth=YES;hudAcc.text=@"SIGNAL  •  SEARCHING SATELLITES";[self.clockHud addSubview:hudAcc];UILabel *hudTrip=[[UILabel alloc]initWithFrame:CGRectMake(214,68,230,22)];hudTrip.tag=407;hudTrip.font=[UIFont boldSystemFontOfSize:12];hudTrip.textColor=blue;hudTrip.adjustsFontSizeToFitWidth=YES;hudTrip.text=@"TRIP  AUTO  •  WAITING FOR MOVEMENT";[self.clockHud addSubview:hudTrip];
  self.clockFormat=[NSDateFormatter new];self.clockFormat.locale=[[NSLocale alloc]initWithLocaleIdentifier:@"en_US_POSIX"];self.clockFormat.dateFormat=@"HH:mm";self.dateFormat=[NSDateFormatter new];self.dateFormat.locale=[[NSLocale alloc]initWithLocaleIdentifier:@"en_US_POSIX"];self.dateFormat.dateFormat=@"EEEE, d MMMM yyyy";
@@ -5045,6 +5059,8 @@ static NSUInteger gTRDUpdateTicks=0;
   self.hybridSocCard.hidden = YES;
   self.miniPlayer.hidden = YES;
   self.trackProgress.hidden = hide;
+  self.trackScrubOverlay.hidden = hide;
+  if(hide) self.queueBtn.hidden = YES;
   self.trackTime.hidden = hide;
   self.driveEQ.hidden = hide;
   self.searchMusicBtn.hidden = hide;
@@ -5137,6 +5153,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.artist.hidden = YES;
     self.trackTime.hidden = YES;
     self.trackProgress.hidden = YES;
+    self.trackScrubOverlay.hidden = YES;
+    self.queueBtn.hidden = YES;
     self.controls.hidden = YES;
 
     // Right-Hand Drive (RHD) Ergonomic Right Dock (Width: 76, closest to Prius driver!)
@@ -5308,6 +5326,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.artist.hidden = YES;
     self.trackTime.hidden = YES;
     self.trackProgress.hidden = YES;
+    self.trackScrubOverlay.hidden = YES;
+    self.queueBtn.hidden = YES;
     self.controls.hidden = YES;
     self.navigation.hidden = NO;
 
@@ -6194,6 +6214,17 @@ static NSUInteger gTRDUpdateTicks=0;
     self.nowPanel.backgroundColor = drvPodBg;
     self.nowPanel.layer.cornerRadius = 16;
     TRDApplyGlassRim(self.nowPanel);
+    if(self.nowAmbientGlow){
+     [CATransaction begin];[CATransaction setDisableActions:YES];
+     self.nowAmbientGlow.frame = self.nowPanel.bounds;
+     self.nowAmbientGlow.cornerRadius = 16;
+     [CATransaction commit];
+    }
+    if(self.musicGlowColor){
+     self.nowPanel.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.52].CGColor;
+     self.artwork.layer.borderWidth = 1.2;
+     self.artwork.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.75].CGColor;
+    }
 
     self.artwork.hidden = NO;
     self.artwork.frame = CGRectMake(28, consoleY + 12, consoleH - 24, consoleH - 24);
@@ -6219,6 +6250,11 @@ static NSUInteger gTRDUpdateTicks=0;
 
     self.trackProgress.hidden = NO;
     self.trackProgress.frame = CGRectMake(artRight, consoleY + 57, textW, 5);
+    if(self.musicGlowColor) self.trackProgress.progressTintColor = self.musicGlowColor;
+    self.trackScrubOverlay.hidden = NO;
+    self.trackScrubOverlay.frame = CGRectMake(artRight, consoleY + 46, textW, 24);
+    [self.view bringSubviewToFront:self.trackScrubOverlay];
+    self.queueBtn.hidden = YES;
 
     self.trackTime.hidden = NO;
     self.trackTime.frame = CGRectMake(artRight, consoleY + 65, textW, 21);
@@ -6755,10 +6791,30 @@ static NSUInteger gTRDUpdateTicks=0;
       mHead.minimumScaleFactor = 0.75;
       [self.nowPanel addSubview:mHead];
     }
-    mHead.frame = CGRectMake(178, 15, centerW - 296, 20);
+    mHead.frame = CGRectMake(178, 15, centerW - 382, 20);
     mHead.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
-    mHead.textColor = accent;
+    mHead.textColor = self.musicGlowColor ?: accent;
     mHead.text = @"🎵 CAR MULTIMEDIA  •  JBL AUDIO";
+
+    if(self.nowAmbientGlow){
+     [CATransaction begin];[CATransaction setDisableActions:YES];
+     self.nowAmbientGlow.frame = self.nowPanel.bounds;
+     self.nowAmbientGlow.cornerRadius = self.nowPanel.layer.cornerRadius;
+     [CATransaction commit];
+    }
+    if(self.musicGlowColor){
+     self.nowPanel.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.52].CGColor;
+     self.artwork.layer.borderWidth = 1.2;
+     self.artwork.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.75].CGColor;
+    }
+
+    self.queueBtn.hidden = NO;
+    self.queueBtn.frame = CGRectMake(centerX + centerW - 196, mTop + 11, 80, 26);
+    self.queueBtn.backgroundColor = innerGlassBg;
+    self.queueBtn.layer.cornerRadius = 9;
+    self.queueBtn.layer.borderWidth = 0.85;
+    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.50] : [UIColor colorWithWhite:1.0 alpha:0.16]).CGColor;
+    [self.view bringSubviewToFront:self.queueBtn];
 
     self.searchMusicBtn.hidden = NO;
     self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 11, 94, 26);
@@ -6788,7 +6844,10 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackProgress.layer.cornerRadius = 3;
     self.trackProgress.clipsToBounds = YES;
     self.trackProgress.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.12];
-    self.trackProgress.progressTintColor = accent;
+    self.trackProgress.progressTintColor = self.musicGlowColor ?: accent;
+    self.trackScrubOverlay.hidden = NO;
+    self.trackScrubOverlay.frame = CGRectMake(centerX + 178, mTop + 121, centerW - 196, 28);
+    [self.view bringSubviewToFront:self.trackScrubOverlay];
 
     self.trackTime.hidden = NO;
     self.trackTime.frame = CGRectMake(centerX + 178, mTop + 144, centerW - 196, 22);
@@ -7656,6 +7715,205 @@ static NSUInteger gTRDUpdateTicks=0;
  }
  [self refreshAudioRoute];
 }
+static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
+ if(!img || !img.CGImage) return TRDAccent();
+ const int W = 8, H = 8;
+ uint8_t px[W * H * 4];
+ memset(px, 0, sizeof(px));
+ CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+ CGContextRef ctx = CGBitmapContextCreate(px, W, H, 8, W * 4, cs, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+ CGColorSpaceRelease(cs);
+ if(!ctx) return TRDAccent();
+ CGContextSetInterpolationQuality(ctx, kCGInterpolationLow);
+ CGContextDrawImage(ctx, CGRectMake(0, 0, W, H), img.CGImage);
+ CGContextRelease(ctx);
+ double sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+ for(int i = 0; i < W * H; i++){
+  double r = px[i*4] / 255.0, g = px[i*4+1] / 255.0, b = px[i*4+2] / 255.0;
+  double mx = MAX(r, MAX(g, b)), mn = MIN(r, MIN(g, b));
+  double sat = (mx > 0.01) ? ((mx - mn) / mx) : 0.0;
+  if(mx < 0.14 || (mx > 0.94 && sat < 0.12)) continue;
+  double w = 0.25 + sat * sat * 3.0;
+  sumR += r * w; sumG += g * w; sumB += b * w; sumW += w;
+ }
+ if(sumW < 0.1) return TRDAccent();
+ UIColor *raw = [UIColor colorWithRed:sumR/sumW green:sumG/sumW blue:sumB/sumW alpha:1.0];
+ CGFloat h = 0, s = 0, v = 0, a = 1;
+ if([raw getHue:&h saturation:&s brightness:&v alpha:&a]){
+  s = MAX(0.52, MIN(0.92, s * 1.25));
+  v = MAX(0.76, MIN(0.98, v * 1.20));
+  return [UIColor colorWithHue:h saturation:s brightness:v alpha:1.0];
+ }
+ return raw;
+}
+-(void)applyMusicAmbientGlow:(UIColor *)glow animated:(BOOL)animated{
+ UIColor *target = glow ?: TRDAccent();
+ self.musicGlowColor = target;
+ if(!self.nowAmbientGlow && self.nowPanel){
+  CAGradientLayer *gl = [CAGradientLayer layer];
+  gl.startPoint = CGPointMake(0.0, 0.2);
+  gl.endPoint = CGPointMake(1.0, 0.85);
+  gl.locations = @[@0.0, @0.48, @1.0];
+  gl.frame = self.nowPanel.bounds;
+  gl.cornerRadius = self.nowPanel.layer.cornerRadius;
+  [self.nowPanel.layer insertSublayer:gl atIndex:0];
+  self.nowAmbientGlow = gl;
+ }
+ void (^applyBlock)(void) = ^{
+  if(self.nowAmbientGlow){
+   self.nowAmbientGlow.frame = self.nowPanel.bounds;
+   self.nowAmbientGlow.cornerRadius = self.nowPanel.layer.cornerRadius;
+   self.nowAmbientGlow.colors = @[
+    (id)[target colorWithAlphaComponent:0.28].CGColor,
+    (id)[target colorWithAlphaComponent:0.08].CGColor,
+    (id)[UIColor clearColor].CGColor
+   ];
+  }
+  self.nowPanel.layer.borderColor = [target colorWithAlphaComponent:0.52].CGColor;
+  self.artwork.layer.borderWidth = 1.2;
+  self.artwork.layer.borderColor = [target colorWithAlphaComponent:0.75].CGColor;
+  self.trackProgress.progressTintColor = target;
+  UILabel *mHead = (UILabel *)[self.nowPanel viewWithTag:750];
+  if(mHead) mHead.textColor = target;
+  if(self.queueBtn) self.queueBtn.layer.borderColor = [target colorWithAlphaComponent:0.50].CGColor;
+ };
+ [CATransaction begin];
+ [CATransaction setAnimationDuration:animated ? 0.55 : 0.0];
+ applyBlock();
+ [CATransaction commit];
+}
+-(void)handleTrackScrub:(UIGestureRecognizer *)g{
+ if(self.mediaDuration <= 1.0 && !(self.radioPlayer && self.offlinePlaybackActive)) return;
+ CGFloat w = self.trackScrubOverlay.bounds.size.width;
+ if(w <= 10.0) return;
+ CGPoint pt = [g locationInView:self.trackScrubOverlay];
+ double ratio = MAX(0.0, MIN(1.0, pt.x / w));
+ double dur = self.mediaDuration;
+ if(self.radioPlayer && self.offlinePlaybackActive && self.radioPlayer.currentItem){
+  double rd = CMTimeGetSeconds(self.radioPlayer.currentItem.duration);
+  if(isfinite(rd) && rd > 1.0) dur = rd;
+ }
+ if(dur <= 1.0) return;
+ double targetSec = ratio * dur;
+ self.trackProgress.progress = (float)ratio;
+ self.mediaElapsed = targetSec;
+ self.mediaTimestamp = [NSDate date];
+ self.trackTime.text = [NSString stringWithFormat:@"%@ / %@", [self trackTimeString:targetSec], [self trackTimeString:dur]];
+ BOOL shouldSend = [g isKindOfClass:[UITapGestureRecognizer class]] || g.state == UIGestureRecognizerStateEnded;
+ if(!shouldSend) return;
+ if(self.radioPlayer && self.offlinePlaybackActive){
+  [self.radioPlayer seekToTime:CMTimeMakeWithSeconds(targetSec, 600)];
+ } else if(!self.youtubeSource){
+  [@{@"action":@"seek", @"seconds":@(targetSec), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
+  notify_post("com.codex.trd.ninja.cmd");
+ }
+}
+-(void)openUpNextQueue{
+ NSDictionary *qDict = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/last-queue.plist"];
+ NSArray *tracks = [qDict[@"tracks"] isKindOfClass:[NSArray class]] ? qDict[@"tracks"] : nil;
+ NSInteger curIdx = [qDict[@"index"] isKindOfClass:[NSNumber class]] ? [qDict[@"index"] integerValue] : 0;
+ if(!tracks.count){
+  [self showVoiceToast:@"🎵 ยังไม่มีคิวเพลง — ลองค้นหาเพลงผ่านไมค์ก่อนครับ" color:TRDAccent() autoHide:2.4];
+  return;
+ }
+ TRDSettingsMenu *m = [self settingsMenu:@"🎵 UP NEXT QUEUE (audioNINJA)" message:[NSString stringWithFormat:@"กำลังเล่นลำดับที่ %ld จาก %lu เพลง — แตะเพื่อข้ามไปฟังได้ทันที", (long)(curIdx + 1), (unsigned long)tracks.count]];
+ NSInteger start = MAX(0, curIdx);
+ NSInteger shown = 0;
+ for(NSInteger i = start; i < (NSInteger)tracks.count && shown < 14; i++){
+  NSDictionary *tr = tracks[i];
+  if(![tr isKindOfClass:[NSDictionary class]]) continue;
+  NSString *tt = [tr[@"title"] isKindOfClass:[NSString class]] ? tr[@"title"] : @"Unknown";
+  NSString *ar = [tr[@"artist"] isKindOfClass:[NSString class]] ? tr[@"artist"] : @"";
+  double du = [tr[@"duration"] isKindOfClass:[NSNumber class]] ? [tr[@"duration"] doubleValue] : 0;
+  NSString *prefix = (i == curIdx) ? @"▶ " : [NSString stringWithFormat:@"%ld. ", (long)(i + 1)];
+  NSString *durStr = (du > 5.0) ? [NSString stringWithFormat:@" (%@)", [self trackTimeString:du]] : @"";
+  NSString *label = [NSString stringWithFormat:@"%@%@%@", prefix, tt, durStr];
+  if(ar.length && label.length < 44) label = [NSString stringWithFormat:@"%@ · %@", label, ar];
+  NSInteger targetIdx = i;
+  NSString *pickedTitle = [tt copy];
+  [m addAction:[TRDSettingAction actionWithTitle:label style:0 handler:^(TRDSettingAction *a){
+   [@{@"action":@"jump", @"index":@(targetIdx), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
+   notify_post("com.codex.trd.ninja.cmd");
+   [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังเปลี่ยนเป็น: %@", pickedTitle] color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.2];
+   [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:0.9];
+   [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:2.0];
+  }]];
+  shown++;
+ }
+ [self presentSettingsMenu:m];
+}
+-(void)showFloatingTrackBanner:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art badge:(NSString *)badge{
+ if(!title.length || [title isEqualToString:@"Choose your music"] || self.welcome) return;
+ if([UIApplication sharedApplication].applicationState != UIApplicationStateActive) return;
+ self.hudBannerGen++;
+ NSUInteger myGen = self.hudBannerGen;
+ if(self.trackHudBanner){
+  [self.trackHudBanner removeFromSuperview];
+  self.trackHudBanner = nil;
+ }
+ CGFloat W = self.view.bounds.size.width;
+ CGFloat bw = MIN(450.0, W - 40.0), bh = 68.0;
+ UIColor *glow = self.musicGlowColor ?: TRDAccent();
+ UIView *banner = [[UIView alloc] initWithFrame:CGRectMake((W - bw) * 0.5, -bh - 12.0, bw, bh)];
+ banner.backgroundColor = [UIColor colorWithRed:0.05 green:0.07 blue:0.11 alpha:0.94];
+ banner.layer.cornerRadius = 18.0;
+ banner.layer.borderWidth = 1.25;
+ banner.layer.borderColor = [glow colorWithAlphaComponent:0.75].CGColor;
+ banner.layer.shadowColor = glow.CGColor;
+ banner.layer.shadowRadius = 14.0;
+ banner.layer.shadowOpacity = 0.42;
+ banner.layer.shadowOffset = CGSizeMake(0, 4);
+ banner.alpha = 0.0;
+ [banner addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(openUpNextQueue)]];
+
+ UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(11, 11, 46, 46)];
+ iv.contentMode = UIViewContentModeScaleAspectFill;
+ iv.clipsToBounds = YES;
+ iv.layer.cornerRadius = 10.0;
+ iv.layer.borderWidth = 0.9;
+ iv.layer.borderColor = [glow colorWithAlphaComponent:0.65].CGColor;
+ iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+ iv.image = art;
+ [banner addSubview:iv];
+
+ UILabel *bLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 8, bw - 82, 14)];
+ bLbl.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightBold];
+ bLbl.textColor = glow;
+ bLbl.text = [NSString stringWithFormat:@"NOW PLAYING  •  %@", badge.length ? badge : @"DIRECT AAC"];
+ [banner addSubview:bLbl];
+
+ UILabel *tLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 23, bw - 82, 22)];
+ tLbl.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
+ tLbl.textColor = [UIColor whiteColor];
+ tLbl.text = title;
+ [banner addSubview:tLbl];
+
+ UILabel *aLbl = [[UILabel alloc] initWithFrame:CGRectMake(68, 45, bw - 82, 16)];
+ aLbl.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
+ aLbl.textColor = [UIColor colorWithWhite:0.76 alpha:1.0];
+ aLbl.text = artist.length ? artist : @"audioNINJA";
+ [banner addSubview:aLbl];
+
+ [self.view addSubview:banner];
+ self.trackHudBanner = banner;
+ [UIView animateWithDuration:0.34 delay:0 usingSpringWithDamping:0.82 initialSpringVelocity:0.4 options:UIViewAnimationOptionAllowUserInteraction animations:^{
+  banner.frame = CGRectMake((W - bw) * 0.5, 22.0, bw, bh);
+  banner.alpha = 1.0;
+ } completion:nil];
+ __weak typeof(self) weakSelf = self;
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+  if(!weakSelf || weakSelf.hudBannerGen != myGen || weakSelf.trackHudBanner != banner) return;
+  [UIView animateWithDuration:0.28 animations:^{
+   banner.frame = CGRectMake((W - bw) * 0.5, -bh - 12.0, bw, bh);
+   banner.alpha = 0.0;
+  } completion:^(BOOL fin){
+   if(weakSelf && weakSelf.trackHudBanner == banner){
+    [banner removeFromSuperview];
+    weakSelf.trackHudBanner = nil;
+   }
+  }];
+ });
+}
 -(void)applyNowPlaying:(NSDictionary *)info{
  if(info&&![info isKindOfClass:[NSDictionary class]])info=nil;
  id elapsed=info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"],duration=info[@"kMRMediaRemoteNowPlayingInfoDuration"],rate=info[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"],stamp=info[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
@@ -7721,6 +7979,14 @@ static NSUInteger gTRDUpdateTicks=0;
    if(sq) image = sq;
   }
   self.artwork.image=image;
+  [self applyMusicAmbientGlow:TRDExtractArtworkGlowColor(image) animated:YES];
+ }
+ if(title.length && ![title isEqualToString:@"Choose your music"] && ![title isEqualToString:self.lastHudBannerSong]){
+  BOOL hadPrevious = (self.lastHudBannerSong.length > 0);
+  self.lastHudBannerSong = title;
+  if(hadPrevious){
+   [self showFloatingTrackBanner:newSong artist:newArtist artwork:self.artwork.image badge:badgeText];
+  }
  }
  self.artPlaceholder.hidden=self.focused||self.artwork.image!=nil;
 }
