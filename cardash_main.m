@@ -3577,6 +3577,8 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property (nonatomic, strong) TRDMusicDeckView *musicDeck;
 @property (nonatomic, strong) UIButton *favHeartBtn;
 -(void)toggleFavoriteCurrentTrack;
+-(void)openFavoritesDeck;
+-(void)openMusicDeckAtTab:(NSInteger)tab;
 -(void)refreshFavoriteHeartState;
 -(void)toggleLiveLyrics;
 -(void)fetchLiveLyricsForTitle:(NSString *)title artist:(NSString *)artist;
@@ -4823,7 +4825,7 @@ static NSInteger gTRDLightShowStage = 0;
  NSUserDefaults *lyUd=[NSUserDefaults standardUserDefaults];
  self.liveLyricsEnabled=([lyUd objectForKey:@"TRDLiveLyricsEnabled"] ? [lyUd boolForKey:@"TRDLiveLyricsEnabled"] : YES);
  self.lyricsBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.lyricsBtn.hidden=YES;[self.lyricsBtn setTitle:@"🎤 LYRICS" forState:UIControlStateNormal];self.lyricsBtn.titleLabel.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightBold];[self.lyricsBtn addTarget:self action:@selector(toggleLiveLyrics) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.lyricsBtn];
- self.favHeartBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.favHeartBtn.hidden=YES;[self.favHeartBtn setTitle:@"♡" forState:UIControlStateNormal];self.favHeartBtn.titleLabel.font=[UIFont boldSystemFontOfSize:14.0];[self.favHeartBtn addTarget:self action:@selector(toggleFavoriteCurrentTrack) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.favHeartBtn];
+ self.favHeartBtn=[UIButton buttonWithType:UIButtonTypeCustom];self.favHeartBtn.hidden=YES;[self.favHeartBtn setTitle:@"❤️" forState:UIControlStateNormal];self.favHeartBtn.titleLabel.font=[UIFont boldSystemFontOfSize:14.0];[self.favHeartBtn addTarget:self action:@selector(openFavoritesDeck) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:self.favHeartBtn];
  self.lyricsLabel=[[UILabel alloc]initWithFrame:CGRectZero];self.lyricsLabel.hidden=YES;self.lyricsLabel.font=[UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];self.lyricsLabel.textColor=[UIColor colorWithWhite:0.96 alpha:0.96];self.lyricsLabel.textAlignment=NSTextAlignmentLeft;self.lyricsLabel.lineBreakMode=NSLineBreakByTruncatingTail;self.lyricsLabel.userInteractionEnabled=NO;[self.view addSubview:self.lyricsLabel];
  self.artist=[self label:12 color:[UIColor lightGrayColor]];self.artist.adjustsFontSizeToFitWidth=YES;
  self.carStatus=[self label:13 color:[UIColor lightGrayColor]];self.carStatus.textAlignment=NSTextAlignmentCenter;self.carStatus.text=@"CAR DISCONNECTED";self.carStatus.font=[UIFont boldSystemFontOfSize:13];self.carStatus.userInteractionEnabled=YES;[self.carStatus addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(carStatusTapped)]];
@@ -7968,7 +7970,13 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [self refreshFavoriteHeartState];
  [self showVoiceToast:(nowFav ? [NSString stringWithFormat:@"❤️ บันทึกเพลงโปรด: %@", tt] : @"💔 ลบออกจากเพลงโปรดแล้ว") color:(nowFav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:1.0] : [UIColor colorWithWhite:0.72 alpha:1.0]) autoHide:2.0];
 }
+-(void)openFavoritesDeck{
+ [self openMusicDeckAtTab:1];
+}
 -(void)openUpNextQueue{
+ [self openMusicDeckAtTab:0];
+}
+-(void)openMusicDeckAtTab:(NSInteger)tab{
  if(self.musicDeck){
   [self.musicDeck dismiss];
   self.musicDeck = nil;
@@ -7979,7 +7987,7 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  deck.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
  deck.delegate = (id<TRDMusicDeckDelegate>)self;
  BOOL playing = (self.mediaRate > 0.05 || (self.radioPlayer && self.radioPlayer.rate > 0.05));
- [deck presentInView:host glowColor:(self.musicGlowColor ?: TRDAccent()) title:self.song.text artist:self.artist.text artwork:self.artwork.image duration:self.mediaDuration playing:playing];
+ [deck presentInView:host initialTab:tab glowColor:(self.musicGlowColor ?: TRDAccent()) title:self.song.text artist:self.artist.text artwork:self.artwork.image duration:self.mediaDuration playing:playing];
  double el = self.hasElapsed ? self.mediaElapsed : 0;
  if(self.hasElapsed && self.mediaTimestamp && self.mediaRate > 0) el += MAX(0, -[self.mediaTimestamp timeIntervalSinceNow]) * self.mediaRate;
  [deck updateLyricsLines:self.syncedLyricsLines atTime:el];
@@ -7995,11 +8003,37 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
 -(void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle{
  if(!query.length) return;
  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
- [@{@"query":query, @"pending":@YES, @"at":[NSDate date]} writeToFile:vsPath atomically:YES];
+ NSString *qCopy = [query copy];
+ [@{@"query":qCopy, @"pending":@YES, @"at":[NSDate date]} writeToFile:vsPath atomically:YES];
  notify_post("com.codex.trd.music.voicesearch");
- [self showVoiceToast:[NSString stringWithFormat:@"🎧 กำลังเปิด: %@", displayTitle.length ? displayTitle : query] color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.8];
+ [self showVoiceToast:[NSString stringWithFormat:@"🎧 กำลังเปิด: %@", displayTitle.length ? displayTitle : qCopy] color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.8];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.4];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.0];
+ // Wake audioNINJA silently in background if not yet running so Favorite/Recent/Mood plays 100% reliably!
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+  NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
+  if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:qCopy]){
+   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    Class fbsCls = NSClassFromString(@"FBSSystemService");
+    if(!fbsCls){
+     dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_LAZY);
+     fbsCls = NSClassFromString(@"FBSSystemService");
+    }
+    id svc = (fbsCls && [fbsCls respondsToSelector:@selector(sharedService)]) ? ((id (*)(id, SEL))objc_msgSend)(fbsCls, @selector(sharedService)) : nil;
+    SEL openSel = NSSelectorFromString(@"openApplication:options:withResult:");
+    if(svc && [svc respondsToSelector:openSel]){
+     ((void (*)(id, SEL, id, id, id))objc_msgSend)(svc, openSel, @"com.legacymusic.app", @{@"__ActivateSuspended": @YES}, ^(NSError *e){});
+    }
+   });
+  }
+ });
+ __weak typeof(self) weakSelf = self;
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.65 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+  NSDictionary *chkFg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
+  if([chkFg[@"pending"] boolValue] && [chkFg[@"query"] isEqualToString:qCopy]){
+   [weakSelf send:@"com.legacymusic.app"];
+  }
+ });
 }
 -(void)musicDeckTransportCommand:(NSInteger)tag{
  UIButton *btn = (UIButton *)[self.controls viewWithTag:tag];

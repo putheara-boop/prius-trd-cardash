@@ -139,6 +139,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) NSArray<NSDictionary *> *recentTracks;
 @property (nonatomic, strong) NSArray<NSDictionary *> *moodPresets;
 @property (nonatomic, strong) NSCache *thumbCache;
+- (void)presentInView:(UIView *)hostView initialTab:(NSInteger)tab glowColor:(UIColor *)glow title:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art duration:(double)dur playing:(BOOL)playing;
 - (void)presentInView:(UIView *)hostView glowColor:(UIColor *)glow title:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art duration:(double)dur playing:(BOOL)playing;
 - (void)updateNowPlayingTitle:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art glow:(UIColor *)glow duration:(double)dur playing:(BOOL)playing;
 - (void)updateLyricsLines:(NSArray<NSDictionary *> *)lines atTime:(double)elapsed;
@@ -460,7 +461,11 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 }
 
 - (void)presentInView:(UIView *)hostView glowColor:(UIColor *)glow title:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art duration:(double)dur playing:(BOOL)playing {
-    self.selectedTab = 0;
+    [self presentInView:hostView initialTab:0 glowColor:glow title:title artist:artist artwork:art duration:dur playing:playing];
+}
+
+- (void)presentInView:(UIView *)hostView initialTab:(NSInteger)tab glowColor:(UIColor *)glow title:(NSString *)title artist:(NSString *)artist artwork:(UIImage *)art duration:(double)dur playing:(BOOL)playing {
+    self.selectedTab = (tab >= 0 && tab <= 3) ? tab : 0;
     [self updateNowPlayingTitle:title artist:artist artwork:art glow:glow duration:dur playing:playing];
     [self reloadAllData];
     self.alpha = 0.0;
@@ -674,7 +679,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
         [self dismiss];
     } else {
-        NSString *q = artist.length ? [NSString stringWithFormat:@"%@ %@", title, artist] : title;
+        BOOL badArtist = (!artist.length || [artist isEqualToString:@"NOW PLAYING"] || [artist isEqualToString:@"audioNINJA"] || [artist isEqualToString:@"YouTube / audioNINJA"]);
+        NSString *q = badArtist ? title : [NSString stringWithFormat:@"%@ %@", title, artist];
         if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
             [self.delegate musicDeckPlayQuery:q displayTitle:title];
         }
