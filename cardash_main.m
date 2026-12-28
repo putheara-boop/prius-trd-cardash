@@ -7954,10 +7954,12 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   self.musicDeck = nil;
   return;
  }
- TRDMusicDeckView *deck = [[TRDMusicDeckView alloc] initWithFrame:self.view.bounds];
+ UIView *host = self.view.window ?: self.view;
+ TRDMusicDeckView *deck = [[TRDMusicDeckView alloc] initWithFrame:host.bounds];
+ deck.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
  deck.delegate = (id<TRDMusicDeckDelegate>)self;
  BOOL playing = (self.mediaRate > 0.05 || (self.radioPlayer && self.radioPlayer.rate > 0.05));
- [deck presentInView:self.view glowColor:(self.musicGlowColor ?: TRDAccent()) title:self.song.text artist:self.artist.text artwork:self.artwork.image duration:self.mediaDuration playing:playing];
+ [deck presentInView:host glowColor:(self.musicGlowColor ?: TRDAccent()) title:self.song.text artist:self.artist.text artwork:self.artwork.image duration:self.mediaDuration playing:playing];
  double el = self.hasElapsed ? self.mediaElapsed : 0;
  if(self.hasElapsed && self.mediaTimestamp && self.mediaRate > 0) el += MAX(0, -[self.mediaTimestamp timeIntervalSinceNow]) * self.mediaRate;
  [deck updateLyricsLines:self.syncedLyricsLines atTime:el];
