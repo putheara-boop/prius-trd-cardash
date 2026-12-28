@@ -241,6 +241,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) UILabel *lyricCur;
 @property (nonatomic, strong) UILabel *lyricNext;
 @property (nonatomic, strong) UIButton *playPauseBtn;
+@property (nonatomic, strong) UIButton *clearRecentBtn;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UIScrollView *moodGrid;
 @property (nonatomic, strong) UILabel *emptyHint;
@@ -353,6 +354,33 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.tabUnderline.layer.cornerRadius = 1.25;
         self.tabUnderline.backgroundColor = self.glowColor;
         [self.card addSubview:self.tabUnderline];
+
+        // Hi-Fi Audio Quality Glass Badge (Mark Levinson / Burmester style)
+        UILabel *hifiBadge = [[UILabel alloc] initWithFrame:CGRectMake(cw - 186, 17, 118, 24)];
+        hifiBadge.text = @"HLS • 128k AAC";
+        hifiBadge.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightHeavy];
+        hifiBadge.textColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.95];
+        hifiBadge.textAlignment = NSTextAlignmentCenter;
+        hifiBadge.backgroundColor = [UIColor colorWithRed:0.10 green:0.65 blue:0.85 alpha:0.14];
+        hifiBadge.layer.cornerRadius = 12.0;
+        hifiBadge.layer.borderWidth = 0.8;
+        hifiBadge.layer.borderColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.35].CGColor;
+        hifiBadge.clipsToBounds = YES;
+        [self.card addSubview:hifiBadge];
+
+        // 1-Tap Clear Recent Button (visible on RECENT tab)
+        self.clearRecentBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.clearRecentBtn.frame = CGRectMake(cw - 252, 17, 58, 24);
+        self.clearRecentBtn.layer.cornerRadius = 12.0;
+        self.clearRecentBtn.backgroundColor = [UIColor colorWithRed:0.95 green:0.22 blue:0.28 alpha:0.18];
+        self.clearRecentBtn.layer.borderWidth = 0.8;
+        self.clearRecentBtn.layer.borderColor = [UIColor colorWithRed:1.0 green:0.36 blue:0.40 alpha:0.45].CGColor;
+        [self.clearRecentBtn setTitle:@"CLEAR" forState:UIControlStateNormal];
+        [self.clearRecentBtn setTitleColor:[UIColor colorWithRed:1.0 green:0.62 blue:0.65 alpha:1.0] forState:UIControlStateNormal];
+        self.clearRecentBtn.titleLabel.font = [UIFont systemFontOfSize:10.0 weight:UIFontWeightHeavy];
+        self.clearRecentBtn.hidden = YES;
+        [self.clearRecentBtn addTarget:self action:@selector(clearRecentTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:self.clearRecentBtn];
 
         // Circular Minimal Close Button
         UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -679,6 +707,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     BOOL isMood = (self.selectedTab == 3);
     self.moodGrid.hidden = !isMood;
     self.tableView.hidden = isMood;
+    self.clearRecentBtn.hidden = (self.selectedTab != 2);
     if (!isMood) {
         NSArray *list = [self activeTrackList];
         self.emptyHint.hidden = (list.count > 0);
@@ -823,6 +852,12 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     }
 }
 
+- (void)clearRecentTapped:(id)sender {
+    self.recentTracks = @[];
+    TRDSaveTrackStore(kTRDRecentTracksPath, @[]);
+    [self.tableView reloadData];
+}
+
 - (void)watchCurrentMVTapped:(id)sender {
     NSString *vid = nil;
     if (self.queueIndex >= 0 && self.queueIndex < (NSInteger)self.queueTracks.count) {
@@ -883,6 +918,12 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         hl.layer.borderWidth = 0.85;
         [cell.contentView addSubview:hl];
 
+        UIView *accentBar = [[UIView alloc] initWithFrame:CGRectMake(3, 11, 3.0, 32.0)];
+        accentBar.tag = 99108;
+        accentBar.layer.cornerRadius = 1.5;
+        accentBar.hidden = YES;
+        [cell.contentView addSubview:accentBar];
+
         UILabel *num = [[UILabel alloc] initWithFrame:CGRectMake(6, 15, 22, 24)];
         num.tag = 99101;
         num.font = [UIFont monospacedDigitSystemFontOfSize:11.5 weight:UIFontWeightBold];
@@ -937,6 +978,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     BOOL isFavRow = TRDIsTrackFavorited(title);
 
     UIView *hl = [cell.contentView viewWithTag:99100];
+    UIView *accentBar = [cell.contentView viewWithTag:99108];
     UILabel *num = (UILabel *)[cell.contentView viewWithTag:99101];
     UIImageView *eqIv = (UIImageView *)[cell.contentView viewWithTag:99107];
     UIImageView *iv = (UIImageView *)[cell.contentView viewWithTag:99102];
@@ -949,6 +991,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     UIColor *ruby = [UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0];
     hl.backgroundColor = isCurrent ? [g colorWithAlphaComponent:0.16] : [UIColor clearColor];
     hl.layer.borderColor = (isCurrent ? [g colorWithAlphaComponent:0.55] : [UIColor clearColor]).CGColor;
+    accentBar.hidden = !isCurrent;
+    accentBar.backgroundColor = g;
     num.hidden = isCurrent;
     num.text = [NSString stringWithFormat:@"%02ld", (long)(indexPath.row + 1)];
     num.textColor = [UIColor colorWithWhite:1.0 alpha:0.42];
