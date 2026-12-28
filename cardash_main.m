@@ -175,6 +175,7 @@ typedef void (*NowPlayingReader)(dispatch_queue_t,void (^)(CFDictionaryRef));
 #import "TRDMini.h"
 #import "TRDTripView.h"
 #import "TRDMusicDeck.h"
+#import "TRDHybridHealthDeck.h"
 @interface AudioBars:UIView
 @property BOOL multicolor;
 @property NSTimer *refreshTimer;
@@ -3575,6 +3576,7 @@ static void TRDSendMediaRemoteExternal(int cmd, void (^fallback)(void)){
 @property (nonatomic, strong) NSArray<NSDictionary *> *syncedLyricsLines;
 @property (nonatomic, assign) NSUInteger lyricsFetchGen;
 @property (nonatomic, strong) TRDMusicDeckView *musicDeck;
+@property (nonatomic, strong) TRDHybridHealthDeckView *hybridHealthDeck;
 @property (nonatomic, strong) UIButton *favHeartBtn;
 -(void)toggleFavoriteCurrentTrack;
 -(void)openFavoritesDeck;
@@ -8059,6 +8061,31 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
 -(void)musicDeckDidToggleFavorite:(BOOL)isFav title:(NSString *)title{
  [self refreshFavoriteHeartState];
  [self showVoiceToast:(isFav ? [NSString stringWithFormat:@"❤️ บันทึกเพลงโปรด: %@", title ?: @""] : @"💔 ลบออกจากเพลงโปรดแล้ว") color:(isFav ? [UIColor colorWithRed:1.0 green:0.32 blue:0.46 alpha:1.0] : [UIColor colorWithWhite:0.72 alpha:1.0]) autoHide:2.0];
+}
+-(void)openHybridHealthVisualDeck{
+ if(self.hybridHealthDeck){
+  [self.hybridHealthDeck dismiss];
+  self.hybridHealthDeck = nil;
+  return;
+ }
+ UIView *host = self.view.window ?: self.view;
+ TRDHybridHealthDeckView *hd = [[TRDHybridHealthDeckView alloc] initWithFrame:host.bounds];
+ hd.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+ hd.delegate = (id<TRDHybridHealthDeckDelegate>)self;
+ [hd presentInView:host];
+ self.hybridHealthDeck = hd;
+}
+-(void)hybridDeckSendTelegramReport{
+ [self sendHVHealthReportToTelegram];
+}
+-(void)hybridDeckSetFanLevel:(NSInteger)level{
+ TRDOBDClient *obd = [TRDOBDClient sharedClient];
+ [obd setManualHVFanSpeed:level];
+ NSString *lbl = (level == 0) ? @"AUTO" : [NSString stringWithFormat:@"LEVEL %ld", (long)level];
+ [self showVoiceToast:[NSString stringWithFormat:@"HV Cooling Fan: %@", lbl] color:[UIColor colorWithRed:0.20 green:0.95 blue:0.65 alpha:1.0] autoHide:2.4];
+}
+-(void)hybridDeckDidDismiss{
+ self.hybridHealthDeck = nil;
 }
 -(void)musicDeckDidTapVoiceMic{
  [self toggleVoiceCommand];
@@ -13343,6 +13370,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
 }
 
 -(void)openHybridDiagnosticsMenu{
+ [self openHybridHealthVisualDeck];
+ return;
  TRDOBDClient *obd=[TRDOBDClient sharedClient];
  CGFloat liveDV = (obd.hvBlockMaxV > 5.0) ? (obd.hvBlockMaxV - obd.hvBlockMinV) : 0.0;
  NSString *fanTag = (obd.manualHVFanSpeed > 0) ? [NSString stringWithFormat:@"Manual L%ld", (long)obd.manualHVFanSpeed] : (obd.autoHVFanBoostEnabled ? [NSString stringWithFormat:@"Auto (L%ld)", (long)obd.activeHVFanCommanded] : @"ECU");
