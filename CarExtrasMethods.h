@@ -431,6 +431,7 @@ static void TRDEnqueueCalmSpeech(AVSpeechSynthesizer *synth, NSArray *sentences,
  self.welcome.frame=self.view.bounds;
  self.welcome.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
  [self.welcome addGestureRecognizer:[[UITapGestureRecognizer alloc]initWithTarget:self action:@selector(hideWelcome)]];
+ self.welcome.layer.zPosition=99998.0;
  [self.view addSubview:self.welcome];
  [self.view bringSubviewToFront:self.welcome];
  CarWelcome *welcome=self.welcome;
