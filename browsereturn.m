@@ -960,40 +960,117 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  if(!completion || !req || !req.URL) return completion;
  NSString *urlStr = req.URL.absoluteString ?: @"";
  if(![urlStr containsString:@"/youtubei/v1/player"] || req.HTTPBody.length < 10) return completion;
- NSString *cleanBase = TRDGetReachableProxyBase();
- if(!cleanBase.length) return completion;
  NSDictionary *reqObj = [NSJSONSerialization JSONObjectWithData:req.HTTPBody options:0 error:nil];
  NSString *vid = [reqObj isKindOfClass:[NSDictionary class]] ? reqObj[@"videoId"] : nil;
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
- NSString *proxyHlsURL = [NSString stringWithFormat:@"%@/hls/%@.m3u8", cleanBase, vid];
+ NSString *cleanBase = TRDGetReachableProxyBase();
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
- return [^(NSData *data, NSURLResponse *resp, NSError *err){
-  if(!err && data.length > 20){
-   id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
-   if([obj isKindOfClass:[NSMutableDictionary class]]){
-    NSMutableDictionary *sd = [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]] ? obj[@"streamingData"] : nil;
-    if(sd){
-     sd[@"hlsManifestUrl"] = proxyHlsURL;
-     sd[@"formats"] = @[@{
-      @"itag": @18,
-      @"url": proxyHlsURL,
-      @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
-      @"width": @1280,
-      @"height": @720,
-      @"fps": @30,
-      @"quality": @"hd720",
-      @"qualityLabel": @"720p",
-      @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
-     }];
-     NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
-     if(newData.length){
-      origComp(newData, resp, err);
-      return;
+
+ if(cleanBase.length > 8){
+  NSString *proxyHlsURL = [NSString stringWithFormat:@"%@/hls/%@.m3u8", cleanBase, vid];
+  return [^(NSData *data, NSURLResponse *resp, NSError *err){
+   if(!err && data.length > 20){
+    id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
+    if([obj isKindOfClass:[NSMutableDictionary class]]){
+     NSMutableDictionary *sd = [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]] ? obj[@"streamingData"] : nil;
+     if(sd){
+      sd[@"hlsManifestUrl"] = proxyHlsURL;
+      sd[@"formats"] = @[@{
+       @"itag": @18,
+       @"url": proxyHlsURL,
+       @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+       @"width": @1280,
+       @"height": @720,
+       @"fps": @30,
+       @"quality": @"hd720",
+       @"qualityLabel": @"720p",
+       @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
+      }];
+      NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
+      if(newData.length){ origComp(newData, resp, err); return; }
      }
     }
    }
-  }
-  origComp(data, resp, err);
+   origComp(data, resp, err);
+  } copy];
+ }
+
+ // Away from home PC (in car on 4G/5G): fetch direct VISIONOS 1.02 native HLS .m3u8 with fresh visitor_id!
+ return [^(NSData *data, NSURLResponse *resp, NSError *err){
+  if(err || data.length <= 20){ origComp(data, resp, err); return; }
+  id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
+  NSMutableDictionary *sd = ([obj isKindOfClass:[NSMutableDictionary class]] && [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]]) ? obj[@"streamingData"] : nil;
+  if(!sd){ origComp(data, resp, err); return; }
+
+  NSString *vosUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+  NSDictionary *vosCliBase = @{
+   @"clientName": @"VISIONOS",
+   @"clientVersion": @"1.02",
+   @"deviceMake": @"Apple",
+   @"deviceModel": @"RealityDevice17,1",
+   @"userAgent": vosUA,
+   @"osName": @"visionOS",
+   @"osVersion": @"26.5.23O471",
+   @"hl": @"th",
+   @"gl": @"TH"
+  };
+  NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+  cfg.timeoutIntervalForRequest = 6.0;
+  cfg.timeoutIntervalForResource = 8.0;
+  NSURLSession *sess = [NSURLSession sessionWithConfiguration:cfg];
+  NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"]];
+  vdReq.HTTPMethod = @"POST";
+  [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+  [vdReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
+  [vdReq setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+  [vdReq setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+  vdReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"context":@{@"client":vosCliBase}} options:0 error:nil];
+  [[sess dataTaskWithRequest:vdReq completionHandler:^(NSData *vdData, NSURLResponse *vdResp, NSError *vdErr){
+   NSString *vd = nil;
+   if(!vdErr && vdData.length){
+    NSDictionary *vdObj = [NSJSONSerialization JSONObjectWithData:vdData options:0 error:nil];
+    if([vdObj isKindOfClass:[NSDictionary class]]) vd = vdObj[@"responseContext"][@"visitorData"];
+   }
+   if(![vd isKindOfClass:[NSString class]] || vd.length < 6){
+    [sess finishTasksAndInvalidate];
+    origComp(data, resp, err);
+    return;
+   }
+   NSMutableDictionary *cli = [vosCliBase mutableCopy];
+   cli[@"visitorData"] = vd;
+   NSMutableURLRequest *pReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"]];
+   pReq.HTTPMethod = @"POST";
+   [pReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+   [pReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
+   [pReq setValue:vd forHTTPHeaderField:@"X-Goog-Visitor-Id"];
+   [pReq setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+   [pReq setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+   pReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"videoId":vid, @"contentCheckOk":@YES, @"racyCheckOk":@YES, @"context":@{@"client":cli}} options:0 error:nil];
+   [[sess dataTaskWithRequest:pReq completionHandler:^(NSData *pData, NSURLResponse *pResp, NSError *pErr){
+    [sess finishTasksAndInvalidate];
+    if(!pErr && pData.length > 20){
+     NSDictionary *vosObj = [NSJSONSerialization JSONObjectWithData:pData options:0 error:nil];
+     NSString *hls = ([vosObj isKindOfClass:[NSDictionary class]] && [vosObj[@"playabilityStatus"][@"status"] isEqualToString:@"OK"]) ? vosObj[@"streamingData"][@"hlsManifestUrl"] : nil;
+     if([hls isKindOfClass:[NSString class]] && hls.length > 20){
+      sd[@"hlsManifestUrl"] = hls;
+      sd[@"formats"] = @[@{
+       @"itag": @18,
+       @"url": hls,
+       @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+       @"width": @1280,
+       @"height": @720,
+       @"fps": @30,
+       @"quality": @"hd720",
+       @"qualityLabel": @"720p",
+       @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
+      }];
+      NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
+      if(newData.length){ origComp(newData, resp, err); return; }
+     }
+    }
+    origComp(data, resp, err);
+   }] resume];
+  }] resume];
  } copy];
 }
 
