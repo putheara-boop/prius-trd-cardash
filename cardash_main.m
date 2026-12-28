@@ -9604,6 +9604,7 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   [fullOverlay addSubview:card];
 
   self.tripSummaryCard=fullOverlay;
+  fullOverlay.layer.zPosition=99994.0;
   [self.view addSubview:fullOverlay];
   [self.view bringSubviewToFront:fullOverlay];
 
