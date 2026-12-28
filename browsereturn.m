@@ -963,39 +963,9 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
  NSDictionary *reqObj = [NSJSONSerialization JSONObjectWithData:req.HTTPBody options:0 error:nil];
  NSString *vid = [reqObj isKindOfClass:[NSDictionary class]] ? reqObj[@"videoId"] : nil;
  if(![vid isKindOfClass:[NSString class]] || vid.length != 11) return completion;
- NSString *cleanBase = TRDGetReachableProxyBase();
  void (^origComp)(NSData *, NSURLResponse *, NSError *) = [completion copy];
 
- if(cleanBase.length > 8){
-  NSString *proxyHlsURL = [NSString stringWithFormat:@"%@/hls/%@.m3u8", cleanBase, vid];
-  return [^(NSData *data, NSURLResponse *resp, NSError *err){
-   if(!err && data.length > 20){
-    id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
-    if([obj isKindOfClass:[NSMutableDictionary class]]){
-     NSMutableDictionary *sd = [obj[@"streamingData"] isKindOfClass:[NSMutableDictionary class]] ? obj[@"streamingData"] : nil;
-     if(sd){
-      sd[@"hlsManifestUrl"] = proxyHlsURL;
-      sd[@"formats"] = @[@{
-       @"itag": @18,
-       @"url": proxyHlsURL,
-       @"mimeType": @"video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
-       @"width": @1280,
-       @"height": @720,
-       @"fps": @30,
-       @"quality": @"hd720",
-       @"qualityLabel": @"720p",
-       @"audioQuality": @"AUDIO_QUALITY_MEDIUM"
-      }];
-      NSData *newData = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
-      if(newData.length){ origComp(newData, resp, err); return; }
-     }
-    }
-   }
-   origComp(data, resp, err);
-  } copy];
- }
-
- // Away from home PC (in car on 4G/5G): fetch direct VISIONOS 1.02 native HLS .m3u8 with fresh visitor_id!
+ // Always use direct VISIONOS 1.02 native HLS .m3u8 with fresh visitor_id (works on 4G/5G hotspot AND home Wi-Fi with zero PC proxy hang!)
  return [^(NSData *data, NSURLResponse *resp, NSError *err){
   if(err || data.length <= 20){ origComp(data, resp, err); return; }
   id obj = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
@@ -1052,6 +1022,8 @@ static id TRDWrapYTPlayerCompletion(NSURLRequest *req, id completion){
      NSDictionary *vosObj = [NSJSONSerialization JSONObjectWithData:pData options:0 error:nil];
      NSString *hls = ([vosObj isKindOfClass:[NSDictionary class]] && [vosObj[@"playabilityStatus"][@"status"] isEqualToString:@"OK"]) ? vosObj[@"streamingData"][@"hlsManifestUrl"] : nil;
      if([hls isKindOfClass:[NSString class]] && hls.length > 20){
+      [sd removeObjectForKey:@"adaptiveFormats"];
+      [sd removeObjectForKey:@"dashManifestUrl"];
       sd[@"hlsManifestUrl"] = hls;
       sd[@"formats"] = @[@{
        @"itag": @18,
