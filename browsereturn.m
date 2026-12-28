@@ -1665,6 +1665,39 @@ static void TRDFetchStreamChunk(id player, NSString *urlString, NSString *vid, N
     }
     if(err || status >= 400 || !data.length){
      NSMutableData *curSd = [player valueForKey:@"streamData"];
+     static NSUInteger sLastMidRetryGen = 0;
+     static int sMidRetryCount = 0;
+     if(sLastMidRetryGen != gen){ sLastMidRetryGen = gen; sMidRetryCount = 0; }
+     if(status == 403 && offset > 0 && curSd && curSd.length >= 524288 && sMidRetryCount < 2){
+      sMidRetryCount++;
+      [@{@"status":@(status), @"offset":@(offset), @"retry":@(sMidRetryCount), @"vid":vid?:@"", @"err":@"403-mid-refresh", @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-error.plist" atomically:YES];
+      dispatch_async(dispatch_get_main_queue(), ^{
+       if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+       id yt = [NSClassFromString(@"LTYouTubeClient") respondsToSelector:@selector(sharedClient)] ? [NSClassFromString(@"LTYouTubeClient") sharedClient] : nil;
+       if([yt respondsToSelector:@selector(invalidateCachedStreamURLForVideo:)]){
+        [yt invalidateCachedStreamURLForVideo:vid];
+       }
+       if(yt && [yt respondsToSelector:@selector(streamURLForVideo:completion:)]){
+        [yt performSelector:@selector(streamURLForVideo:completion:) withObject:vid withObject:^(NSString *freshURL, BOOL muxed, NSInteger kbps, NSError *fetchErr){
+         if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+         if(!fetchErr && freshURL.length){
+          TRDFetchStreamChunk(player, freshURL, vid, gen, sq, offset, totalLen);
+         } else {
+          dispatch_async(sq, ^{
+           if([[player valueForKey:@"streamGeneration"] unsignedIntegerValue] != gen) return;
+           NSMutableData *sdNow = [player valueForKey:@"streamData"];
+           [player setValue:@((long long)sdNow.length) forKey:@"streamExpectedLength"];
+           [player setValue:@YES forKey:@"streamDownloadFinished"];
+           if([player respondsToSelector:@selector(processPendingResourceRequestsOnStreamQueue)]){
+            [player performSelector:@selector(processPendingResourceRequestsOnStreamQueue)];
+           }
+          });
+         }
+        }];
+       }
+      });
+      return;
+     }
      if(!isMuxed && status == 403 && curSd && curSd.length >= 524288){
       [@{@"status":@(status), @"offset":@(offset), @"started":@([[player valueForKey:@"streamPlayerStarted"] boolValue]), @"vid":vid?:@"", @"err":@"403-truncated", @"bytes":@(curSd.length), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/stream-chunk-error.plist" atomically:YES];
       [player setValue:@((long long)curSd.length) forKey:@"streamExpectedLength"];
@@ -2055,11 +2088,7 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     }] resume];
    };
 
-   NSTimeInterval nowUp = [NSProcessInfo processInfo].systemUptime;
-   if(gTRDVisionOSVD.length >= 6 && (nowUp - gTRDVisionOSVDAt) < 1800.0){
-    runVisionOSPlayer(gTRDVisionOSVD);
-    return;
-   }
+   // Always fetch a fresh visitor_id per song so YouTube never rate-limits reused visitorData past 1MB!
    NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:6.0];
    vdReq.HTTPMethod = @"POST";
    [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
@@ -2077,8 +2106,6 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
      dispatch_async(dispatch_get_main_queue(), sendAndroidFallback);
      return;
     }
-    gTRDVisionOSVD = [freshVD copy];
-    gTRDVisionOSVDAt = [NSProcessInfo processInfo].systemUptime;
     runVisionOSPlayer(freshVD);
    }] resume];
    return;
