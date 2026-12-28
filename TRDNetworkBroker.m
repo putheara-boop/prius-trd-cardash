@@ -60,8 +60,10 @@ static NSString *CurrentAddress(void){
 }
 
 @interface TRDNetworkBroker:NSObject{
- WiFiRef _manager,_device,_network,_cachedCameraNetwork;
+ WiFiRef _manager,_device,_network,_cachedCameraNetwork,_cachedInternetNetwork;
 }
+@property (nonatomic, copy) NSString *cachedInternetSSID;
+@property (nonatomic, assign) BOOL appliedCameraStaticIP;
 @property (nonatomic, copy) NSString *mode;
 @property (nonatomic, copy) NSString *target;
 @property (nonatomic, copy) NSString *cameraPrefix;
@@ -149,16 +151,58 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  if(devices)CFRelease(devices);
  sActiveDevice=_device;
  if(_device!=NULL){
+  // Pre-warm internet network cache if already connected at boot
+  if(CopyCurrentNetwork){
+   WiFiRef cur=CopyCurrentNetwork(_device);
+   if(cur){
+    CFStringRef raw=GetSSID(cur);
+    NSString *curName=raw?[NSString stringWithString:(__bridge NSString *)raw]:@"";
+    if(curName.length && ![curName localizedCaseInsensitiveContainsString:@"H109"] && ![curName localizedCaseInsensitiveContainsString:@"H108"]){
+     _cachedInternetNetwork=CFRetain(cur);
+     self.cachedInternetSSID=curName;
+    }
+    CFRelease(cur);
+   }
+  }
   self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
   self.watchdogTimer.tolerance=0.15;
  }
  return _device!=NULL;
 }
 
+-(void)applyFastCameraStaticIP{
+ if(self.appliedCameraStaticIP)return;
+ if(![self.mode isEqual:@"camera"])return;
+ if([self addressReady])return;
+ self.appliedCameraStaticIP=YES;
+ NSString *prefix=self.cameraPrefix.length?self.cameraPrefix:@"192.168.169.";
+ NSString *staticIP=[prefix stringByAppendingString:@"20"];
+ dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH,0),^{
+  const char *ifconfigPath="/sbin/ifconfig";
+  if(access(ifconfigPath,X_OK)!=0)ifconfigPath="/binpack/sbin/ifconfig";
+  if(access(ifconfigPath,X_OK)!=0)return;
+  char *args[]={(char *)ifconfigPath,(char *)"en0",(char *)staticIP.UTF8String,(char *)"netmask",(char *)"255.255.255.0",(char *)"up",NULL};
+  pid_t child=0;
+  if(posix_spawn(&child,args[0],NULL,NULL,args,NULL)==0 && child>0){
+   pid_t(*wait)(pid_t,int *,int)=dlsym(RTLD_DEFAULT,"waitpid");
+   if(wait)wait(child,NULL,0);
+  }
+ });
+}
+
  -(void)writePhase:(NSString *)phase error:(NSString *)error{
   NSString *actual=CurrentSSID();
   if([phase isEqual:@"ready"]&&[self.mode isEqual:@"internet"]&&actual.length){
    self.lastInternetSSID=actual;
+   if(CopyCurrentNetwork && _device){
+    WiFiRef cur=CopyCurrentNetwork(_device);
+    if(cur){
+     if(_cachedInternetNetwork)CFRelease(_cachedInternetNetwork);
+     _cachedInternetNetwork=CFRetain(cur);
+     self.cachedInternetSSID=actual;
+     CFRelease(cur);
+    }
+   }
   }
   NSDictionary *state=@{
    @"phase":phase?:@"",
@@ -330,13 +374,16 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  self.forceInternetSwitch=force;
  
  BOOL didDisassociate=NO;
- // Only cancel stuck in-flight associations; let AssociateAsync roam cleanly without pre-killing the radio!
- if(([mode isEqual:@"internet"]&&currentIsCamera&&(force||current.length))){
+ BOOL hasCachedInternet=([mode isEqual:@"internet"] && _cachedInternetNetwork!=NULL);
+ // Fast roam: when switching R->D with a cached Hotspot in RAM, let AssociateAsync roam directly without disassociate+scan delay!
+ if(([mode isEqual:@"internet"]&&currentIsCamera&&!hasCachedInternet&&(force||current.length))){
   if(Disassociate&&_device)Disassociate(_device);
   if(CancelAssociation&&_device)CancelAssociation(_device);
   didDisassociate=YES;
   [self writePhase:@"disassociating" error:nil];
  }else if([mode isEqual:@"camera"]&&!currentIsCamera){
+  if(CancelAssociation&&_device)CancelAssociation(_device);
+ }else if(hasCachedInternet){
   if(CancelAssociation&&_device)CancelAssociation(_device);
  }
  
@@ -345,7 +392,8 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  self.callbackDone=NO;
  self.callbackError=0;
  self.stableSince=nil;
- self.retryAt=didDisassociate?[NSDate dateWithTimeIntervalSinceNow:0.12]:nil;
+ self.appliedCameraStaticIP=NO;
+ self.retryAt=didDisassociate?[NSDate dateWithTimeIntervalSinceNow:0.08]:nil;
  
  self.deadline=[NSDate dateWithTimeIntervalSinceNow:[mode isEqual:@"camera"]?22.0:(force?18.0:14.0)];
  self.timer=[NSTimer scheduledTimerWithTimeInterval:0.08 target:self selector:@selector(tick) userInfo:nil repeats:YES];
@@ -421,10 +469,14 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   selectedNetwork=_cachedCameraNetwork;
   selectedName=self.target;
  }
- if(!freshScan && [self.mode isEqual:@"internet"] && self.attempt==1){
+ if(!selectedNetwork && [self.mode isEqual:@"internet"] && _cachedInternetNetwork && self.attempt<=1){
+  selectedNetwork=_cachedInternetNetwork;
+  selectedName=self.cachedInternetSSID.length?self.cachedInternetSSID:self.target;
+ }
+ if(!selectedNetwork && !freshScan && [self.mode isEqual:@"internet"] && self.attempt==1){
   // Immediately fire a directed probe for Personal Hotspot so we only join live networks in range!
   [self triggerScanIfNeeded];
-  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:0.38];
+  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:0.30];
   [self writePhase:@"scanning" error:nil];
   return;
  }
@@ -463,7 +515,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   return;
  }
  
- self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?5.0:3.2];
+ self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?4.0:2.5];
  [self writePhase:@"joining" error:nil];
  
  int result=Associate(_device,_network,AssociationReturned,NULL);
@@ -482,6 +534,9 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  if(!self.timer)return;
  self.callbackDone=YES;
  self.callbackError=error;
+ if(error==0 && [self.mode isEqual:@"camera"]){
+  [self applyFastCameraStaticIP];
+ }
  if(error!=0&&![self isCurrentOnTarget]){
   if(ssid.length)[self.failedSSIDs addObject:ssid];
   if(_network){CFRelease(_network);_network=NULL;}
@@ -489,9 +544,13 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
    CFRelease(_cachedCameraNetwork);
    _cachedCameraNetwork=NULL;
   }
+  if([self.mode isEqual:@"internet"]&&_cachedInternetNetwork){
+   CFRelease(_cachedInternetNetwork);
+   _cachedInternetNetwork=NULL;
+  }
   if(Disassociate&&_device)Disassociate(_device);
   [self triggerScanIfNeeded];
-  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:0.30];
+  self.retryAt=[NSDate dateWithTimeIntervalSinceNow:0.25];
  }
 }}
 
@@ -504,6 +563,9 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   self.timer=nil;
   [self writePhase:@"ready" error:nil];
   return;
+ }
+ if(onTarget && [self.mode isEqual:@"camera"] && ![self addressReady]){
+  [self applyFastCameraStaticIP];
  }
  self.stableSince=nil;
  
