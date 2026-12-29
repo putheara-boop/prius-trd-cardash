@@ -4024,6 +4024,8 @@ static NSInteger gTRDLightShowStage = 0;
 
 -(void)runLightShowTest{
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   gTRDLightShowStage = 1;
   [self updateHeadlightBeamsUI:[TRDOBDClient sharedClient]];
   [self showVoiceToast:@"💡 LIGHT TEST 1/3 • LOW BEAM + TAILLIGHTS" color:[UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0] autoHide:2.1];
@@ -8677,6 +8679,8 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
     self.heading.hidden = NO;
     self.owner.hidden = NO;
     [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
     [self.driveCar stop];
     [self.driveButton setTitle:@"DRIVE MODE" forState:UIControlStateNormal];
     [self.view setNeedsLayout];
@@ -9123,6 +9127,8 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
   if(self.welcome)[self hideWelcome];
   if(!self.trip) self.trip=[TRDTrip new];
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   if(self.driveMode||self.carplayMode||self.tripMode||self.mapMode||self.focused){
    [self homePage];
   }
@@ -10003,6 +10009,8 @@ static NSString *TRDJSStringLiteral(NSString *str){
 -(void)navigateToNearestGasStation{
   [self dismissLowFuelBanner];
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   if(self.fix){
     CLLocation *curLoc = self.fix;
     MKLocalSearchRequest *req = [[MKLocalSearchRequest alloc] init];
@@ -10114,6 +10122,8 @@ static NSData *TRDBuildLoudBeepWAVData(void){
 -(void)navigateToFoundGasStation{
   [self dismissLowFuelBanner];
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   if(fabs(self.nearestStationLat) > 0.001 && fabs(self.nearestStationLon) > 0.001){
     [self openMapToLat:self.nearestStationLat
                    lon:self.nearestStationLon
@@ -10304,6 +10314,8 @@ static NSData *TRDBuildLoudBeepWAVData(void){
 -(void)navigateToNearestRestArea{
   [self dismissLowFuelBanner];
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   [self openMapWithSearchQuery:@"คาเฟ่ จุดพักรถ"];
 }
 
@@ -12436,6 +12448,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
  }
  [m addAction:[TRDSettingAction actionWithTitle:@"🚨 ทดสอบแจ้งเตือนน้ำมันใกล้หมด + ค้นหาปั๊ม (Demo)" style:0 handler:^(TRDSettingAction *a){
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   [self testLowFuelWarning];
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🔄 Reset Trip A Fuel Counter" style:0 handler:^(TRDSettingAction *a){
@@ -12505,6 +12519,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
  
  [m addAction:[TRDSettingAction actionWithTitle:@"🔙 ปิดหน้าต่าง" style:0 handler:^(TRDSettingAction *a){
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
  }]];
  
  [self presentSettingsMenu:m];
@@ -13669,6 +13685,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🔙 ปิดหน้าต่าง" style:0 handler:^(TRDSettingAction *a){
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
  }]];
  [self presentSettingsMenu:m];
 }
@@ -14115,6 +14133,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [self showVoiceToast:[NSString stringWithFormat:@"🎚️ เปลี่ยนโทนเสียงเป็น %@", val] color:[UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1.0] autoHide:2.5];
  } else if([action isEqualToString:@"screen"]){
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   [self hideFeatureExplanation];
   self.navGuardUntil = 0;
   if([val isEqualToString:@"home"]){
@@ -14211,6 +14231,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🧪 ทดสอบจำลองส่งหมุด Google Maps จากมือถือขึ้นนำทางทันที" style:0 handler:^(TRDSettingAction *a){
   [self.settingsSheet dismiss];
+  if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
+  if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   [self resolveAndNavigateMobileInput:@"เซ็นทรัลเวิลด์ https://www.google.com/maps/place/CentralWorld/@13.7466304,100.5393261,17z/data=!3d13.7465337!4d100.5391486" autoStart:YES];
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"↩️ กลับหน้า CAR SETTINGS" style:0 handler:^(TRDSettingAction *a){
