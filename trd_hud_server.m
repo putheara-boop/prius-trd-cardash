@@ -1896,6 +1896,7 @@ static void handleClientSocket(int clientFd) {
       NSDictionary *params = parseQueryParams(query);
       NSString *op = params[@"op"] ?: @"";
       if ([op isEqualToString:@"jump"] && params[@"idx"]) {
+        notify_post("com.codex.trd.radio.stop");
         NSInteger idx = [params[@"idx"] integerValue];
         [@{@"action":@"jump", @"index":@(idx), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
         notify_post("com.codex.trd.ninja.cmd");
@@ -1963,6 +1964,7 @@ static void handleClientSocket(int clientFd) {
           [@{@"lang": value, @"trackId": @"", @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/yt-audio-lang.plist" atomically:YES];
           notify_post("com.codex.trd.youtube.audiolang");
         } else if (([action isEqualToString:@"youtube_search"] || [action isEqualToString:@"youtube_queue"]) && value.length > 0) {
+          notify_post("com.codex.trd.radio.stop");
           needStopCam = YES;
           notify_post("com.codex.trd.network.internet.force");
           notify_post("com.codex.trd.music.pause");
@@ -1994,6 +1996,7 @@ static void handleClientSocket(int clientFd) {
             notify_post("com.codex.trd.youtube.search");
           });
         } else if (([action isEqualToString:@"music_search"] || [action isEqualToString:@"music_queue"]) && value.length > 0) {
+          notify_post("com.codex.trd.radio.stop");
           // Direct zero-bounce dispatch straight to audioNINJA!
           needStopCam = YES;
           notify_post("com.codex.trd.network.internet.force");

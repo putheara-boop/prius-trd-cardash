@@ -5011,6 +5011,20 @@ static NSInteger gTRDLightShowStage = 0;
   notify_register_dispatch("com.codex.trd.mobile.gps", &sMobileGpsTok, dispatch_get_main_queue(), ^(int t){
    [weakMobileSelf handleMobileGPSPlist];
   });
+  static int sRadioStopTok = 0;
+  __weak typeof(self) wStopSelf = self;
+  notify_register_dispatch("com.codex.trd.radio.stop", &sRadioStopTok, dispatch_get_main_queue(), ^(int t){
+   Dashboard *s = wStopSelf;
+   if(s){
+    s.offlinePlaybackActive = NO;
+    if(s.radioPlayer){
+     [s.radioPlayer pause];
+     [s.radioPlayer replaceCurrentItemWithPlayerItem:nil];
+     s.radioPlayer = nil;
+    }
+    [s setCarDashRemoteControlEnabled:NO];
+   }
+  });
   notify_register_dispatch("com.codex.trd.music.needfg", &sMusicNeedFgTok, dispatch_get_main_queue(), ^(int t){
    Dashboard *d = weakMobileSelf;
    if(d && !d.isReverseActive && !d.voiceListening){
