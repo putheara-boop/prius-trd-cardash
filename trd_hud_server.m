@@ -1761,63 +1761,131 @@ static void handleClientSocket(int clientFd) {
           bodyData = [@"{\"ok\":true,\"status\":\"exists\"}" dataUsingEncoding:NSUTF8StringEncoding];
         } else {
           dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            NSDictionary *pBody = @{
-              @"videoId": vid,
-              @"contentCheckOk": @YES,
-              @"racyCheckOk": @YES,
-              @"context": @{@"client": @{@"clientName": @"ANDROID_VR", @"clientVersion": @"1.60.19", @"hl": @"th", @"gl": @"TH"}}
-            };
-            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15.0];
-            req.HTTPMethod = @"POST";
-            [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-            [req setValue:@"com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip" forHTTPHeaderField:@"User-Agent"];
-            req.HTTPBody = [NSJSONSerialization dataWithJSONObject:pBody options:0 error:nil];
+            NSString *vrUA = @"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+            NSDictionary *vrCli = @{@"clientName": @"VISIONOS", @"clientVersion": @"1.02", @"deviceMake": @"Apple", @"deviceModel": @"RealityDevice17,1", @"userAgent": vrUA, @"osName": @"visionOS", @"osVersion": @"26.5.23O471", @"hl": @"th", @"gl": @"TH"};
             NSURLSession *s = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration ephemeralSessionConfiguration]];
-            [[s dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
-              NSString *dlUrl = nil;
+            NSMutableURLRequest *vdReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:10.0];
+            vdReq.HTTPMethod = @"POST";
+            [vdReq setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+            [vdReq setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+            [vdReq setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+            [vdReq setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+            vdReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{@"context": @{@"client": vrCli}} options:0 error:nil];
+            [[s dataTaskWithRequest:vdReq completionHandler:^(NSData *vdD, NSURLResponse *vdR, NSError *vdE) {
+              NSString *vd = nil;
+              if (!vdE && vdD.length > 10) {
+                NSDictionary *vj = [NSJSONSerialization JSONObjectWithData:vdD options:0 error:nil];
+                if ([vj isKindOfClass:[NSDictionary class]]) vd = vj[@"responseContext"][@"visitorData"];
+              }
+              NSMutableDictionary *cli2 = [vrCli mutableCopy];
+              if (vd.length > 4) cli2[@"visitorData"] = vd;
+              NSDictionary *pBody = @{@"videoId": vid, @"contentCheckOk": @YES, @"racyCheckOk": @YES, @"context": @{@"client": cli2}};
+              NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15.0];
+              req.HTTPMethod = @"POST";
+              [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+              [req setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+              if (vd.length > 4) [req setValue:vd forHTTPHeaderField:@"X-Goog-Visitor-Id"];
+              [req setValue:@"101" forHTTPHeaderField:@"X-YouTube-Client-Name"];
+              [req setValue:@"1.02" forHTTPHeaderField:@"X-YouTube-Client-Version"];
+              req.HTTPBody = [NSJSONSerialization dataWithJSONObject:pBody options:0 error:nil];
+              [[s dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+              NSString *hlsMaster = nil;
+              double durSec = 240.0;
               if (!e && d.length > 20) {
                 NSDictionary *j = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
-                for (NSDictionary *f in (j[@"streamingData"][@"formats"] ?: @[])) {
-                  if ([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 20) {
-                    dlUrl = f[@"url"]; break;
-                  }
+                if ([j[@"videoDetails"][@"lengthSeconds"] respondsToSelector:@selector(doubleValue)]) {
+                  double ds = [j[@"videoDetails"][@"lengthSeconds"] doubleValue];
+                  if (ds > 10.0) durSec = ds;
+                }
+                if ([j[@"streamingData"][@"hlsManifestUrl"] isKindOfClass:[NSString class]]) {
+                  hlsMaster = j[@"streamingData"][@"hlsManifestUrl"];
                 }
               }
-              if (dlUrl.length > 20) {
-                NSMutableURLRequest *fReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:dlUrl] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:60.0];
-                [[s dataTaskWithRequest:fReq completionHandler:^(NSData *mp4, NSURLResponse *fr, NSError *fe) {
-                  if (!fe && mp4.length > 50000) {
-                    NSString *tmp = [dest stringByAppendingString:@".tmp"];
-                    if ([mp4 writeToFile:tmp atomically:YES]) {
-                      [[NSFileManager defaultManager] moveItemAtPath:tmp toPath:dest error:nil];
-                      chown(dest.UTF8String, 501, 501);
-                      [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:dest error:nil];
-                      // Register track in LegacyMusic offline library.plist so it joins the Offline Music queue!
-                      NSString *libPath = @"/var/mobile/Documents/LegacyMusic/library.plist";
-                      NSMutableArray *lib = [[NSArray arrayWithContentsOfFile:libPath] mutableCopy] ?: [NSMutableArray array];
-                      BOOL dup = NO;
-                      for (NSDictionary *item in lib) {
-                        if ([item isKindOfClass:[NSDictionary class]] && [item[@"videoId"] isEqualToString:vid]) { dup = YES; break; }
-                      }
-                      if (!dup) {
-                        [lib addObject:@{
-                          @"album": @"Offline Remote",
-                          @"artist": dlArtist.length ? dlArtist : @"audioNINJA",
-                          @"duration": @(240.0),
-                          @"thumbnail": [NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid],
-                          @"title": dlTitle.length ? dlTitle : vid,
-                          @"videoId": vid
-                        }];
-                        [lib writeToFile:libPath atomically:YES];
-                        chown(libPath.UTF8String, 501, 501);
+              if (hlsMaster.length > 20) {
+                NSMutableURLRequest *mReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:hlsMaster] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15.0];
+                [mReq setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+                [[s dataTaskWithRequest:mReq completionHandler:^(NSData *mData, NSURLResponse *mr, NSError *me) {
+                  NSString *audioM3U = nil;
+                  if (!me && mData.length > 20) {
+                    NSString *m3u = [[NSString alloc] initWithData:mData encoding:NSUTF8StringEncoding];
+                    for (NSString *ln in [m3u componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+                      if ([ln containsString:@"TYPE=AUDIO"] && [ln containsString:@"URI=\""]) {
+                        NSRange r1 = [ln rangeOfString:@"URI=\""];
+                        NSString *tail = [ln substringFromIndex:r1.location + 5];
+                        NSRange r2 = [tail rangeOfString:@"\""];
+                        if (r2.location != NSNotFound) {
+                          NSString *u = [tail substringToIndex:r2.location];
+                          if ([u containsString:@"/itag/234/"]) { audioM3U = u; break; }
+                          if (!audioM3U) audioM3U = u;
+                        }
                       }
                     }
                   }
-                  [s finishTasksAndInvalidate];
+                  if (audioM3U.length > 20) {
+                    NSMutableURLRequest *pReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:audioM3U] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15.0];
+                    [pReq setValue:vrUA forHTTPHeaderField:@"User-Agent"];
+                    [[s dataTaskWithRequest:pReq completionHandler:^(NSData *plData, NSURLResponse *pr, NSError *pe) {
+                      NSMutableArray *segs = [NSMutableArray array];
+                      if (!pe && plData.length > 20) {
+                        NSString *pl = [[NSString alloc] initWithData:plData encoding:NSUTF8StringEncoding];
+                        for (NSString *ln in [pl componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
+                          NSString *t = [ln stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                          if ([t hasPrefix:@"#EXT-X-MAP:URI=\""]) {
+                            NSRange r1 = [t rangeOfString:@"URI=\""];
+                            NSString *tail = [t substringFromIndex:r1.location + 5];
+                            NSRange r2 = [tail rangeOfString:@"\""];
+                            if (r2.location != NSNotFound) [segs addObject:[tail substringToIndex:r2.location]];
+                          } else if ([t hasPrefix:@"https://"]) {
+                            [segs addObject:t];
+                          }
+                        }
+                      }
+                      if (segs.count > 0) {
+                        NSMutableData *fullData = [NSMutableData data];
+                        for (NSString *su in segs) {
+                          NSData *chunk = [NSData dataWithContentsOfURL:[NSURL URLWithString:su]];
+                          if (chunk.length > 0) [fullData appendData:chunk];
+                        }
+                        [[NSString stringWithFormat:@"vid=%@ hls_segs=%lu bytes=%lu\n", vid, (unsigned long)segs.count, (unsigned long)fullData.length] writeToFile:@"/tmp/offline_dl_last.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                        if (fullData.length > 50000) {
+                          NSString *tmp = [dest stringByAppendingString:@".tmp"];
+                          if ([fullData writeToFile:tmp atomically:YES]) {
+                            [[NSFileManager defaultManager] moveItemAtPath:tmp toPath:dest error:nil];
+                            chown(dest.UTF8String, 501, 501);
+                            [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:dest error:nil];
+                            NSString *libPath = @"/var/mobile/Documents/LegacyMusic/library.plist";
+                            NSMutableArray *lib = [[NSArray arrayWithContentsOfFile:libPath] mutableCopy] ?: [NSMutableArray array];
+                            BOOL dup = NO;
+                            for (NSDictionary *item in lib) {
+                              if ([item isKindOfClass:[NSDictionary class]] && [item[@"videoId"] isEqualToString:vid]) { dup = YES; break; }
+                            }
+                            if (!dup) {
+                              [lib addObject:@{
+                                @"album": @"Offline Remote",
+                                @"artist": dlArtist.length ? dlArtist : @"audioNINJA",
+                                @"duration": @(durSec),
+                                @"thumbnail": [NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid],
+                                @"title": dlTitle.length ? dlTitle : vid,
+                                @"videoId": vid
+                              }];
+                              [lib writeToFile:libPath atomically:YES];
+                              chown(libPath.UTF8String, 501, 501);
+                            }
+                          }
+                        }
+                      }
+                      [s finishTasksAndInvalidate];
+                    }] resume];
+                  } else {
+                    [[NSString stringWithFormat:@"vid=%@ no_audioM3U\n", vid] writeToFile:@"/tmp/offline_dl_last.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                    [s finishTasksAndInvalidate];
+                  }
                 }] resume];
               } else {
+                [[NSString stringWithFormat:@"vid=%@ no_hlsMaster vd=%lu err=%@\n", vid, (unsigned long)vd.length, e.localizedDescription ?: @"none"] writeToFile:@"/tmp/offline_dl_last.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
                 [s finishTasksAndInvalidate];
               }
+            }] resume];
             }] resume];
           });
           bodyData = [@"{\"ok\":true,\"status\":\"downloading\"}" dataUsingEncoding:NSUTF8StringEncoding];
