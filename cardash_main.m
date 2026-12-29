@@ -12086,8 +12086,15 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   // Use built-in iPad mic + A2DP Stereo + DuckOthers so music lowers briefly while listening & never feeds lyrics into mic!
   AVAudioSessionCategoryOptions vOpts = AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP | AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDuckOthers;
   [sess setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:vOpts error:nil];
-  [sess setMode:AVAudioSessionModeDefault error:nil];
+  [sess setMode:AVAudioSessionModeMeasurement error:nil];
+  for(AVAudioSessionPortDescription *port in sess.availableInputs){
+   if([port.portType isEqualToString:AVAudioSessionPortBuiltInMic]){
+    [sess setPreferredInput:port error:nil];
+    break;
+   }
+  }
   [sess setActive:YES error:nil];
+  if(sess.isInputGainSettable){ [sess setInputGain:1.0 error:nil]; }
 
   // Always ensure hotspot PeePuT is active & recreate SFSpeechRecognizer if iOS 12 cached stale isAvailable=NO after camera Wi-Fi
   notify_post("com.codex.trd.network.internet.force");
@@ -12109,6 +12116,14 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   __block CFTimeInterval lastWaveDraw = 0;
   [inputNode installTapOnBus:0 bufferSize:1024 format:nil block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when){
    Dashboard *s = weakSelf;
+   // Soft-voice AGC boost (+7.6 dB with smooth tanhf limiter) so quiet speech works even over Car Bluetooth!
+   if(buffer && buffer.floatChannelData && buffer.frameLength > 0){
+    float *ch0 = buffer.floatChannelData[0];
+    uint32_t len0 = buffer.frameLength;
+    for(uint32_t i = 0; i < len0; i++){
+     ch0[i] = tanhf(ch0[i] * 2.4f);
+    }
+   }
    if(s && s.speechRequest)[s.speechRequest appendAudioPCMBuffer:buffer];
    CFTimeInterval nowW = CACurrentMediaTime();
    if(buffer && buffer.floatChannelData && buffer.frameLength > 0 && (nowW - lastWaveDraw) >= 0.06){
