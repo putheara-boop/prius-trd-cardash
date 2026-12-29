@@ -1439,10 +1439,8 @@ static void TRDReturnToCarDashNowWithBgTask(UIBackgroundTaskIdentifier bgTask){
 
 static void TRDWaitAndReturnToCarDash(id<TRDLTPlayerController> player, int triesLeft, UIBackgroundTaskIdentifier bgTask){
  if(triesLeft <= 0){
-  // Only return to CarDash if audio is actually playing; if still buffering, give AVPlayer time so iOS never suspends silent app!
-  BOOL playingNow = [player respondsToSelector:@selector(isPlaying)] && [player isPlaying];
-  if(playingNow) TRDReturnToCarDashNowWithBgTask(bgTask);
-  else if(bgTask != UIBackgroundTaskInvalid) [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+  // Always return to CarDash after timeout so user is never stranded on audioNINJA screen!
+  TRDReturnToCarDashNowWithBgTask(bgTask);
   return;
  }
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
@@ -1569,7 +1567,7 @@ static void TRDHandleVoiceSearchIfPending(void){
       return;
      }
     }
-    if(bgTask != UIBackgroundTaskInvalid) [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+    TRDReturnToCarDashNowWithBgTask(bgTask);
    });
    return;
   }
@@ -1605,7 +1603,7 @@ static void TRDHandleVoiceSearchIfPending(void){
      }
     }
     [@{@"status":@"not_found",@"query":q,@"error":error.localizedDescription?:@"empty",@"at":[NSDate date]} writeToFile:VoiceSearchLog atomically:YES];
-    if(bgTask != UIBackgroundTaskInvalid) [[UIApplication sharedApplication] endBackgroundTask:bgTask];
+    TRDReturnToCarDashNowWithBgTask(bgTask);
    });
   }];
  });
