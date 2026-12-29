@@ -78,7 +78,7 @@ static inline void TRDRecordRecentTrack(NSString *title, NSString *artist, NSStr
         @"at": [NSDate date]
     };
     [list insertObject:entry atIndex:0];
-    if (list.count > 20) [list removeObjectsInRange:NSMakeRange(20, list.count - 20)];
+    if (list.count > 200) [list removeObjectsInRange:NSMakeRange(200, list.count - 200)];
     TRDSaveTrackStore(kTRDRecentTracksPath, list);
 }
 
