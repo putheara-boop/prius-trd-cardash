@@ -5190,6 +5190,7 @@ static NSUInteger gTRDUpdateTicks=0;
   self.radioButton.hidden = hide;
   UIView *cPod = [self.view viewWithTag:890]; if (cPod) cPod.hidden = hide;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
+  UIView *qrPill = [self.view viewWithTag:9750]; if (qrPill) qrPill.hidden = hide;
   UIView *lModeB = [self.view viewWithTag:905]; if (lModeB) lModeB.hidden = hide;
   UIView *lMaxL = [self.view viewWithTag:906]; if (lMaxL) lMaxL.hidden = hide;
   for (NSInteger qt = 920; qt <= 922; qt++) {
@@ -6590,6 +6591,26 @@ static NSUInteger gTRDUpdateTicks=0;
     self.helpPill.layer.borderColor = homePillBorder;
     self.helpPill.backgroundColor = homePillBg;
     [self.helpPill setImage:TRDGlassIcon(14, 19.0, [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+
+    // 1-Tap Mobile Remote QR & Live IP Pill (Home Mode)
+    curRx -= 70;
+    UIButton *qrBtn = (UIButton *)[self.view viewWithTag:9750];
+    if (!qrBtn) {
+      qrBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+      qrBtn.tag = 9750;
+      qrBtn.layer.cornerRadius = 10;
+      qrBtn.layer.borderWidth = 0.85;
+      qrBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+      [qrBtn setTitle:@"QR IP" forState:UIControlStateNormal];
+      [qrBtn setTitleColor:[UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+      [qrBtn addTarget:self action:@selector(showRemoteQRPopup) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:qrBtn];
+    }
+    qrBtn.hidden = NO;
+    qrBtn.frame = CGRectMake(curRx, barY, 64, pillH);
+    qrBtn.layer.borderColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.45].CGColor;
+    qrBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.12 blue:0.18 alpha:0.92];
+    [self.view bringSubviewToFront:qrBtn];
     self.helpPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 4);
     [self.helpPill setTitle:@"HELP" forState:UIControlStateNormal];
 
@@ -12818,6 +12839,94 @@ static CGFloat gTRDCacheSavedY = -1.0;
    sDidAutoResumeTrip = YES;
   }
  }
+}
+
+-(void)dismissRemoteQRPopup{
+ UIView *host = self.view.window ?: self.view;
+ UIView *ov = [host viewWithTag:9751];
+ if(ov)[ov removeFromSuperview];
+}
+
+-(void)showRemoteQRPopup{
+ UIView *host = self.view.window ?: self.view;
+ [[host viewWithTag:9751] removeFromSuperview];
+ NSDictionary *ns = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/network-state.plist"];
+ NSString *ip = [ns[@"address"] isKindOfClass:[NSString class]] ? ns[@"address"] : @"";
+ NSString *ssid = [ns[@"actualSSID"] isKindOfClass:[NSString class]] ? ns[@"actualSSID"] : @"Wi-Fi";
+ NSString *urlStr = ip.length ? [NSString stringWithFormat:@"http://%@", ip] : @"http://cardash-2.local";
+
+ UIView *ov = [[UIView alloc] initWithFrame:host.bounds];
+ ov.tag = 9751;
+ ov.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.78];
+ ov.layer.zPosition = 99997;
+ [ov addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissRemoteQRPopup)]];
+ [host addSubview:ov];
+
+ CGFloat cw = 360.0, ch = 410.0;
+ UIView *card = [[UIView alloc] initWithFrame:CGRectMake((ov.bounds.size.width - cw)*0.5, (ov.bounds.size.height - ch)*0.5, cw, ch)];
+ card.backgroundColor = [UIColor colorWithRed:0.05 green:0.07 blue:0.11 alpha:0.97];
+ card.layer.cornerRadius = 24.0;
+ card.layer.borderWidth = 1.1;
+ card.layer.borderColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.45].CGColor;
+ [ov addSubview:card];
+
+ UILabel *hdr = [[UILabel alloc] initWithFrame:CGRectMake(20, 18, cw - 40, 24)];
+ hdr.text = @"MOBILE REMOTE • SCAN QR";
+ hdr.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightHeavy];
+ hdr.textColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0];
+ hdr.textAlignment = NSTextAlignmentCenter;
+ [card addSubview:hdr];
+
+ UIView *qrWrap = [[UIView alloc] initWithFrame:CGRectMake((cw - 224)*0.5, 56, 224, 224)];
+ qrWrap.backgroundColor = [UIColor whiteColor];
+ qrWrap.layer.cornerRadius = 16.0;
+ [card addSubview:qrWrap];
+
+ UIImageView *qrIv = [[UIImageView alloc] initWithFrame:CGRectMake(12, 12, 200, 200)];
+ qrIv.layer.magnificationFilter = kCAFilterNearest;
+ Class ciFilterCls = NSClassFromString(@"CIFilter");
+ if(ciFilterCls){
+  id filter = [ciFilterCls performSelector:NSSelectorFromString(@"filterWithName:") withObject:@"CIQRCodeGenerator"];
+  if(filter){
+   [filter setValue:[urlStr dataUsingEncoding:NSUTF8StringEncoding] forKey:@"inputMessage"];
+   [filter setValue:@"M" forKey:@"inputCorrectionLevel"];
+   CIImage *ciImg = [filter valueForKey:@"outputImage"];
+   if(ciImg){
+    CIContext *ctx = [CIContext contextWithOptions:nil];
+    CGImageRef cgImg = [ctx createCGImage:ciImg fromRect:ciImg.extent];
+    if(cgImg){
+     qrIv.image = [UIImage imageWithCGImage:cgImg];
+     CGImageRelease(cgImg);
+    }
+   }
+  }
+ }
+ [qrWrap addSubview:qrIv];
+
+ UILabel *ipLbl = [[UILabel alloc] initWithFrame:CGRectMake(16, 294, cw - 32, 30)];
+ ipLbl.text = urlStr;
+ ipLbl.font = [UIFont monospacedDigitSystemFontOfSize:20.0 weight:UIFontWeightHeavy];
+ ipLbl.textColor = [UIColor whiteColor];
+ ipLbl.textAlignment = NSTextAlignmentCenter;
+ ipLbl.adjustsFontSizeToFitWidth = YES;
+ [card addSubview:ipLbl];
+
+ UILabel *subLbl = [[UILabel alloc] initWithFrame:CGRectMake(16, 326, cw - 32, 22)];
+ subLbl.text = [NSString stringWithFormat:@"Wi-Fi: %@  •  ส่องกล้องมือถือเปิดรีโมททันที", ssid.length ? ssid : @"--"];
+ subLbl.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold];
+ subLbl.textColor = [UIColor colorWithWhite:0.78 alpha:1.0];
+ subLbl.textAlignment = NSTextAlignmentCenter;
+ [card addSubview:subLbl];
+
+ UIButton *closeB = [UIButton buttonWithType:UIButtonTypeCustom];
+ closeB.frame = CGRectMake((cw - 120)*0.5, 358, 120, 36);
+ closeB.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.12];
+ closeB.layer.cornerRadius = 18.0;
+ [closeB setTitle:@"ปิด (CLOSE)" forState:UIControlStateNormal];
+ [closeB setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+ closeB.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightBold];
+ [closeB addTarget:self action:@selector(dismissRemoteQRPopup) forControlEvents:UIControlEventTouchUpInside];
+ [card addSubview:closeB];
 }
 
 -(void)playReverseBeep{
