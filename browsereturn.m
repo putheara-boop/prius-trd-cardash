@@ -2174,7 +2174,13 @@ static void Hook_LTYouTube_postToHost(id self, SEL _cmd, NSString *host, NSStrin
     vosReq.HTTPBody = [NSJSONSerialization dataWithJSONObject:vosBody options:0 error:nil];
     [[gTRDAndroidPlayerSession dataTaskWithRequest:vosReq completionHandler:^(NSData *pData, NSURLResponse *pResp, NSError *pErr){
      id vosObj = (!pErr && pData.length) ? [NSJSONSerialization JSONObjectWithData:pData options:NSJSONReadingMutableContainers error:nil] : nil;
-     NSString *hlsMaster = ([vosObj isKindOfClass:[NSMutableDictionary class]] && [vosObj[@"playabilityStatus"][@"status"] isEqualToString:@"OK"]) ? vosObj[@"streamingData"][@"hlsManifestUrl"] : nil;
+     NSString *pStatus = [vosObj isKindOfClass:[NSMutableDictionary class]] ? vosObj[@"playabilityStatus"][@"status"] : nil;
+     if(![pStatus isEqualToString:@"OK"]){
+      // Invalidate flagged visitorData immediately so next track gets a fresh session on mobile 4G/5G NAT!
+      gTRDVisionOSVD = nil;
+      gTRDVisionOSVDAt = 0;
+     }
+     NSString *hlsMaster = ([vosObj isKindOfClass:[NSMutableDictionary class]] && [pStatus isEqualToString:@"OK"]) ? vosObj[@"streamingData"][@"hlsManifestUrl"] : nil;
      if([hlsMaster isKindOfClass:[NSString class]] && hlsMaster.length > 20){
       NSMutableURLRequest *hReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:hlsMaster] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:8.0];
       [hReq setValue:vosUA forHTTPHeaderField:@"User-Agent"];
