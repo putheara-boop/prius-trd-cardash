@@ -1749,6 +1749,8 @@ static void handleClientSocket(int clientFd) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
       NSString *vid = params[@"vid"] ?: @"";
+      NSString *dlTitle = params[@"title"] ?: @"Offline Track";
+      NSString *dlArtist = params[@"artist"] ?: @"audioNINJA";
       if (vid.length != 11) {
         bodyData = [@"{\"ok\":false,\"err\":\"invalid_vid\"}" dataUsingEncoding:NSUTF8StringEncoding];
       } else {
@@ -1790,6 +1792,25 @@ static void handleClientSocket(int clientFd) {
                       [[NSFileManager defaultManager] moveItemAtPath:tmp toPath:dest error:nil];
                       chown(dest.UTF8String, 501, 501);
                       [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:dest error:nil];
+                      // Register track in LegacyMusic offline library.plist so it joins the Offline Music queue!
+                      NSString *libPath = @"/var/mobile/Documents/LegacyMusic/library.plist";
+                      NSMutableArray *lib = [[NSArray arrayWithContentsOfFile:libPath] mutableCopy] ?: [NSMutableArray array];
+                      BOOL dup = NO;
+                      for (NSDictionary *item in lib) {
+                        if ([item isKindOfClass:[NSDictionary class]] && [item[@"videoId"] isEqualToString:vid]) { dup = YES; break; }
+                      }
+                      if (!dup) {
+                        [lib addObject:@{
+                          @"album": @"Offline Remote",
+                          @"artist": dlArtist.length ? dlArtist : @"audioNINJA",
+                          @"duration": @(240.0),
+                          @"thumbnail": [NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", vid],
+                          @"title": dlTitle.length ? dlTitle : vid,
+                          @"videoId": vid
+                        }];
+                        [lib writeToFile:libPath atomically:YES];
+                        chown(libPath.UTF8String, 501, 501);
+                      }
                     }
                   }
                   [s finishTasksAndInvalidate];
