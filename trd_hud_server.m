@@ -1756,7 +1756,7 @@ static void handleClientSocket(int clientFd) {
       } else {
         NSString *dir = @"/var/mobile/Documents/LegacyMusic/audio";
         [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-        NSString *dest = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.mp4", vid]];
+        NSString *dest = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.aac", vid]];
         if ([[NSFileManager defaultManager] fileExistsAtPath:dest]) {
           bodyData = [@"{\"ok\":true,\"status\":\"exists\"}" dataUsingEncoding:NSUTF8StringEncoding];
         } else {
