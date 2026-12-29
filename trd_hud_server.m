@@ -1017,6 +1017,21 @@ static NSString *const kHUDHTML =
 "  sendCmd('music_search', q, 1);\n"
 "  showMediaToast('❤️ กำลังเปิดบน iPad: ' + title);\n"
 "}\n"
+"function downloadOfflineTrack(vid, title, artist, el){\n"
+"  if(!vid){ showMediaToast('⚠️ เพลงนี้ไม่มีรหัส videoId สำหรับโหลดออฟไลน์ครับ'); return; }\n"
+"  if(el){ el.textContent = '⏳'; }\n"
+"  var x = new XMLHttpRequest();\n"
+"  x.open('GET', '/api/offline_dl?vid=' + encodeURIComponent(vid) + '&title=' + encodeURIComponent(title||'') + '&artist=' + encodeURIComponent(artist||'') + '&t=' + Date.now(), true);\n"
+"  x.onload = function(){\n"
+"    try {\n"
+"      var r = JSON.parse(x.responseText);\n"
+"      if(r && r.status === 'exists'){ if(el) el.textContent = '✅'; showMediaToast('✅ มีไฟล์ออฟไลน์ในเครื่องแล้ว: ' + title); }\n"
+"      else if(r && r.ok){ if(el) el.textContent = '⬇️'; showMediaToast('⬇️ กำลังโหลดลงเครื่อง iPad: ' + title); }\n"
+"      else { if(el) el.textContent = '⬇️'; showMediaToast('⚠️ โหลดไม่สำเร็จ: ' + (r&&r.err?r.err:'')); }\n"
+"    } catch(e){ if(el) el.textContent = '⬇️'; }\n"
+"  };\n"
+"  x.send();\n"
+"}\n"
 "function renderDeckSync(){\n"
 "  var box = document.getElementById('deckSyncList');\n"
 "  if(!box) return;\n"
@@ -1026,7 +1041,7 @@ static NSString *const kHUDHTML =
 "    return;\n"
 "  }\n"
 "  box.innerHTML = '';\n"
-"  arr.slice(0, 20).forEach(function(it, i){\n"
+"  arr.slice(0, 60).forEach(function(it, i){\n"
 "    var isCur = (deckSyncTab==='queue' && i === deckSyncData.queueIndex);\n"
 "    var row = document.createElement('div');\n"
 "    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 10px;margin-bottom:5px;border-radius:10px;cursor:pointer;background:' + (isCur?'rgba(0,229,255,0.16)':'rgba(255,255,255,0.05)') + ';border:1px solid ' + (isCur?'rgba(0,229,255,0.55)':'rgba(255,255,255,0.09)') + ';';\n"
@@ -1040,14 +1055,24 @@ static NSString *const kHUDHTML =
 "    var ds = fmtSec(it.duration);\n"
 "    ar.textContent = (it.artist || 'audioNINJA') + (ds ? (' • ' + ds) : '');\n"
 "    left.appendChild(tt); left.appendChild(ar);\n"
+"    var acts = document.createElement('div');\n"
+"    acts.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';\n"
+"    if(it.videoId){\n"
+"      var dlBtn = document.createElement('span');\n"
+"      dlBtn.style.cssText = 'font-size:11px;font-weight:800;padding:5px 8px;border-radius:8px;background:rgba(0,180,255,0.18);border:1px solid rgba(0,210,255,0.45);color:#7fe8ff;flex-shrink:0;';\n"
+"      dlBtn.textContent = '⬇️';\n"
+"      dlBtn.onclick = function(ev){ ev.stopPropagation(); downloadOfflineTrack(it.videoId, it.title || '', it.artist || '', dlBtn); };\n"
+"      acts.appendChild(dlBtn);\n"
+"    }\n"
 "    var btn = document.createElement('span');\n"
 "    btn.style.cssText = 'font-size:11px;font-weight:800;padding:5px 9px;border-radius:8px;background:rgba(0,210,120,0.22);border:1px solid rgba(0,230,130,0.55);color:#fff;flex-shrink:0;';\n"
 "    btn.textContent = '▶ เล่น';\n"
+"    acts.appendChild(btn);\n"
 "    row.onclick = function(){\n"
 "      if(deckSyncTab === 'queue') jumpDeckIdx(i, it.title || '');\n"
 "      else playDeckTrack(it.title || '', it.artist || '');\n"
 "    };\n"
-"    row.appendChild(left); row.appendChild(btn);\n"
+"    row.appendChild(left); row.appendChild(acts);\n"
 "    box.appendChild(row);\n"
 "  });\n"
 "}\n"
@@ -1720,6 +1745,63 @@ static void handleClientSocket(int clientFd) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
       bodyData = [performYTSuggestJSON(params[@"q"] ?: @"") dataUsingEncoding:NSUTF8StringEncoding];
+    } else if ([path isEqualToString:@"/api/offline_dl"]) {
+      contentType = @"application/json; charset=utf-8";
+      NSDictionary *params = parseQueryParams(query);
+      NSString *vid = params[@"vid"] ?: @"";
+      if (vid.length != 11) {
+        bodyData = [@"{\"ok\":false,\"err\":\"invalid_vid\"}" dataUsingEncoding:NSUTF8StringEncoding];
+      } else {
+        NSString *dir = @"/var/mobile/Documents/LegacyMusic/audio";
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *dest = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.mp4", vid]];
+        if ([[NSFileManager defaultManager] fileExistsAtPath:dest]) {
+          bodyData = [@"{\"ok\":true,\"status\":\"exists\"}" dataUsingEncoding:NSUTF8StringEncoding];
+        } else {
+          dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            NSDictionary *pBody = @{
+              @"videoId": vid,
+              @"contentCheckOk": @YES,
+              @"racyCheckOk": @YES,
+              @"context": @{@"client": @{@"clientName": @"ANDROID_VR", @"clientVersion": @"1.60.19", @"hl": @"th", @"gl": @"TH"}}
+            };
+            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15.0];
+            req.HTTPMethod = @"POST";
+            [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+            [req setValue:@"com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip" forHTTPHeaderField:@"User-Agent"];
+            req.HTTPBody = [NSJSONSerialization dataWithJSONObject:pBody options:0 error:nil];
+            NSURLSession *s = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration ephemeralSessionConfiguration]];
+            [[s dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+              NSString *dlUrl = nil;
+              if (!e && d.length > 20) {
+                NSDictionary *j = [NSJSONSerialization JSONObjectWithData:d options:0 error:nil];
+                for (NSDictionary *f in (j[@"streamingData"][@"formats"] ?: @[])) {
+                  if ([f isKindOfClass:[NSDictionary class]] && [f[@"itag"] intValue] == 18 && [f[@"url"] length] > 20) {
+                    dlUrl = f[@"url"]; break;
+                  }
+                }
+              }
+              if (dlUrl.length > 20) {
+                NSMutableURLRequest *fReq = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:dlUrl] cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:60.0];
+                [[s dataTaskWithRequest:fReq completionHandler:^(NSData *mp4, NSURLResponse *fr, NSError *fe) {
+                  if (!fe && mp4.length > 50000) {
+                    NSString *tmp = [dest stringByAppendingString:@".tmp"];
+                    if ([mp4 writeToFile:tmp atomically:YES]) {
+                      [[NSFileManager defaultManager] moveItemAtPath:tmp toPath:dest error:nil];
+                      chown(dest.UTF8String, 501, 501);
+                      [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:dest error:nil];
+                    }
+                  }
+                  [s finishTasksAndInvalidate];
+                }] resume];
+              } else {
+                [s finishTasksAndInvalidate];
+              }
+            }] resume];
+          });
+          bodyData = [@"{\"ok\":true,\"status\":\"downloading\"}" dataUsingEncoding:NSUTF8StringEncoding];
+        }
+      }
     } else if ([path isEqualToString:@"/api/deck"]) {
       contentType = @"application/json; charset=utf-8";
       NSDictionary *params = parseQueryParams(query);
