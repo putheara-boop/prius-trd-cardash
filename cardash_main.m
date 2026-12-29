@@ -12771,6 +12771,32 @@ static CGFloat gTRDCacheSavedY = -1.0;
     sDidAutoResumeTrip = YES;
     notify_post("com.codex.trd.music.play");
     TRDSendMediaRemoteExternal(0, nil);
+    // Cold-start fallback: if audioNINJA was evicted from RAM overnight, relaunch last played song after 2.5s!
+    __weak typeof(self) wSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+     Dashboard *s2 = wSelf;
+     if(!s2 || s2.isReverseActive || s2.radioPlayer || s2.mediaRate > 0.05) return;
+     NSString *lastTitle = nil;
+     NSString *lastArtist = nil;
+     NSArray *rec = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-recent.plist"];
+     if([rec isKindOfClass:[NSArray class]] && rec.count > 0 && [rec.firstObject isKindOfClass:[NSDictionary class]]){
+      lastTitle = rec.firstObject[@"title"];
+      lastArtist = rec.firstObject[@"artist"];
+     }
+     if(!lastTitle.length){
+      NSDictionary *qd = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/last-queue.plist"];
+      NSArray *trs = [qd[@"tracks"] isKindOfClass:[NSArray class]] ? qd[@"tracks"] : nil;
+      NSInteger qi = [qd[@"index"] isKindOfClass:[NSNumber class]] ? [qd[@"index"] integerValue] : 0;
+      if(trs.count > 0 && qi >= 0 && qi < (NSInteger)trs.count && [trs[qi] isKindOfClass:[NSDictionary class]]){
+       lastTitle = trs[qi][@"title"];
+       lastArtist = trs[qi][@"artist"];
+      }
+     }
+     if(lastTitle.length > 0){
+      NSString *q = (lastArtist.length > 0 && ![lastArtist isEqualToString:@"audioNINJA"]) ? [NSString stringWithFormat:@"%@ %@", lastTitle, lastArtist] : lastTitle;
+      [s2 musicDeckPlayQuery:q displayTitle:lastTitle];
+     }
+    });
    }
   } else {
    sDidAutoResumeTrip = YES;
