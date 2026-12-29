@@ -172,23 +172,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
 }
 
 -(void)applyFastCameraStaticIP{
- if(self.appliedCameraStaticIP)return;
- if(![self.mode isEqual:@"camera"])return;
- if([self addressReady])return;
- self.appliedCameraStaticIP=YES;
- NSString *prefix=self.cameraPrefix.length?self.cameraPrefix:@"192.168.169.";
- NSString *staticIP=[prefix stringByAppendingString:@"20"];
- dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH,0),^{
-  const char *ifconfigPath="/sbin/ifconfig";
-  if(access(ifconfigPath,X_OK)!=0)ifconfigPath="/binpack/sbin/ifconfig";
-  if(access(ifconfigPath,X_OK)!=0)return;
-  char *args[]={(char *)ifconfigPath,(char *)"en0",(char *)staticIP.UTF8String,(char *)"netmask",(char *)"255.255.255.0",(char *)"up",NULL};
-  pid_t child=0;
-  if(posix_spawn(&child,args[0],NULL,NULL,args,NULL)==0 && child>0){
-   pid_t(*wait)(pid_t,int *,int)=dlsym(RTLD_DEFAULT,"waitpid");
-   if(wait)wait(child,NULL,0);
-  }
- });
+ // Disabled: raw ifconfig on en0 prevents iOS configd from renewing DHCP when returning to Hotspot/Wi-Fi.
 }
 
  -(void)writePhase:(NSString *)phase error:(NSString *)error{
