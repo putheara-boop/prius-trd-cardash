@@ -249,8 +249,8 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  NSDictionary *scanArgs=@{};
  if([self.mode isEqual:@"camera"]&&self.target.length&&self.attempt<=2){
   scanArgs=@{@"SSID_STR":self.target};
- }else if([self.mode isEqual:@"internet"]&&self.target.length&&(self.attempt%2==0)){
-  // Directed unicast probe wakes asleep iPhone Personal Hotspot (peeput) in ~0.35s instead of passive 3.5s sweep!
+ }else if([self.mode isEqual:@"internet"]&&self.target.length&&(self.attempt%2==1)){
+  // Directed unicast probe on attempt 1,3,5 wakes asleep iPhone Personal Hotspot (PeePuT) in ~0.35s!
   scanArgs=@{@"SSID_STR":self.target};
  }
  ScanAsync(_device,(__bridge CFDictionaryRef)scanArgs,ScanReturned,NULL);
@@ -359,7 +359,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  self.forceInternetSwitch=force;
  
  BOOL didDisassociate=NO;
- BOOL hasCachedInternet=([mode isEqual:@"internet"] && _cachedInternetNetwork!=NULL);
+ BOOL hasCachedInternet=([mode isEqual:@"internet"] && _cachedInternetNetwork!=NULL && [self.cachedInternetSSID caseInsensitiveCompare:@"PeePuT"]==NSOrderedSame);
  // Fast roam: when switching R->D with a cached Hotspot in RAM, let AssociateAsync roam directly without disassociate+scan delay!
  if(([mode isEqual:@"internet"]&&currentIsCamera&&!hasCachedInternet&&(force||current.length))){
   if(Disassociate&&_device)Disassociate(_device);
@@ -454,9 +454,9 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   selectedNetwork=_cachedCameraNetwork;
   selectedName=self.target;
  }
- if(!selectedNetwork && [self.mode isEqual:@"internet"] && _cachedInternetNetwork && self.attempt<=1){
+ if(!selectedNetwork && [self.mode isEqual:@"internet"] && _cachedInternetNetwork && [self.cachedInternetSSID caseInsensitiveCompare:@"PeePuT"]==NSOrderedSame && self.attempt<=1){
   selectedNetwork=_cachedInternetNetwork;
-  selectedName=self.cachedInternetSSID.length?self.cachedInternetSSID:self.target;
+  selectedName=self.cachedInternetSSID;
  }
  if(!selectedNetwork && !freshScan && [self.mode isEqual:@"internet"] && self.attempt==1){
   // Immediately fire a directed probe for Personal Hotspot so we only join live networks in range!
