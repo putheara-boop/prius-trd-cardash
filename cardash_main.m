@@ -5668,9 +5668,9 @@ static NSUInteger gTRDUpdateTicks=0;
     CGFloat topPillGap = 8.0;
     CGFloat pillH = 36.0;
     CGFloat px = 188.0;
-    CGFloat wxW = 96.0, helpW = 86.0, dnW = 104.0, obdW = 140.0, v12W = 130.0;
-    CGFloat fixedRightW = wxW + helpW + dnW + obdW + v12W;
-    CGFloat connW = MAX(180.0, (w - 18.0) - px - fixedRightW - topPillGap * 5.0);
+    CGFloat wxW = 90.0, qrW = 66.0, helpW = 82.0, dnW = 96.0, obdW = 134.0, v12W = 120.0;
+    CGFloat fixedRightW = wxW + qrW + helpW + dnW + obdW + v12W;
+    CGFloat connW = MAX(140.0, (w - 18.0) - px - fixedRightW - topPillGap * 6.0);
 
     // 1. Live Connectivity Pill (Wi-Fi/Hotspot + Bluetooth/Speaker Audio Output)
     UIColor *luxPillBg = [UIColor colorWithRed:0.062 green:0.078 blue:0.112 alpha:0.95];
@@ -5729,6 +5729,26 @@ static NSUInteger gTRDUpdateTicks=0;
     drvWxPill.frame = CGRectMake(px, 6, wxW, pillH);
     [self.view bringSubviewToFront:drvWxPill];
     px += wxW + topPillGap;
+
+    // 2.5 QR IP Pill (Drive Mode)
+    UIButton *drvQrBtn = (UIButton *)[self.view viewWithTag:9750];
+    if (!drvQrBtn) {
+      drvQrBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+      drvQrBtn.tag = 9750;
+      drvQrBtn.layer.cornerRadius = 10;
+      drvQrBtn.layer.borderWidth = 0.85;
+      drvQrBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+      [drvQrBtn setTitle:@"QR IP" forState:UIControlStateNormal];
+      [drvQrBtn setTitleColor:[UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+      [drvQrBtn addTarget:self action:@selector(showRemoteQRPopup) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:drvQrBtn];
+    }
+    drvQrBtn.hidden = NO;
+    drvQrBtn.frame = CGRectMake(px, 6, qrW, pillH);
+    drvQrBtn.layer.borderColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.45].CGColor;
+    drvQrBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.12 blue:0.18 alpha:0.92];
+    [self.view bringSubviewToFront:drvQrBtn];
+    px += qrW + topPillGap;
 
     // 3. HELP Pill
     self.helpPill.hidden = NO;
