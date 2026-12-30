@@ -6474,8 +6474,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.queueBtn.layer.zPosition = 600;
     [self.queueBtn setImage:TRDQueueVectorIcon(16.0, (self.musicGlowColor ?: TRDAccent())) forState:UIControlStateNormal];
     self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
-    [self.queueBtn setTitle:@"QUEUE" forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.favHeartBtn.hidden = NO;
@@ -7081,8 +7081,8 @@ static NSUInteger gTRDUpdateTicks=0;
     self.queueBtn.layer.zPosition = 600;
     [self.queueBtn setImage:TRDQueueVectorIcon(16.0, (self.musicGlowColor ?: accent)) forState:UIControlStateNormal];
     self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
-    [self.queueBtn setTitle:@"QUEUE" forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.radioButton.hidden = NO;
