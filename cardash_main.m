@@ -12185,7 +12185,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
   // Use built-in iPad mic + A2DP Stereo + DuckOthers so music lowers briefly while listening & never feeds lyrics into mic!
   AVAudioSessionCategoryOptions vOpts = AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP | AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDuckOthers;
   [sess setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:vOpts error:nil];
-  [sess setMode:AVAudioSessionModeMeasurement error:nil];
+  [sess setMode:AVAudioSessionModeSpokenAudio error:nil];
   for(AVAudioSessionPortDescription *port in sess.availableInputs){
    if([port.portType isEqualToString:AVAudioSessionPortBuiltInMic]){
     [sess setPreferredInput:port error:nil];
@@ -12220,7 +12220,7 @@ static NSTimeInterval gLastCarDashSkipAt = 0;
     float *ch0 = buffer.floatChannelData[0];
     uint32_t len0 = buffer.frameLength;
     for(uint32_t i = 0; i < len0; i++){
-     ch0[i] = tanhf(ch0[i] * 2.4f);
+     ch0[i] = tanhf(ch0[i] * 3.2f);
     }
    }
    if(s && s.speechRequest)[s.speechRequest appendAudioPCMBuffer:buffer];
