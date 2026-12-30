@@ -6987,8 +6987,7 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     mHead.frame = CGRectMake(178, 15, centerW - 382, 20);
     mHead.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
-    mHead.textColor = self.musicGlowColor ?: accent;
-    mHead.text = @"🎵 CAR MULTIMEDIA  •  JBL AUDIO";
+    mHead.hidden = YES;
 
     if(self.nowAmbientGlow){
      [CATransaction begin];[CATransaction setDisableActions:YES];
@@ -7002,31 +7001,50 @@ static NSUInteger gTRDUpdateTicks=0;
      self.artwork.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.75].CGColor;
     }
 
+    // Equal-size matching Luxury Glass pills: QUEUE · RADIO · SEARCH
+    CGFloat topPillW = floor((centerW - 196 - 12) / 3.0);
+    CGFloat topPillH = 32.0;
+    CGFloat topPillY = mTop + 8.0;
+
     self.queueBtn.hidden = NO;
-    self.queueBtn.frame = CGRectMake(centerX + centerW - 216, mTop + 8, 100, 32);
+    self.queueBtn.frame = CGRectMake(centerX + 178, topPillY, topPillW, topPillH);
     self.queueBtn.backgroundColor = innerGlassBg;
     self.queueBtn.layer.cornerRadius = 10;
-    self.queueBtn.layer.borderWidth = 1.0;
-    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.70] : [UIColor colorWithWhite:1.0 alpha:0.25]).CGColor;
+    self.queueBtn.layer.borderWidth = 0.95;
+    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.65] : [UIColor colorWithWhite:1.0 alpha:0.22]).CGColor;
     self.queueBtn.layer.zPosition = 600;
     [self.queueBtn setImage:TRDQueueVectorIcon(16.0, (self.musicGlowColor ?: accent)) forState:UIControlStateNormal];
     self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.queueBtn setTitle:@"QUEUE" forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightHeavy];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
-    self.searchMusicBtn.layer.zPosition = 600;
+
+    self.radioButton.hidden = NO;
+    self.radioButton.frame = CGRectMake(centerX + 178 + topPillW + 6, topPillY, topPillW, topPillH);
+    self.radioButton.backgroundColor = innerGlassBg;
+    self.radioButton.layer.cornerRadius = 10;
+    self.radioButton.layer.borderWidth = 0.95;
+    self.radioButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    self.radioButton.layer.zPosition = 600;
+    [self.radioButton setImage:TRDGlassIcon(16, 17.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    self.radioButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.radioButton setTitle:@"RADIO" forState:UIControlStateNormal];
+    [self.radioButton setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
+    self.radioButton.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+    [self.view bringSubviewToFront:self.radioButton];
 
     self.searchMusicBtn.hidden = NO;
-    self.searchMusicBtn.frame = CGRectMake(centerX + centerW - 110, mTop + 11, 94, 26);
+    self.searchMusicBtn.frame = CGRectMake(centerX + 178 + (topPillW + 6) * 2, topPillY, topPillW, topPillH);
     self.searchMusicBtn.backgroundColor = innerGlassBg;
-    self.searchMusicBtn.layer.cornerRadius = 9;
-    self.searchMusicBtn.layer.borderWidth = 0.85;
-    self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    self.searchMusicBtn.layer.cornerRadius = 10;
+    self.searchMusicBtn.layer.borderWidth = 0.95;
+    self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    self.searchMusicBtn.layer.zPosition = 600;
     [self.searchMusicBtn setImage:TRDGlassIcon(17, 17.0, [UIColor colorWithWhite:0.95 alpha:1.0]) forState:UIControlStateNormal];
     self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
     [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightBold];
+    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
     self.song.hidden = NO;
