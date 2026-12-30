@@ -325,35 +325,29 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         topRim.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.22];
         [self.card addSubview:topRim];
 
-        // Header Bar — Minimal Luxury OEM Branding + Underline Tabs
-        UILabel *brand = [[UILabel alloc] initWithFrame:CGRectMake(28, 19, 170, 22)];
-        brand.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
-        brand.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
-        brand.attributedText = [[NSAttributedString alloc] initWithString:@"AUDIO DECK" attributes:@{NSKernAttributeName: @(2.2)}];
-        [self.card addSubview:brand];
-
+        // Header Bar — Clean Underline Tabs (full breathing room for all 5 tabs)
         NSArray *tabTitles = @[@"UP NEXT", @"FAVORITES", @"OFFLINE", @"RECENT", @"MOOD"];
         NSInteger tabIcons[5] = {1, 3, 14, 4, 5};
         NSMutableArray *tbs = [NSMutableArray array];
-        CGFloat tabX = 196.0;
+        CGFloat tabX = 24.0;
         for (NSInteger i = 0; i < (NSInteger)tabTitles.count; i++) {
             UIButton *tb = [UIButton buttonWithType:UIButtonTypeCustom];
-            CGFloat tw = (i == 0) ? 96.0 : ((i == 1) ? 108.0 : ((i == 2) ? 92.0 : ((i == 3) ? 90.0 : 84.0)));
+            CGFloat tw = (i == 0) ? 112.0 : ((i == 1) ? 124.0 : ((i == 2) ? 108.0 : ((i == 3) ? 106.0 : 98.0)));
             tb.frame = CGRectMake(tabX, 11, tw, 40);
             tb.tag = i;
             tb.layer.cornerRadius = 11.0;
-            tb.titleLabel.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
+            tb.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
             [tb setTitle:tabTitles[i] forState:UIControlStateNormal];
-            [tb setImage:TRDDeckVectorIcon(tabIcons[i], 13.0, [UIColor colorWithWhite:0.85 alpha:1.0]) forState:UIControlStateNormal];
-            tb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+            [tb setImage:TRDDeckVectorIcon(tabIcons[i], 14.0, [UIColor colorWithWhite:0.85 alpha:1.0]) forState:UIControlStateNormal];
+            tb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
             [tb addTarget:self action:@selector(tabTapped:) forControlEvents:UIControlEventTouchUpInside];
             [self.card addSubview:tb];
             [tbs addObject:tb];
-            tabX += tw + 6.0;
+            tabX += tw + 8.0;
         }
         self.tabButtons = tbs;
 
-        self.tabUnderline = [[UIView alloc] initWithFrame:CGRectMake(196, 56, 96, 2.5)];
+        self.tabUnderline = [[UIView alloc] initWithFrame:CGRectMake(24, 56, 112, 2.5)];
         self.tabUnderline.layer.cornerRadius = 1.25;
         self.tabUnderline.backgroundColor = self.glowColor;
         [self.card addSubview:self.tabUnderline];
