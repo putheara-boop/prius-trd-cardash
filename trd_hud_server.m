@@ -263,6 +263,7 @@ static NSString *const kHUDHTML =
 "    </div>\n"
 "    <div class=\"row\" style=\"margin-top:5px;\">\n"
 "      <button class=\"rbtn\" onclick=\"sendCmd('vol_down','');showMediaToast('🔉 ลดเสียง iPad')\">🔉 เบาเสียง</button>\n"
+"      <button class=\"rbtn\" style=\"border-color:rgba(255,70,110,0.55);background:rgba(255,50,90,0.18);color:#ff8fa8;\" onclick=\"favCurrentPlaying()\">❤️ เก็บเพลงโปรด</button>\n"
 "      <button class=\"rbtn\" onclick=\"sendCmd('vol_up','');showMediaToast('🔊 เพิ่มเสียง iPad')\">🔊 เพิ่มเสียง</button>\n"
 "    </div>\n"
 "    <div class=\"row\" style=\"margin-top:4px;\">\n"
@@ -1022,6 +1023,28 @@ static NSString *const kHUDHTML =
 "  sendCmd('music_search', q, 1);\n"
 "  showMediaToast('❤️ กำลังเปิดบน iPad: ' + title);\n"
 "}\n"
+"function toggleRemoteFav(title, artist, vid, dur, el){\n"
+"  if(!title || title==='Choose your music'){ showMediaToast('⚠️ ยังไม่มีเพลงที่กำลังเล่นครับ'); return; }\n"
+"  var x = new XMLHttpRequest();\n"
+"  x.open('GET', '/api/deck?op=toggle_fav&title=' + encodeURIComponent(title) + '&artist=' + encodeURIComponent(artist||'') + '&vid=' + encodeURIComponent(vid||'') + '&dur=' + encodeURIComponent(dur||0) + '&t=' + Date.now(), true);\n"
+"  x.onload = function(){\n"
+"    try {\n"
+"      var r = JSON.parse(x.responseText);\n"
+"      if(r && r.fav){ if(el) el.textContent = '❤️'; showMediaToast('❤️ บันทึกเพลงโปรดแล้ว: ' + title); }\n"
+"      else { if(el) el.textContent = '♡'; showMediaToast('💔 ลบออกจากเพลงโปรดแล้ว: ' + title); }\n"
+"      setTimeout(loadDeckSync, 400);\n"
+"    } catch(e){}\n"
+"  };\n"
+"  x.send();\n"
+"}\n"
+"function favCurrentPlaying(){\n"
+"  var el = document.getElementById('remoteSongTxt');\n"
+"  var raw = el ? (el.textContent || '').replace(/^🎵\\s*/, '').trim() : '';\n"
+"  var parts = raw.split(' • ');\n"
+"  var tt = (parts[0] || '').trim();\n"
+"  var ar = (parts[1] || '').trim();\n"
+"  toggleRemoteFav(tt, ar, '', 0, null);\n"
+"}\n"
 "function downloadOfflineTrack(vid, title, artist, el){\n"
 "  if(!vid){ showMediaToast('⚠️ เพลงนี้ไม่มีรหัส videoId สำหรับโหลดออฟไลน์ครับ'); return; }\n"
 "  if(el){ el.textContent = '⏳'; }\n"
@@ -1062,6 +1085,12 @@ static NSString *const kHUDHTML =
 "    left.appendChild(tt); left.appendChild(ar);\n"
 "    var acts = document.createElement('div');\n"
 "    acts.style.cssText = 'display:flex;align-items:center;gap:6px;flex-shrink:0;';\n"
+"    var isFavItem = (deckSyncData.favorites||[]).some(function(f){ return f && f.title === it.title; });\n"
+"    var favBtn = document.createElement('span');\n"
+"    favBtn.style.cssText = 'font-size:12px;font-weight:800;padding:5px 7px;border-radius:8px;background:' + (isFavItem?'rgba(255,50,90,0.28)':'rgba(255,255,255,0.08)') + ';border:1px solid ' + (isFavItem?'rgba(255,80,120,0.65)':'rgba(255,255,255,0.18)') + ';color:' + (isFavItem?'#ff6b8b':'#ccc') + ';flex-shrink:0;';\n"
+"    favBtn.textContent = isFavItem ? '❤️' : '♡';\n"
+"    favBtn.onclick = function(ev){ ev.stopPropagation(); toggleRemoteFav(it.title || '', it.artist || '', it.videoId || '', it.duration || 0, favBtn); };\n"
+"    acts.appendChild(favBtn);\n"
 "    if(it.videoId){\n"
 "      var dlBtn = document.createElement('span');\n"
 "      dlBtn.style.cssText = 'font-size:11px;font-weight:800;padding:5px 8px;border-radius:8px;background:rgba(0,180,255,0.18);border:1px solid rgba(0,210,255,0.45);color:#7fe8ff;flex-shrink:0;';\n"
@@ -1941,6 +1970,36 @@ static void handleClientSocket(int clientFd) {
           notify_post("com.codex.trd.music.voicesearch");
         }
         bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
+      } else if ([op isEqualToString:@"toggle_fav"] && params[@"title"]) {
+        NSString *ftTitle = params[@"title"] ?: @"";
+        NSString *ftArtist = params[@"artist"] ?: @"";
+        NSString *ftVid = params[@"vid"] ?: @"";
+        double ftDur = [params[@"dur"] doubleValue];
+        NSString *fp = @"/var/mobile/codex-car/music-favorites.plist";
+        NSMutableArray *list = [[NSArray arrayWithContentsOfFile:fp] mutableCopy] ?: [NSMutableArray array];
+        NSInteger found = -1;
+        for (NSInteger fi = 0; fi < (NSInteger)list.count; fi++) {
+          NSDictionary *d = list[fi];
+          if ([d isKindOfClass:[NSDictionary class]] && [d[@"title"] isEqualToString:ftTitle]) { found = fi; break; }
+        }
+        BOOL nowFav = NO;
+        if (found >= 0) {
+          [list removeObjectAtIndex:found];
+          nowFav = NO;
+        } else if (ftTitle.length > 0) {
+          [list insertObject:@{
+            @"title": ftTitle,
+            @"artist": ftArtist,
+            @"videoId": ftVid,
+            @"thumbnail": (ftVid.length == 11 ? [NSString stringWithFormat:@"https://i.ytimg.com/vi/%@/hqdefault.jpg", ftVid] : @""),
+            @"duration": @(ftDur),
+            @"at": [NSDate date]
+          } atIndex:0];
+          nowFav = YES;
+        }
+        [list writeToFile:fp atomically:YES];
+        chown(fp.UTF8String, 501, 501);
+        bodyData = [[NSString stringWithFormat:@"{\"ok\":true,\"fav\":%@}", nowFav ? @"true" : @"false"] dataUsingEncoding:NSUTF8StringEncoding];
       } else if ([op isEqualToString:@"play_offline"] && params[@"idx"]) {
         NSInteger idx = [params[@"idx"] integerValue];
         [@{@"index": @(MAX(0, idx)), @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/offline-play-idx.plist" atomically:YES];
