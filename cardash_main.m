@@ -4522,7 +4522,7 @@ static NSInteger gTRDLightShowStage = 0;
 
   self.cachePill = [UIButton buttonWithType:UIButtonTypeCustom];
   self.cachePill.backgroundColor = [UIColor colorWithRed:0.06 green:0.20 blue:0.32 alpha:0.88];
-  self.cachePill.layer.cornerRadius = 23;
+  self.cachePill.layer.cornerRadius = 30;
   self.cachePill.layer.borderWidth = 1.0;
   self.cachePill.layer.borderColor = [UIColor colorWithRed:0.42 green:0.90 blue:1.0 alpha:0.55].CGColor;
   self.cachePill.layer.shadowColor = [UIColor colorWithRed:0.15 green:0.78 blue:1.0 alpha:1.0].CGColor;
@@ -12406,14 +12406,14 @@ static CGFloat gTRDCacheSavedY = -1.0;
  CGFloat bw = MAX(b.size.width, b.size.height);
  CGFloat bh = MIN(b.size.width, b.size.height);
  if(bw < 200.0 || bh < 200.0) return;
- CGFloat sz = 46.0;
+ CGFloat sz = 60.0;
  if(gTRDCacheSavedX < 0 || gTRDCacheSavedY < 0){
   NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
   if([ud objectForKey:@"TRDFloatingCacheX"] && [ud objectForKey:@"TRDFloatingCacheY"]){
    gTRDCacheSavedX = [ud doubleForKey:@"TRDFloatingCacheX"];
    gTRDCacheSavedY = [ud doubleForKey:@"TRDFloatingCacheY"];
   }else{
-   gTRDCacheSavedX = bw - sz - 18.0;
+   gTRDCacheSavedX = bw - sz - 12.0;
    gTRDCacheSavedY = 122.0;
   }
  }
@@ -12421,6 +12421,7 @@ static CGFloat gTRDCacheSavedY = -1.0;
  CGFloat cy = MAX(52.0, MIN(bh - sz - 16.0, gTRDCacheSavedY));
  self.cachePill.frame = CGRectMake(cx, cy, sz, sz);
  self.cachePill.layer.cornerRadius = sz * 0.5;
+ self.cachePill.layer.borderWidth = 1.1;
  if(!gTRDCacheDragging) self.cachePill.alpha = self.nightMode ? 0.68 : 0.94;
  [self.view bringSubviewToFront:self.cachePill];
 }
