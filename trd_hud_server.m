@@ -1070,6 +1070,12 @@ static NSString *const kHUDHTML =
 "    acts.appendChild(btn);\n"
 "    row.onclick = function(){\n"
 "      if(deckSyncTab === 'queue') jumpDeckIdx(i, it.title || '');\n"
+"      else if(deckSyncTab === 'fav'){\n"
+"        var x = new XMLHttpRequest();\n"
+"        x.open('GET', '/api/deck?op=play_fav&idx=' + i + '&t=' + Date.now(), true);\n"
+"        x.onload = function(){ showMediaToast('❤️ เล่นคิวเพลงโปรดต่อเนื่อง: ' + (it.title||'')); setTimeout(loadDeckSync, 1500); };\n"
+"        x.send();\n"
+"      }\n"
 "      else playDeckTrack(it.title || '', it.artist || '');\n"
 "    };\n"
 "    row.appendChild(left); row.appendChild(acts);\n"
@@ -1900,6 +1906,29 @@ static void handleClientSocket(int clientFd) {
         NSInteger idx = [params[@"idx"] integerValue];
         [@{@"action":@"jump", @"index":@(idx), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
         notify_post("com.codex.trd.ninja.cmd");
+        bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
+      } else if ([op isEqualToString:@"play_fav"] && params[@"idx"]) {
+        notify_post("com.codex.trd.radio.stop");
+        NSInteger idx = [params[@"idx"] integerValue];
+        NSArray *favArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-favorites.plist"];
+        NSMutableArray *items = [NSMutableArray array];
+        NSString *pickedTitle = @"Favorites";
+        for (NSInteger fi = 0; fi < (NSInteger)favArr.count; fi++) {
+          NSDictionary *ft = favArr[fi];
+          if (![ft isKindOfClass:[NSDictionary class]]) continue;
+          NSString *ftTitle = [ft[@"title"] isKindOfClass:[NSString class]] ? ft[@"title"] : @"";
+          NSString *ftArtist = [ft[@"artist"] isKindOfClass:[NSString class]] ? ft[@"artist"] : @"";
+          NSString *ftVid = [ft[@"videoId"] isKindOfClass:[NSString class]] ? ft[@"videoId"] : @"";
+          if (fi == idx && ftTitle.length) pickedTitle = ftTitle;
+          BOOL badA = (!ftArtist.length || [ftArtist isEqualToString:@"NOW PLAYING"] || [ftArtist isEqualToString:@"audioNINJA"] || [ftArtist isEqualToString:@"YouTube / audioNINJA"]);
+          NSString *qStr = badA ? ftTitle : [NSString stringWithFormat:@"%@ %@", ftTitle, ftArtist];
+          if (ftVid.length == 11 && ftTitle.length > 0) [items addObject:[NSString stringWithFormat:@"%@::%@", ftVid, qStr]];
+          else if (qStr.length > 0) [items addObject:qStr];
+        }
+        if (items.count > 0) {
+          [@{@"items": items, @"startIndex": @(MAX(0, idx)), @"query": pickedTitle, @"pending": @YES, @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/voice-search.plist" atomically:YES];
+          notify_post("com.codex.trd.music.voicesearch");
+        }
         bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
       } else {
         NSArray *(^cleanTracks)(NSArray *) = ^NSArray *(NSArray *src) {

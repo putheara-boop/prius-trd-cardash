@@ -8133,6 +8133,33 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:0.9];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:2.0];
 }
+-(void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle{
+ if(!items.count) return;
+ self.offlinePlaybackActive = NO;
+ if(self.radioPlayer){ [self.radioPlayer pause]; [self.radioPlayer replaceCurrentItemWithPlayerItem:nil]; self.radioPlayer = nil; }
+ NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
+ NSString *qCopy = displayTitle.length ? [displayTitle copy] : items.firstObject;
+ [@{@"items": items, @"startIndex": @(MAX(0, startIdx)), @"query": qCopy, @"pending": @YES, @"at": [NSDate date]} writeToFile:vsPath atomically:YES];
+ notify_post("com.codex.trd.music.voicesearch");
+ [self showVoiceToast:[NSString stringWithFormat:@"❤️ คิวเพลงโปรด (%lu เพลง): %@", (unsigned long)items.count, qCopy] color:[UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0] autoHide:3.0];
+ [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.6];
+ [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.2];
+ dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+  NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
+  if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:qCopy]){
+   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    Class fbsCls = NSClassFromString(@"FBSSystemService");
+    if(fbsCls && [fbsCls respondsToSelector:@selector(sharedService)]){
+     id svc = [fbsCls performSelector:@selector(sharedService)];
+     if(svc && [svc respondsToSelector:@selector(openApplication:options:withResult:)]){
+      ((void(*)(id,SEL,id,id,id))objc_msgSend)(svc, @selector(openApplication:options:withResult:), @"com.legacymusic.app", nil, nil);
+     }
+    }
+   });
+  }
+ });
+}
+
 -(void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle{
  if(!query.length) return;
  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";

@@ -3,6 +3,7 @@
 @protocol TRDMusicDeckDelegate <NSObject>
 - (void)musicDeckJumpToQueueIndex:(NSInteger)index title:(NSString *)title;
 - (void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle;
+- (void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle;
 - (void)musicDeckTransportCommand:(NSInteger)tag;
 - (void)musicDeckDidToggleFavorite:(BOOL)isFav title:(NSString *)title;
 - (void)musicDeckDidTapVoiceMic;
@@ -1067,6 +1068,24 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     if (self.selectedTab == 0) {
         if ([self.delegate respondsToSelector:@selector(musicDeckJumpToQueueIndex:title:)]) {
             [self.delegate musicDeckJumpToQueueIndex:indexPath.row title:title];
+        }
+        [self dismiss];
+    } else if (self.selectedTab == 1 && self.favTracks.count > 0) {
+        NSMutableArray *items = [NSMutableArray array];
+        for (NSDictionary *ft in self.favTracks) {
+            if (![ft isKindOfClass:[NSDictionary class]]) continue;
+            NSString *ftTitle = [ft[@"title"] isKindOfClass:[NSString class]] ? ft[@"title"] : @"";
+            NSString *ftArtist = [ft[@"artist"] isKindOfClass:[NSString class]] ? ft[@"artist"] : @"";
+            NSString *ftVid = [ft[@"videoId"] isKindOfClass:[NSString class]] ? ft[@"videoId"] : @"";
+            BOOL badA = (!ftArtist.length || [ftArtist isEqualToString:@"NOW PLAYING"] || [ftArtist isEqualToString:@"audioNINJA"] || [ftArtist isEqualToString:@"YouTube / audioNINJA"]);
+            NSString *qStr = badA ? ftTitle : [NSString stringWithFormat:@"%@ %@", ftTitle, ftArtist];
+            if (ftVid.length == 11 && ftTitle.length > 0) [items addObject:[NSString stringWithFormat:@"%@::%@", ftVid, qStr]];
+            else if (qStr.length > 0) [items addObject:qStr];
+        }
+        if (items.count > 0 && [self.delegate respondsToSelector:@selector(musicDeckPlayFavoriteQueueAtIndex:items:displayTitle:)]) {
+            [self.delegate musicDeckPlayFavoriteQueueAtIndex:indexPath.row items:items displayTitle:title];
+        } else if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
+            [self.delegate musicDeckPlayQuery:title displayTitle:title];
         }
         [self dismiss];
     } else {
