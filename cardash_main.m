@@ -8165,6 +8165,18 @@ static NSInteger sTRDFavModeIndex = 0;
  });
 }
 
+-(void)musicDeckPlayOfflineAtIndex:(NSInteger)index title:(NSString *)title{
+ sTRDFavModeActive = NO;
+ NSArray *lib = [NSArray arrayWithContentsOfFile:@"/var/mobile/Documents/LegacyMusic/library.plist"];
+ if([lib isKindOfClass:[NSArray class]] && lib.count > 0){
+  self.offlineTracks = lib;
+  if(index >= 0 && index < (NSInteger)lib.count){
+   [self playOfflineTrackAtIndex:index];
+   [self showVoiceToast:[NSString stringWithFormat:@"💾 Offline: %@", title ?: @""] color:[UIColor colorWithRed:0.20 green:0.92 blue:0.55 alpha:1.0] autoHide:2.4];
+  }
+ }
+}
+
 -(void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle{
  [self playFavoriteAtIndex:startIdx];
 }

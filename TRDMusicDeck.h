@@ -4,6 +4,7 @@
 - (void)musicDeckJumpToQueueIndex:(NSInteger)index title:(NSString *)title;
 - (void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle;
 - (void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle;
+- (void)musicDeckPlayOfflineAtIndex:(NSInteger)index title:(NSString *)title;
 - (void)musicDeckTransportCommand:(NSInteger)tag;
 - (void)musicDeckDidToggleFavorite:(BOOL)isFav title:(NSString *)title;
 - (void)musicDeckDidTapVoiceMic;
@@ -256,6 +257,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) NSArray<NSDictionary *> *queueTracks;
 @property (nonatomic, assign) NSInteger queueIndex;
 @property (nonatomic, strong) NSArray<NSDictionary *> *favTracks;
+@property (nonatomic, strong) NSArray<NSDictionary *> *offlineTracks;
 @property (nonatomic, strong) NSArray<NSDictionary *> *recentTracks;
 @property (nonatomic, strong) NSArray<NSDictionary *> *moodPresets;
 @property (nonatomic, strong) NSCache *thumbCache;
@@ -330,28 +332,28 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         brand.attributedText = [[NSAttributedString alloc] initWithString:@"AUDIO DECK" attributes:@{NSKernAttributeName: @(2.2)}];
         [self.card addSubview:brand];
 
-        NSArray *tabTitles = @[@"UP NEXT", @"FAVORITES", @"RECENT", @"MOOD MIX"];
-        NSInteger tabIcons[4] = {1, 3, 4, 5};
+        NSArray *tabTitles = @[@"UP NEXT", @"FAVORITES", @"OFFLINE", @"RECENT", @"MOOD"];
+        NSInteger tabIcons[5] = {1, 3, 14, 4, 5};
         NSMutableArray *tbs = [NSMutableArray array];
-        CGFloat tabX = 216.0;
+        CGFloat tabX = 196.0;
         for (NSInteger i = 0; i < (NSInteger)tabTitles.count; i++) {
             UIButton *tb = [UIButton buttonWithType:UIButtonTypeCustom];
-            CGFloat tw = (i == 0) ? 114.0 : ((i == 1) ? 132.0 : ((i == 2) ? 112.0 : 126.0));
+            CGFloat tw = (i == 0) ? 96.0 : ((i == 1) ? 108.0 : ((i == 2) ? 92.0 : ((i == 3) ? 90.0 : 84.0)));
             tb.frame = CGRectMake(tabX, 11, tw, 40);
             tb.tag = i;
             tb.layer.cornerRadius = 11.0;
-            tb.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightBold];
+            tb.titleLabel.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightBold];
             [tb setTitle:tabTitles[i] forState:UIControlStateNormal];
-            [tb setImage:TRDDeckVectorIcon(tabIcons[i], 14.0, [UIColor colorWithWhite:0.85 alpha:1.0]) forState:UIControlStateNormal];
-            tb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+            [tb setImage:TRDDeckVectorIcon(tabIcons[i], 13.0, [UIColor colorWithWhite:0.85 alpha:1.0]) forState:UIControlStateNormal];
+            tb.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
             [tb addTarget:self action:@selector(tabTapped:) forControlEvents:UIControlEventTouchUpInside];
             [self.card addSubview:tb];
             [tbs addObject:tb];
-            tabX += tw + 8.0;
+            tabX += tw + 6.0;
         }
         self.tabButtons = tbs;
 
-        self.tabUnderline = [[UIView alloc] initWithFrame:CGRectMake(216, 56, 114, 2.5)];
+        self.tabUnderline = [[UIView alloc] initWithFrame:CGRectMake(196, 56, 96, 2.5)];
         self.tabUnderline.layer.cornerRadius = 1.25;
         self.tabUnderline.backgroundColor = self.glowColor;
         [self.card addSubview:self.tabUnderline];
@@ -679,6 +681,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
     }
     self.favTracks = TRDLoadTrackStore(kTRDFavoritesPath);
+    self.offlineTracks = TRDLoadTrackStore(@"/var/mobile/Documents/LegacyMusic/library.plist");
     self.recentTracks = TRDLoadTrackStore(kTRDRecentTracksPath);
     [self refreshTabStyling];
     [self refreshFavoriteButton];
@@ -687,7 +690,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 
 - (void)refreshTabStyling {
     UIColor *g = self.glowColor ?: [UIColor colorWithRed:0.18 green:0.86 blue:1.0 alpha:1.0];
-    NSInteger tabIcons[4] = {1, 3, 4, 5};
+    NSInteger tabIcons[5] = {1, 3, 14, 4, 5};
     for (UIButton *tb in self.tabButtons) {
         BOOL active = (tb.tag == self.selectedTab);
         if (tb.tag == 1) {
@@ -705,10 +708,10 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
             }];
         }
     }
-    BOOL isMood = (self.selectedTab == 3);
+    BOOL isMood = (self.selectedTab == 4);
     self.moodGrid.hidden = !isMood;
     self.tableView.hidden = isMood;
-    self.clearRecentBtn.hidden = (self.selectedTab != 2);
+    self.clearRecentBtn.hidden = (self.selectedTab != 3);
     if (!isMood) {
         NSArray *list = [self activeTrackList];
         self.emptyHint.hidden = (list.count > 0);
@@ -897,7 +900,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 - (NSArray<NSDictionary *> *)activeTrackList {
     if (self.selectedTab == 0) return self.queueTracks;
     if (self.selectedTab == 1) return self.favTracks;
-    if (self.selectedTab == 2) return self.recentTracks;
+    if (self.selectedTab == 2) return self.offlineTracks;
+    if (self.selectedTab == 3) return self.recentTracks;
     return @[];
 }
 
@@ -1086,6 +1090,11 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
             [self.delegate musicDeckPlayFavoriteQueueAtIndex:indexPath.row items:items displayTitle:title];
         } else if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
             [self.delegate musicDeckPlayQuery:title displayTitle:title];
+        }
+        [self dismiss];
+    } else if (self.selectedTab == 2 && self.offlineTracks.count > 0) {
+        if ([self.delegate respondsToSelector:@selector(musicDeckPlayOfflineAtIndex:title:)]) {
+            [self.delegate musicDeckPlayOfflineAtIndex:indexPath.row title:title];
         }
         [self dismiss];
     } else {
