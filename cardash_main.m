@@ -9091,7 +9091,25 @@ static NSInteger sTRDFavModeIndex = 0;
  });
 }
 -(void)openRadioStationsMenu{
- TRDSettingsMenu *m=[self settingsMenu:@"RADIO & MUSIC BROADCAST" message:@"UK & Thai music radio streams (Non-stop music)"];
+ TRDSettingsMenu *m=[self settingsMenu:@"RADIO & MUSIC BROADCAST" message:@"Thai Non-Stop Music (Top) & UK/Inter Streams"];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 COOL Fahrenheit 93 (เพลงไทยเพราะๆ อันดับ 1)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"https://coolism-web.cdn.byteark.com/;stream/1" name:@"COOL Fahrenheit 93 (Thai Pop)"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 Green Wave 106.5 (เพลงไทยฟังสบาย)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"https://atimevideo.smartclick.co.th/live/greenlive.sdp/chunklist.m3u8" name:@"Green Wave 106.5 (Easy Listening)"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 EFM 94 (เพลงไทยฮิตต่อเนื่อง)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"https://atimevideo.smartclick.co.th/live/efmlive.sdp/chunklist.m3u8" name:@"EFM 94 (Thai Hits)"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 Flex 104.5 (เพลงไทย & สากลฮิต)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"https://streaming.flexconnect.net/voiceflex/voiceflex/playlist.m3u8" name:@"Flex 104.5 (Modern Hits)"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 ลูกทุ่งเน็ตเวิร์ก 90 (ลูกทุ่งฮิตต่อเนื่อง)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"http://radio11.plathong.net:8896/;stream.mp3" name:@"ลูกทุ่งเน็ตเวิร์ก 90"];
+ }]];
+ [m addAction:[TRDSettingAction actionWithTitle:@"🇬🇧 Met 107 (Bangkok English Hits)" style:0 handler:^(TRDSettingAction *a){
+  [self playRadio:@"http://rstream.mcot.net:8000/fm107" name:@"Met 107 (English Hits)"];
+ }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🇬🇧 Capital UK (Top 40 Pop & Hits)" style:0 handler:^(TRDSettingAction *a){
   [self playRadio:@"https://media-ssl.musicradio.com/CapitalUK" name:@"Capital UK (Top 40 Hits)"];
  }]];
@@ -9125,23 +9143,8 @@ static NSInteger sTRDFavModeIndex = 0;
  [m addAction:[TRDSettingAction actionWithTitle:@"🇬🇧 Classic FM UK (Soundtracks & Classics)" style:0 handler:^(TRDSettingAction *a){
   [self playRadio:@"https://media-ssl.musicradio.com/ClassicFM" name:@"Classic FM UK (Soundtracks & Classics)"];
  }]];
- [m addAction:[TRDSettingAction actionWithTitle:@"🇬🇧 Met 107 (Bangkok English Hits)" style:0 handler:^(TRDSettingAction *a){
-  [self playRadio:@"http://rstream.mcot.net:8000/fm107" name:@"Met 107 (English Hits)"];
- }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"🎷 Jazz Radio Paris (Smooth Jazz & Lounge)" style:0 handler:^(TRDSettingAction *a){
   [self playRadio:@"http://jazz-wr01.ice.infomaniak.ch/jazz-wr01-128.mp3" name:@"Jazz Radio Paris (Smooth Jazz)"];
- }]];
- [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 COOL Fahrenheit 93 (No. 1 Thai Pop)" style:0 handler:^(TRDSettingAction *a){
-  [self playRadio:@"https://coolism-web.cdn.byteark.com/;stream/1" name:@"COOL Fahrenheit 93 (Thai Pop)"];
- }]];
- [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 Green Wave 106.5 (Thai Easy Listening)" style:0 handler:^(TRDSettingAction *a){
-  [self playRadio:@"https://atimevideo.smartclick.co.th/live/greenlive.sdp/chunklist.m3u8" name:@"Green Wave 106.5 (Easy Listening)"];
- }]];
- [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 Flex 104.5 (Modern Thai & Inter Hits)" style:0 handler:^(TRDSettingAction *a){
-  [self playRadio:@"https://streaming.flexconnect.net/voiceflex/voiceflex/playlist.m3u8" name:@"Flex 104.5 (Modern Hits)"];
- }]];
- [m addAction:[TRDSettingAction actionWithTitle:@"🇹🇭 ลูกทุ่งเน็ตเวิร์ก 90 (Lukthung Country)" style:0 handler:^(TRDSettingAction *a){
-  [self playRadio:@"http://radio11.plathong.net:8896/;stream.mp3" name:@"ลูกทุ่งเน็ตเวิร์ก 90"];
  }]];
  [m addAction:[TRDSettingAction actionWithTitle:@"⏹️ Stop Radio (หยุดวิทยุ)" style:0 handler:^(TRDSettingAction *a){
   [self playRadio:nil name:nil];
