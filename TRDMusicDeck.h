@@ -827,6 +827,11 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.lyricPrev.text = @"";
         self.lyricCur.text = @"Playing via audioNINJA";
         self.lyricNext.text = @"";
+        if (self.cinemaOverlay && !self.cinemaOverlay.hidden) {
+            self.cinemaLyricPrev.text = @"";
+            self.cinemaLyricCur.text = self.leftTitle.text ?: @"PRIUS AUDIO CINEMA";
+            self.cinemaLyricNext.text = self.leftArtist.text ?: @"";
+        }
         return;
     }
     double t = elapsed + 0.35;
@@ -839,6 +844,11 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     self.lyricPrev.text = (activeIdx > 0) ? (lines[activeIdx - 1][@"text"] ?: @"") : @"";
     self.lyricCur.text = lines[activeIdx][@"text"] ?: @"";
     self.lyricNext.text = (activeIdx + 1 < (NSInteger)lines.count) ? (lines[activeIdx + 1][@"text"] ?: @"") : @"";
+    if (self.cinemaOverlay && !self.cinemaOverlay.hidden) {
+        self.cinemaLyricPrev.text = self.lyricPrev.text;
+        self.cinemaLyricCur.text = self.lyricCur.text;
+        self.cinemaLyricNext.text = self.lyricNext.text;
+    }
 }
 
 - (void)tabTapped:(UIButton *)sender {
