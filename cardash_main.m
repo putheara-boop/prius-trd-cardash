@@ -7143,7 +7143,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.driveEQ setTitle:@"JBL EQ" forState:UIControlStateNormal];
     [self.driveEQ setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
     self.driveEQ.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
-    if(mHead) mHead.hidden = NO;
+    if(mHead) mHead.hidden = YES;
 
     // 3. RIGHT ZONE (100% Symmetric with Left Zone: 224 + 8 + 178 + 8 + 186!)
     self.driveRightCard.hidden = NO;
@@ -7392,6 +7392,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.view bringSubviewToFront:self.trackTime];
     [self.view bringSubviewToFront:self.controls];
     [self.view bringSubviewToFront:self.driveEQ];
+    [self.view bringSubviewToFront:self.radioButton];
     [self.view bringSubviewToFront:self.searchMusicBtn];
     if (pCard) [self.view bringSubviewToFront:pCard];
     [self.view bringSubviewToFront:self.blockGraphView];
