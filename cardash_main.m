@@ -8154,6 +8154,9 @@ static NSInteger sTRDFavModeIndex = 0;
  NSString *qCopy = [q copy];
  [@{@"query":qCopy, @"pending":@YES, @"at":[NSDate date]} writeToFile:vsPath atomically:YES];
  notify_post("com.codex.trd.music.voicesearch");
+ if(self.mediaRate <= 0.05){
+  [self launchBundleApp:@"com.legacymusic.app"];
+ }
  [self showVoiceToast:[NSString stringWithFormat:@"❤️ Favorite %ld/%ld: %@", (long)(sTRDFavModeIndex + 1), (long)n, ftTitle] color:[UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0] autoHide:2.8];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.4];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.0];
