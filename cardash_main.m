@@ -8147,15 +8147,7 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
   NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:qCopy]){
-   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-    Class fbsCls = NSClassFromString(@"FBSSystemService");
-    if(fbsCls && [fbsCls respondsToSelector:@selector(sharedService)]){
-     id svc = [fbsCls performSelector:@selector(sharedService)];
-     if(svc && [svc respondsToSelector:@selector(openApplication:options:withResult:)]){
-      ((void(*)(id,SEL,id,id,id))objc_msgSend)(svc, @selector(openApplication:options:withResult:), @"com.legacymusic.app", nil, nil);
-     }
-    }
-   });
+   [self launchBundleApp:@"com.legacymusic.app"];
   }
  });
 }
