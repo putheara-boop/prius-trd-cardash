@@ -12867,6 +12867,18 @@ static CGFloat gTRDCacheSavedY = -1.0;
 -(void)evaluateSpeedSensitiveVolume:(CGFloat)speedKmh obdLive:(BOOL)obdLive{
  static NSInteger sASLStep = 0;
  static BOOL sDidAutoResumeTrip = NO;
+ static NSInteger sLastAutoNightSlot = -1;
+ static NSInteger sAutoNightTick = 0;
+ // 0. Auto Day/Night Schedule (18:00 sharp -> NIGHT Mode, 06:00 sharp -> DAY Mode)
+ if(sLastAutoNightSlot < 0 || (++sAutoNightTick % 10 == 0)){
+  NSInteger hrNow = [[NSCalendar currentCalendar] component:NSCalendarUnitHour fromDate:[NSDate date]];
+  NSInteger curSlot = (hrNow >= 18 || hrNow < 6) ? 1 : 0;
+  if(curSlot != sLastAutoNightSlot){
+   sLastAutoNightSlot = curSlot;
+   if(curSlot == 1 && !self.nightMode){ [self toggleNight]; }
+   else if(curSlot == 0 && self.nightMode){ [self toggleNight]; }
+  }
+ }
  NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
  // 1. Speed-Sensitive Volume (ASL: 0=<60, +1=60-95, +2=>=95 km/h with hysteresis)
  if(![ud boolForKey:@"TRD_ASL_DISABLED"] && !self.isReverseActive){
