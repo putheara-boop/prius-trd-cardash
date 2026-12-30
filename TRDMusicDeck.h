@@ -244,6 +244,16 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) UILabel *lyricNext;
 @property (nonatomic, strong) UIButton *playPauseBtn;
 @property (nonatomic, strong) UIButton *clearRecentBtn;
+@property (nonatomic, strong) UIButton *soundStageBtn;
+@property (nonatomic, assign) NSInteger soundStageIdx;
+@property (nonatomic, strong) UIView *cinemaOverlay;
+@property (nonatomic, strong) UIImageView *cinemaBackdrop;
+@property (nonatomic, strong) UIImageView *cinemaVinyl;
+@property (nonatomic, strong) UILabel *cinemaTitleLbl;
+@property (nonatomic, strong) UILabel *cinemaArtistLbl;
+@property (nonatomic, strong) UILabel *cinemaLyricPrev;
+@property (nonatomic, strong) UILabel *cinemaLyricCur;
+@property (nonatomic, strong) UILabel *cinemaLyricNext;
 @property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) UIScrollView *moodGrid;
 @property (nonatomic, strong) UILabel *emptyHint;
@@ -482,6 +492,30 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         CGFloat trMidX = 26 + leftW * 0.5;
         CGFloat trMidY = ch - 52.0;
 
+        UIButton *autoDjBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        autoDjBtn.frame = CGRectMake(26, trMidY - 18, 76, 36);
+        autoDjBtn.layer.cornerRadius = 18.0;
+        autoDjBtn.backgroundColor = [UIColor colorWithRed:0.42 green:0.25 blue:0.95 alpha:0.22];
+        autoDjBtn.layer.borderWidth = 1.0;
+        autoDjBtn.layer.borderColor = [UIColor colorWithRed:0.62 green:0.48 blue:1.0 alpha:0.55].CGColor;
+        [autoDjBtn setTitle:@"AUTO-DJ" forState:UIControlStateNormal];
+        [autoDjBtn setTitleColor:[UIColor colorWithRed:0.82 green:0.74 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+        autoDjBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightHeavy];
+        [autoDjBtn addTarget:self action:@selector(autoDJTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:autoDjBtn];
+
+        UIButton *cinemaBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        cinemaBtn.frame = CGRectMake(108, trMidY - 18, 68, 36);
+        cinemaBtn.layer.cornerRadius = 18.0;
+        cinemaBtn.backgroundColor = [UIColor colorWithRed:0.95 green:0.72 blue:0.22 alpha:0.18];
+        cinemaBtn.layer.borderWidth = 1.0;
+        cinemaBtn.layer.borderColor = [UIColor colorWithRed:1.0 green:0.82 blue:0.38 alpha:0.55].CGColor;
+        [cinemaBtn setTitle:@"CINEMA" forState:UIControlStateNormal];
+        [cinemaBtn setTitleColor:[UIColor colorWithRed:1.0 green:0.88 blue:0.55 alpha:1.0] forState:UIControlStateNormal];
+        cinemaBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightHeavy];
+        [cinemaBtn addTarget:self action:@selector(openCinemaModeTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:cinemaBtn];
+
         UIButton *prevBtn = [UIButton buttonWithType:UIButtonTypeCustom];
         prevBtn.frame = CGRectMake(trMidX - 102, trMidY - 24, 48, 48);
         prevBtn.tag = 20;
@@ -494,16 +528,28 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         [self.card addSubview:prevBtn];
 
         UIButton *mvBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        mvBtn.frame = CGRectMake(trMidX + 124, trMidY - 18, 78, 36);
+        mvBtn.frame = CGRectMake(trMidX + 114, trMidY - 18, 66, 36);
         mvBtn.layer.cornerRadius = 18.0;
         mvBtn.backgroundColor = [UIColor colorWithRed:0.95 green:0.18 blue:0.24 alpha:0.20];
         mvBtn.layer.borderWidth = 1.0;
         mvBtn.layer.borderColor = [UIColor colorWithRed:1.0 green:0.32 blue:0.36 alpha:0.55].CGColor;
         [mvBtn setTitle:@"▶ MV" forState:UIControlStateNormal];
         [mvBtn setTitleColor:[UIColor colorWithRed:1.0 green:0.65 blue:0.68 alpha:1.0] forState:UIControlStateNormal];
-        mvBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+        mvBtn.titleLabel.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightHeavy];
         [mvBtn addTarget:self action:@selector(watchCurrentMVTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:mvBtn];
+
+        self.soundStageBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.soundStageBtn.frame = CGRectMake(trMidX + 186, trMidY - 18, 74, 36);
+        self.soundStageBtn.layer.cornerRadius = 18.0;
+        self.soundStageBtn.backgroundColor = [UIColor colorWithRed:0.12 green:0.76 blue:0.95 alpha:0.18];
+        self.soundStageBtn.layer.borderWidth = 1.0;
+        self.soundStageBtn.layer.borderColor = [UIColor colorWithRed:0.30 green:0.88 blue:1.0 alpha:0.55].CGColor;
+        [self.soundStageBtn setTitle:@"PURE" forState:UIControlStateNormal];
+        [self.soundStageBtn setTitleColor:[UIColor colorWithRed:0.55 green:0.94 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+        self.soundStageBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightHeavy];
+        [self.soundStageBtn addTarget:self action:@selector(cycleSoundStageTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:self.soundStageBtn];
 
         UIButton *playBtn = [UIButton buttonWithType:UIButtonTypeCustom];
         playBtn.frame = CGRectMake(trMidX - 30, trMidY - 30, 60, 60);
@@ -848,6 +894,123 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
             [del musicDeckDidTapVoiceMic];
         });
     }
+    if (self.cinemaOverlay && !self.cinemaOverlay.hidden) {
+        BOOL hasLy = (self.lyricCur.text.length > 0 && ![self.lyricCur.text isEqualToString:@"Playing via audioNINJA"]);
+        self.cinemaLyricPrev.text = hasLy ? (self.lyricPrev.text ?: @"") : @"";
+        self.cinemaLyricCur.text = hasLy ? (self.lyricCur.text ?: @"") : (self.leftTitle.text ?: @"PRIUS AUDIO CINEMA");
+        self.cinemaLyricNext.text = hasLy ? (self.lyricNext.text ?: @"") : (self.leftArtist.text ?: @"");
+    }
+}
+
+- (void)cycleSoundStageTapped:(id)sender {
+    NSArray *labels = @[@"PURE", @"LOUNGE", @"CLUB", @"LIVE"];
+    NSArray *presets = @[@"Flat", @"Jazz", @"Dance", @"Rock"];
+    self.soundStageIdx = (self.soundStageIdx + 1) % 4;
+    NSString *lbl = labels[self.soundStageIdx];
+    NSString *pre = presets[self.soundStageIdx];
+    [self.soundStageBtn setTitle:lbl forState:UIControlStateNormal];
+    NSMutableDictionary *src = [[NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/sound-source.plist"] mutableCopy] ?: [NSMutableDictionary dictionary];
+    src[@"preset"] = pre;
+    [src writeToFile:@"/var/mobile/codex-car/sound-source.plist" atomically:YES];
+    notify_post("com.codex.trd.eqe.apply");
+}
+
+- (void)autoDJTapped:(id)sender {
+    NSInteger hr = [[NSCalendar currentCalendar] component:NSCalendarUnitHour fromDate:[NSDate date]];
+    NSString *q = @"เพลงป๊อปไทย ฮิต ขับรถ";
+    NSString *disp = @"AUTO-DJ • Afternoon Drive";
+    if (hr >= 5 && hr < 12) { q = @"เพลงไทยฟังสบาย ตอนเช้า สดใส"; disp = @"AUTO-DJ • Morning Fresh"; }
+    else if (hr >= 18 && hr < 22) { q = @"เพลงไทย ฟังสบาย ชิลๆ"; disp = @"AUTO-DJ • Sunset Chill"; }
+    else if (hr >= 22 || hr < 5) { q = @"เพลงขับรถกลางคืน ฟังสบาย"; disp = @"AUTO-DJ • Night Drive"; }
+    if ([self.delegate respondsToSelector:@selector(musicDeckPlayQuery:displayTitle:)]) {
+        [self.delegate musicDeckPlayQuery:q displayTitle:disp];
+    }
+    [self dismiss];
+}
+
+- (void)closeCinemaModeTapped:(id)sender {
+    [UIView animateWithDuration:0.20 animations:^{ self.cinemaOverlay.alpha = 0.0; } completion:^(BOOL f){
+        [self.cinemaOverlay removeFromSuperview];
+        self.cinemaOverlay = nil;
+    }];
+}
+
+- (void)openCinemaModeTapped:(id)sender {
+    if (self.cinemaOverlay) return;
+    UIView *ov = [[UIView alloc] initWithFrame:self.bounds];
+    ov.backgroundColor = [UIColor colorWithRed:0.03 green:0.04 blue:0.07 alpha:0.98];
+    ov.alpha = 0.0;
+    [ov addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(closeCinemaModeTapped:)]];
+
+    self.cinemaBackdrop = [[UIImageView alloc] initWithFrame:ov.bounds];
+    self.cinemaBackdrop.contentMode = UIViewContentModeScaleAspectFill;
+    self.cinemaBackdrop.image = self.leftArt.image;
+    self.cinemaBackdrop.alpha = 0.26;
+    [ov addSubview:self.cinemaBackdrop];
+
+    CGFloat W = ov.bounds.size.width, H = ov.bounds.size.height;
+    UIView *vinylWrap = [[UIView alloc] initWithFrame:CGRectMake(64, (H - 240)*0.5, 240, 240)];
+    vinylWrap.layer.cornerRadius = 120.0;
+    vinylWrap.layer.borderWidth = 3.0;
+    vinylWrap.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    vinylWrap.clipsToBounds = YES;
+    [ov addSubview:vinylWrap];
+
+    self.cinemaVinyl = [[UIImageView alloc] initWithFrame:vinylWrap.bounds];
+    self.cinemaVinyl.contentMode = UIViewContentModeScaleAspectFill;
+    self.cinemaVinyl.image = self.leftArt.image;
+    [vinylWrap addSubview:self.cinemaVinyl];
+
+    UIView *spindle = [[UIView alloc] initWithFrame:CGRectMake(106, 106, 28, 28)];
+    spindle.backgroundColor = [UIColor colorWithRed:0.05 green:0.06 blue:0.09 alpha:0.95];
+    spindle.layer.cornerRadius = 14.0;
+    spindle.layer.borderWidth = 2.0;
+    spindle.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+    [vinylWrap addSubview:spindle];
+
+    CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+    spin.toValue = @(M_PI * 2.0);
+    spin.duration = 14.0;
+    spin.repeatCount = HUGE_VALF;
+    [vinylWrap.layer addAnimation:spin forKey:@"trdVinylSpin"];
+
+    CGFloat lx = 340, lw = W - lx - 48;
+    self.cinemaTitleLbl = [[UILabel alloc] initWithFrame:CGRectMake(lx, 56, lw, 30)];
+    self.cinemaTitleLbl.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightHeavy];
+    self.cinemaTitleLbl.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+    self.cinemaTitleLbl.text = self.leftTitle.text ?: @"";
+    [ov addSubview:self.cinemaTitleLbl];
+
+    self.cinemaArtistLbl = [[UILabel alloc] initWithFrame:CGRectMake(lx, 88, lw, 22)];
+    self.cinemaArtistLbl.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    self.cinemaArtistLbl.textColor = self.glowColor ?: [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:1.0];
+    self.cinemaArtistLbl.text = [NSString stringWithFormat:@"%@  •  แตะหน้าจอเพื่อกลับ", self.leftArtist.text ?: @"audioNINJA"];
+    [ov addSubview:self.cinemaArtistLbl];
+
+    self.cinemaLyricPrev = [[UILabel alloc] initWithFrame:CGRectMake(lx, H*0.5 - 118, lw, 56)];
+    self.cinemaLyricPrev.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightSemibold];
+    self.cinemaLyricPrev.textColor = [UIColor colorWithWhite:1.0 alpha:0.35];
+    self.cinemaLyricPrev.numberOfLines = 2;
+    [ov addSubview:self.cinemaLyricPrev];
+
+    self.cinemaLyricCur = [[UILabel alloc] initWithFrame:CGRectMake(lx, H*0.5 - 52, lw, 120)];
+    self.cinemaLyricCur.font = [UIFont systemFontOfSize:36.0 weight:UIFontWeightHeavy];
+    self.cinemaLyricCur.textColor = [UIColor whiteColor];
+    self.cinemaLyricCur.numberOfLines = 3;
+    self.cinemaLyricCur.adjustsFontSizeToFitWidth = YES;
+    self.cinemaLyricCur.minimumScaleFactor = 0.65;
+    self.cinemaLyricCur.text = self.lyricCur.text.length ? self.lyricCur.text : (self.leftTitle.text ?: @"");
+    [ov addSubview:self.cinemaLyricCur];
+
+    self.cinemaLyricNext = [[UILabel alloc] initWithFrame:CGRectMake(lx, H*0.5 + 78, lw, 56)];
+    self.cinemaLyricNext.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightSemibold];
+    self.cinemaLyricNext.textColor = [UIColor colorWithWhite:1.0 alpha:0.35];
+    self.cinemaLyricNext.numberOfLines = 2;
+    [ov addSubview:self.cinemaLyricNext];
+
+    self.cinemaOverlay = ov;
+    [self addSubview:ov];
+    [UIView animateWithDuration:0.22 animations:^{ ov.alpha = 1.0; }];
 }
 
 - (void)clearRecentTapped:(id)sender {
