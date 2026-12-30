@@ -5011,8 +5011,36 @@ static NSInteger gTRDLightShowStage = 0;
   notify_register_dispatch("com.codex.trd.mobile.gps", &sMobileGpsTok, dispatch_get_main_queue(), ^(int t){
    [weakMobileSelf handleMobileGPSPlist];
   });
-  static int sRadioStopTok = 0;
+  static int sRadioStopTok = 0, sVolUpTok = 0, sVolDownTok = 0, sOffPlayTok = 0;
   __weak typeof(self) wStopSelf = self;
+  void (^nudgeSystemVol)(float) = ^(float delta){
+   Class avsc = NSClassFromString(@"AVSystemController");
+   if(avsc && [avsc respondsToSelector:@selector(sharedAVSystemController)]){
+    id ctrl = [avsc performSelector:@selector(sharedAVSystemController)];
+    SEL getSel = NSSelectorFromString(@"getVolume:forCategory:");
+    SEL setSel = NSSelectorFromString(@"setVolumeTo:forCategory:");
+    if(ctrl && [ctrl respondsToSelector:getSel] && [ctrl respondsToSelector:setSel]){
+     float curVol = 0.5f;
+     BOOL (*getFn)(id, SEL, float *, NSString *) = (BOOL (*)(id, SEL, float *, NSString *))[ctrl methodForSelector:getSel];
+     BOOL (*setFn)(id, SEL, float, NSString *) = (BOOL (*)(id, SEL, float, NSString *))[ctrl methodForSelector:setSel];
+     if(getFn(ctrl, getSel, &curVol, @"Audio/Video")){
+      float newVol = fminf(1.0f, fmaxf(0.05f, curVol + delta));
+      setFn(ctrl, setSel, newVol, @"Audio/Video");
+     }
+    }
+   }
+  };
+  notify_register_dispatch("com.codex.trd.vol.up", &sVolUpTok, dispatch_get_main_queue(), ^(int t){ nudgeSystemVol(0.08f); });
+  notify_register_dispatch("com.codex.trd.vol.down", &sVolDownTok, dispatch_get_main_queue(), ^(int t){ nudgeSystemVol(-0.08f); });
+  notify_register_dispatch("com.codex.trd.offline.play", &sOffPlayTok, dispatch_get_main_queue(), ^(int t){
+   Dashboard *s = wStopSelf;
+   if(!s) return;
+   NSDictionary *op = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/offline-play-idx.plist"];
+   NSInteger idx = [op[@"index"] isKindOfClass:[NSNumber class]] ? [op[@"index"] integerValue] : 0;
+   NSArray *lib = [NSArray arrayWithContentsOfFile:@"/var/mobile/Documents/LegacyMusic/library.plist"];
+   NSString *tt = (idx >= 0 && idx < (NSInteger)lib.count && [lib[idx] isKindOfClass:[NSDictionary class]]) ? (lib[idx][@"title"] ?: @"Offline") : @"Offline";
+   [s musicDeckPlayOfflineAtIndex:idx title:tt];
+  });
   notify_register_dispatch("com.codex.trd.radio.stop", &sRadioStopTok, dispatch_get_main_queue(), ^(int t){
    Dashboard *s = wStopSelf;
    if(s){

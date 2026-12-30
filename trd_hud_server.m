@@ -261,6 +261,10 @@ static NSString *const kHUDHTML =
 "      <button class=\"rbtn green\" onclick=\"sendCmd('music_cmd','toggle')\">⏯ เล่น / หยุด</button>\n"
 "      <button class=\"rbtn\" onclick=\"sendCmd('music_cmd','next')\">⏭ ถัดไป</button>\n"
 "    </div>\n"
+"    <div class=\"row\" style=\"margin-top:5px;\">\n"
+"      <button class=\"rbtn\" onclick=\"sendCmd('vol_down','');showMediaToast('🔉 ลดเสียง iPad')\">🔉 เบาเสียง</button>\n"
+"      <button class=\"rbtn\" onclick=\"sendCmd('vol_up','');showMediaToast('🔊 เพิ่มเสียง iPad')\">🔊 เพิ่มเสียง</button>\n"
+"    </div>\n"
 "    <div class=\"row\" style=\"margin-top:4px;\">\n"
 "      <input class=\"inp\" id=\"songInput\" type=\"text\" placeholder=\"พิมพ์ชื่อเพลง / ศิลปิน (มีเดาคำอัตโนมัติ)...\" style=\"margin-bottom:0;-webkit-flex:1;flex:1;\" oninput=\"onSongTyping()\" onkeydown=\"if(event.keyCode===13)searchYTList();\">\n"
 "      <button class=\"rbtn\" style=\"-webkit-flex:0 0 92px;flex:0 0 92px;padding:10px 6px;\" onclick=\"searchYTList()\">🔍 ค้นหา</button>\n"
@@ -306,6 +310,7 @@ static NSString *const kHUDHTML =
 "    </div>\n"
 "    <div class=\"chips\" style=\"margin-bottom:8px;\">\n"
 "      <span class=\"chip\" id=\"deckTab_fav\" onclick=\"setDeckTab('fav')\" style=\"border-color:#ff5577;color:#fff;background:rgba(255,60,100,0.26);\">❤️ เพลงโปรด</span>\n"
+"      <span class=\"chip\" id=\"deckTab_offline\" onclick=\"setDeckTab('offline')\">💾 ออฟไลน์</span>\n"
 "      <span class=\"chip\" id=\"deckTab_queue\" onclick=\"setDeckTab('queue')\">🎵 คิวปัจจุบัน</span>\n"
 "      <span class=\"chip\" id=\"deckTab_recent\" onclick=\"setDeckTab('recent')\">🕘 เพิ่งฟัง</span>\n"
 "    </div>\n"
@@ -982,15 +987,15 @@ static NSString *const kHUDHTML =
 "  document.getElementById('songInput').value = '';\n"
 "}\n"
 "renderSongQueue();\n"
-"var deckSyncData = { favorites:[], queue:[], recent:[], queueIndex:0 };\n"
+"var deckSyncData = { favorites:[], offline:[], queue:[], recent:[], queueIndex:0 };\n"
 "var deckSyncTab = 'fav';\n"
 "function fmtSec(s){ s = Math.round(Number(s)||0); if(s<=0) return ''; var m = Math.floor(s/60), r = s%60; return m + ':' + (r<10?'0':'') + r; }\n"
 "function setDeckTab(t){\n"
 "  deckSyncTab = t;\n"
-"  ['fav','queue','recent'].forEach(function(k){\n"
+"  ['fav','offline','queue','recent'].forEach(function(k){\n"
 "    var el = document.getElementById('deckTab_' + k);\n"
 "    if(!el) return;\n"
-"    if(k === t){ el.style.borderColor = (k==='fav'?'#ff5577':'#00e5ff'); el.style.color='#fff'; el.style.background = (k==='fav'?'rgba(255,60,100,0.28)':'rgba(0,180,255,0.26)'); }\n"
+"    if(k === t){ el.style.borderColor = (k==='fav'?'#ff5577':(k==='offline'?'#22ee88':'#00e5ff')); el.style.color='#fff'; el.style.background = (k==='fav'?'rgba(255,60,100,0.28)':(k==='offline'?'rgba(20,210,110,0.26)':'rgba(0,180,255,0.26)')); }\n"
 "    else { el.style.borderColor='rgba(255,255,255,0.18)'; el.style.color='#d8ecff'; el.style.background='rgba(255,255,255,0.07)'; }\n"
 "  });\n"
 "  renderDeckSync();\n"
@@ -1035,9 +1040,9 @@ static NSString *const kHUDHTML =
 "function renderDeckSync(){\n"
 "  var box = document.getElementById('deckSyncList');\n"
 "  if(!box) return;\n"
-"  var arr = (deckSyncTab==='fav') ? (deckSyncData.favorites||[]) : ((deckSyncTab==='queue') ? (deckSyncData.queue||[]) : (deckSyncData.recent||[]));\n"
+"  var arr = (deckSyncTab==='fav') ? (deckSyncData.favorites||[]) : ((deckSyncTab==='offline') ? (deckSyncData.offline||[]) : ((deckSyncTab==='queue') ? (deckSyncData.queue||[]) : (deckSyncData.recent||[])));\n"
 "  if(!arr.length){\n"
-"    box.innerHTML = '<div class=\"hint\">' + (deckSyncTab==='fav'?'ยังไม่มีเพลงโปรด (กด ♡ SAVE บนหน้าจอ iPad ได้เลยครับ)':(deckSyncTab==='queue'?'ยังไม่มีคิวเพลงบน iPad':'ยังไม่มีประวัติเพลงที่เพิ่งฟัง')) + '</div>';\n"
+"    box.innerHTML = '<div class=\"hint\">' + (deckSyncTab==='fav'?'ยังไม่มีเพลงโปรด (กด ♡ SAVE บนหน้าจอ iPad ได้เลยครับ)':(deckSyncTab==='offline'?'ยังไม่มีเพลงออฟไลน์ (กดปุ่ม ⬇️ ข้างเพลงเพื่อโหลดลงเครื่องครับ)':(deckSyncTab==='queue'?'ยังไม่มีคิวเพลงบน iPad':'ยังไม่มีประวัติเพลงที่เพิ่งฟัง'))) + '</div>';\n"
 "    return;\n"
 "  }\n"
 "  box.innerHTML = '';\n"
@@ -1070,6 +1075,12 @@ static NSString *const kHUDHTML =
 "    acts.appendChild(btn);\n"
 "    row.onclick = function(){\n"
 "      if(deckSyncTab === 'queue') jumpDeckIdx(i, it.title || '');\n"
+"      else if(deckSyncTab === 'offline'){\n"
+"        var x = new XMLHttpRequest();\n"
+"        x.open('GET', '/api/deck?op=play_offline&idx=' + i + '&t=' + Date.now(), true);\n"
+"        x.onload = function(){ showMediaToast('💾 เล่นเพลงออฟไลน์บน iPad: ' + (it.title||'')); };\n"
+"        x.send();\n"
+"      }\n"
 "      else if(deckSyncTab === 'fav'){\n"
 "        var x = new XMLHttpRequest();\n"
 "        x.open('GET', '/api/deck?op=play_fav&idx=' + i + '&t=' + Date.now(), true);\n"
@@ -1930,6 +1941,11 @@ static void handleClientSocket(int clientFd) {
           notify_post("com.codex.trd.music.voicesearch");
         }
         bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
+      } else if ([op isEqualToString:@"play_offline"] && params[@"idx"]) {
+        NSInteger idx = [params[@"idx"] integerValue];
+        [@{@"index": @(MAX(0, idx)), @"at": [NSDate date]} writeToFile:@"/var/mobile/codex-car/offline-play-idx.plist" atomically:YES];
+        notify_post("com.codex.trd.offline.play");
+        bodyData = [@"{\"ok\":true}" dataUsingEncoding:NSUTF8StringEncoding];
       } else {
         NSArray *(^cleanTracks)(NSArray *) = ^NSArray *(NSArray *src) {
           NSMutableArray *out = [NSMutableArray array];
@@ -1942,17 +1958,19 @@ static void handleClientSocket(int clientFd) {
               @"videoId": [d[@"videoId"] isKindOfClass:[NSString class]] ? d[@"videoId"] : @"",
               @"duration": [d[@"duration"] isKindOfClass:[NSNumber class]] ? d[@"duration"] : @(0)
             }];
-            if (out.count >= 25) break;
+            if (out.count >= 60) break;
           }
           return out;
         };
         NSDictionary *qDict = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/last-queue.plist"];
         NSArray *favArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-favorites.plist"];
+        NSArray *offArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/Documents/LegacyMusic/library.plist"];
         NSArray *recArr = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-recent.plist"];
         NSDictionary *respObj = @{
           @"queue": cleanTracks(qDict[@"tracks"]),
           @"queueIndex": [qDict[@"index"] isKindOfClass:[NSNumber class]] ? qDict[@"index"] : @(0),
           @"favorites": cleanTracks(favArr),
+          @"offline": cleanTracks(offArr),
           @"recent": cleanTracks(recArr)
         };
         NSData *jd = [NSJSONSerialization dataWithJSONObject:respObj options:0 error:nil];
@@ -1987,6 +2005,10 @@ static void handleClientSocket(int clientFd) {
               int st = 0; waitpid(ch, &st, 0);
             }
           });
+        } else if ([action isEqualToString:@"vol_up"]) {
+          notify_post("com.codex.trd.vol.up");
+        } else if ([action isEqualToString:@"vol_down"]) {
+          notify_post("com.codex.trd.vol.down");
         } else if ([action isEqualToString:@"force_peeput"]) {
           notify_post("com.codex.trd.network.internet.force");
         } else if ([action isEqualToString:@"yt_lang"] && value.length > 0) {
