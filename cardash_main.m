@@ -8133,17 +8133,30 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:0.9];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:2.0];
 }
--(void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle{
- if(!items.count) return;
+static BOOL sTRDFavModeActive = NO;
+static NSInteger sTRDFavModeIndex = 0;
+
+-(void)playFavoriteAtIndex:(NSInteger)idx{
+ NSArray *favs = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-favorites.plist"];
+ if(![favs isKindOfClass:[NSArray class]] || !favs.count){ sTRDFavModeActive = NO; return; }
+ NSInteger n = (NSInteger)favs.count;
+ sTRDFavModeIndex = ((idx % n) + n) % n;
+ sTRDFavModeActive = YES;
+ NSDictionary *ft = favs[sTRDFavModeIndex];
+ NSString *ftTitle = [ft[@"title"] isKindOfClass:[NSString class]] ? ft[@"title"] : @"";
+ NSString *ftArtist = [ft[@"artist"] isKindOfClass:[NSString class]] ? ft[@"artist"] : @"";
+ BOOL badA = (!ftArtist.length || [ftArtist isEqualToString:@"NOW PLAYING"] || [ftArtist isEqualToString:@"audioNINJA"] || [ftArtist isEqualToString:@"YouTube / audioNINJA"]);
+ NSString *q = badA ? ftTitle : [NSString stringWithFormat:@"%@ %@", ftTitle, ftArtist];
+ if(!q.length) return;
  self.offlinePlaybackActive = NO;
  if(self.radioPlayer){ [self.radioPlayer pause]; [self.radioPlayer replaceCurrentItemWithPlayerItem:nil]; self.radioPlayer = nil; }
  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
- NSString *qCopy = displayTitle.length ? [displayTitle copy] : items.firstObject;
- [@{@"items": items, @"startIndex": @(MAX(0, startIdx)), @"query": qCopy, @"pending": @YES, @"at": [NSDate date]} writeToFile:vsPath atomically:YES];
+ NSString *qCopy = [q copy];
+ [@{@"query":qCopy, @"pending":@YES, @"at":[NSDate date]} writeToFile:vsPath atomically:YES];
  notify_post("com.codex.trd.music.voicesearch");
- [self showVoiceToast:[NSString stringWithFormat:@"❤️ คิวเพลงโปรด (%lu เพลง): %@", (unsigned long)items.count, qCopy] color:[UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0] autoHide:3.0];
- [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.6];
- [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.2];
+ [self showVoiceToast:[NSString stringWithFormat:@"❤️ Favorite %ld/%ld: %@", (long)(sTRDFavModeIndex + 1), (long)n, ftTitle] color:[UIColor colorWithRed:1.0 green:0.28 blue:0.44 alpha:1.0] autoHide:2.8];
+ [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.4];
+ [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.0];
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
   NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:qCopy]){
@@ -8152,7 +8165,12 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  });
 }
 
+-(void)musicDeckPlayFavoriteQueueAtIndex:(NSInteger)startIdx items:(NSArray<NSString *> *)items displayTitle:(NSString *)displayTitle{
+ [self playFavoriteAtIndex:startIdx];
+}
+
 -(void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle{
+ sTRDFavModeActive = NO;
  if(!query.length) return;
  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
  NSString *qCopy = [query copy];
@@ -11377,7 +11395,7 @@ static UIImage *TRDDecodeArtworkData(NSData *data){
  NSString *lb=lastMedia[@"bundle"];
  return [lb isEqualToString:@"com.himais0giiiin.ytnine"]&&![source[@"bundle"]isEqualToString:@"com.legacymusic.app"]&&![source[@"bundle"]isEqualToString:@"com.codex.poddash"];
 }
--(void)media:(UIButton *)button{if(self.radioPlayer){if(button.tag==21){if(self.radioPlayer.rate>0){[self.radioPlayer pause];self.song.text=[NSString stringWithFormat:@"[PAUSED] %@",self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio")];self.artist.text=@"Tap Play button to resume";}else{notify_post("com.codex.trd.youtube.pause");TRDSendMediaRemoteExternal(1,^{ [self send:@"libactivator.ipod.pause-playback"]; });[self.radioPlayer play];self.song.text=self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio");self.artist.text=self.offlinePlaybackActive?(self.currentOfflineArtist?:@"OFFLINE MUSIC"):@"Live Radio Broadcast · Playing Live";}[self refreshTransportState];[self refreshMini];return;}else if(button.tag==20||button.tag==22){if(self.offlinePlaybackActive){if(button.tag==22)[self nextOfflineTrack];else [self prevOfflineTrack];return;}[self openRadioStationsMenu];return;}}NSArray *ids=@[@"libactivator.ipod.previous-track",@"libactivator.ipod.toggle-playback",@"libactivator.ipod.next-track",@"com.r333d.eqe.app"];if(button.tag>=20&&button.tag<=23){BOOL youtube=[self isYouTubeMediaActive];if(button.tag==22){if(youtube)notify_post("com.codex.trd.youtube.next");else TRDSendMediaRemoteExternal(4,^{ [self send:ids[2]]; });}else if(button.tag==20){if(youtube)notify_post("com.codex.trd.youtube.previous");else TRDSendMediaRemoteExternal(5,^{ [self send:ids[0]]; });}else if(button.tag==21){if(youtube)notify_post("com.codex.trd.youtube.toggle");else TRDSendMediaRemoteExternal(2,^{ [self send:ids[1]]; });}else{[self send:ids[button.tag-20]];}[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refreshNowPlaying) object:nil];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.15];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.5];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.2];}}
+-(void)media:(UIButton *)button{if(!self.radioPlayer && sTRDFavModeActive && (button.tag==20||button.tag==22)){[self playFavoriteAtIndex:(button.tag==22 ? sTRDFavModeIndex+1 : sTRDFavModeIndex-1)];return;}if(self.radioPlayer){if(button.tag==21){if(self.radioPlayer.rate>0){[self.radioPlayer pause];self.song.text=[NSString stringWithFormat:@"[PAUSED] %@",self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio")];self.artist.text=@"Tap Play button to resume";}else{notify_post("com.codex.trd.youtube.pause");TRDSendMediaRemoteExternal(1,^{ [self send:@"libactivator.ipod.pause-playback"]; });[self.radioPlayer play];self.song.text=self.currentRadioStation?:(self.offlinePlaybackActive?@"Offline":@"Radio");self.artist.text=self.offlinePlaybackActive?(self.currentOfflineArtist?:@"OFFLINE MUSIC"):@"Live Radio Broadcast · Playing Live";}[self refreshTransportState];[self refreshMini];return;}else if(button.tag==20||button.tag==22){if(self.offlinePlaybackActive){if(button.tag==22)[self nextOfflineTrack];else [self prevOfflineTrack];return;}[self openRadioStationsMenu];return;}}NSArray *ids=@[@"libactivator.ipod.previous-track",@"libactivator.ipod.toggle-playback",@"libactivator.ipod.next-track",@"com.r333d.eqe.app"];if(button.tag>=20&&button.tag<=23){BOOL youtube=[self isYouTubeMediaActive];if(button.tag==22){if(youtube)notify_post("com.codex.trd.youtube.next");else TRDSendMediaRemoteExternal(4,^{ [self send:ids[2]]; });}else if(button.tag==20){if(youtube)notify_post("com.codex.trd.youtube.previous");else TRDSendMediaRemoteExternal(5,^{ [self send:ids[0]]; });}else if(button.tag==21){if(youtube)notify_post("com.codex.trd.youtube.toggle");else TRDSendMediaRemoteExternal(2,^{ [self send:ids[1]]; });}else{[self send:ids[button.tag-20]];}[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(refreshNowPlaying) object:nil];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.15];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:.5];[self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.2];}}
 -(void)leaveClock{self.focused=NO;self.mapMode=NO;self.returnTap.enabled=NO;[self.view setNeedsLayout];}
 -(void)testSettingsAction:(NSNumber *)index{NSInteger i=index.integerValue;if(i>=0&&i<self.settingsSheet.buttons.count)[(UIButton *)self.settingsSheet.buttons[i] sendActionsForControlEvents:UIControlEventTouchUpInside];}
 -(void)testNav:(NSNumber *)index{NSInteger i=index.integerValue;if(i>=0&&i<self.navButtons.count)[(UIButton *)self.navButtons[i] sendActionsForControlEvents:UIControlEventTouchUpInside];}
