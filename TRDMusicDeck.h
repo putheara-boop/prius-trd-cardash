@@ -246,6 +246,8 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) UIButton *clearRecentBtn;
 @property (nonatomic, strong) UIButton *soundStageBtn;
 @property (nonatomic, assign) NSInteger soundStageIdx;
+@property (nonatomic, assign) double lyricSyncOffset;
+@property (nonatomic, strong) UILabel *lyricSyncBadge;
 @property (nonatomic, strong) UIView *cinemaOverlay;
 @property (nonatomic, strong) UIImageView *cinemaBackdrop;
 @property (nonatomic, strong) UIImageView *cinemaVinyl;
@@ -487,6 +489,34 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.lyricNext.adjustsFontSizeToFitWidth = YES;
         self.lyricNext.minimumScaleFactor = 0.78;
         [lyBox addSubview:self.lyricNext];
+
+        // Live Lyrics Timing Nudge Controls (-1s / 0.0s / +1s) for MV intros
+        UIButton *syncMinus = [UIButton buttonWithType:UIButtonTypeCustom];
+        syncMinus.frame = CGRectMake(leftW - 122, 6, 34, 22);
+        syncMinus.layer.cornerRadius = 7.0;
+        syncMinus.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        [syncMinus setTitle:@"-1s" forState:UIControlStateNormal];
+        [syncMinus setTitleColor:[UIColor colorWithWhite:0.85 alpha:1.0] forState:UIControlStateNormal];
+        syncMinus.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightBold];
+        [syncMinus addTarget:self action:@selector(lyricSyncMinusTapped) forControlEvents:UIControlEventTouchUpInside];
+        [lyBox addSubview:syncMinus];
+
+        self.lyricSyncBadge = [[UILabel alloc] initWithFrame:CGRectMake(leftW - 86, 6, 44, 22)];
+        self.lyricSyncBadge.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightBold];
+        self.lyricSyncBadge.textColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.90];
+        self.lyricSyncBadge.textAlignment = NSTextAlignmentCenter;
+        self.lyricSyncBadge.text = @"0.0s";
+        [lyBox addSubview:self.lyricSyncBadge];
+
+        UIButton *syncPlus = [UIButton buttonWithType:UIButtonTypeCustom];
+        syncPlus.frame = CGRectMake(leftW - 40, 6, 34, 22);
+        syncPlus.layer.cornerRadius = 7.0;
+        syncPlus.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        [syncPlus setTitle:@"+1s" forState:UIControlStateNormal];
+        [syncPlus setTitleColor:[UIColor colorWithWhite:0.85 alpha:1.0] forState:UIControlStateNormal];
+        syncPlus.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:10.0 weight:UIFontWeightBold];
+        [syncPlus addTarget:self action:@selector(lyricSyncPlusTapped) forControlEvents:UIControlEventTouchUpInside];
+        [lyBox addSubview:syncPlus];
 
         // Circular Apple-Music Style Transport Row (Prev · Pure White Play Orb · Next)
         CGFloat trMidX = 26 + leftW * 0.5;
@@ -834,7 +864,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
         return;
     }
-    double t = MAX(0.0, elapsed - 2.0);
+    double t = MAX(0.0, elapsed + self.lyricSyncOffset);
     NSInteger activeIdx = -1;
     for (NSInteger i = 0; i < (NSInteger)lines.count; i++) {
         if ([lines[i][@"t"] doubleValue] <= t) activeIdx = i;
@@ -910,6 +940,16 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.cinemaLyricCur.text = hasLy ? (self.lyricCur.text ?: @"") : (self.leftTitle.text ?: @"PRIUS AUDIO CINEMA");
         self.cinemaLyricNext.text = hasLy ? (self.lyricNext.text ?: @"") : (self.leftArtist.text ?: @"");
     }
+}
+
+- (void)lyricSyncMinusTapped {
+    self.lyricSyncOffset -= 1.0;
+    self.lyricSyncBadge.text = [NSString stringWithFormat:@"%+.0fs", self.lyricSyncOffset];
+}
+
+- (void)lyricSyncPlusTapped {
+    self.lyricSyncOffset += 1.0;
+    self.lyricSyncBadge.text = [NSString stringWithFormat:@"%+.0fs", self.lyricSyncOffset];
 }
 
 - (void)cycleSoundStageTapped:(id)sender {
