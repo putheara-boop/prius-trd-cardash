@@ -8126,15 +8126,23 @@ static UIColor *TRDExtractArtworkGlowColor(UIImage *img){
  [deck updateLyricsLines:self.syncedLyricsLines atTime:el];
  self.musicDeck = deck;
 }
+static BOOL sTRDFavModeActive = NO;
+static NSInteger sTRDFavModeIndex = 0;
+
 -(void)musicDeckJumpToQueueIndex:(NSInteger)index title:(NSString *)title{
+ sTRDFavModeActive = NO;
+ self.offlinePlaybackActive = NO;
+ if(self.radioPlayer){ [self.radioPlayer pause]; [self.radioPlayer replaceCurrentItemWithPlayerItem:nil]; self.radioPlayer = nil; }
+ [self setCarDashRemoteControlEnabled:NO];
  [@{@"action":@"jump", @"index":@(index), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
  notify_post("com.codex.trd.ninja.cmd");
+ if(self.mediaRate <= 0.05){
+  [self launchBundleApp:@"com.legacymusic.app"];
+ }
  [self showVoiceToast:[NSString stringWithFormat:@"🎵 กำลังเปลี่ยนเป็น: %@", title ?: @""] color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.2];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:0.9];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:2.0];
 }
-static BOOL sTRDFavModeActive = NO;
-static NSInteger sTRDFavModeIndex = 0;
 
 -(void)playFavoriteAtIndex:(NSInteger)idx{
  NSArray *favs = [NSArray arrayWithContentsOfFile:@"/var/mobile/codex-car/music-favorites.plist"];
@@ -8170,6 +8178,9 @@ static NSInteger sTRDFavModeIndex = 0;
 
 -(void)musicDeckPlayOfflineAtIndex:(NSInteger)index title:(NSString *)title{
  sTRDFavModeActive = NO;
+ notify_post("com.codex.trd.music.pause");
+ notify_post("com.codex.trd.youtube.pause");
+ TRDSendMediaRemoteExternal(1, nil);
  NSArray *lib = [NSArray arrayWithContentsOfFile:@"/var/mobile/Documents/LegacyMusic/library.plist"];
  if([lib isKindOfClass:[NSArray class]] && lib.count > 0){
   self.offlineTracks = lib;
@@ -8187,29 +8198,24 @@ static NSInteger sTRDFavModeIndex = 0;
 -(void)musicDeckPlayQuery:(NSString *)query displayTitle:(NSString *)displayTitle{
  sTRDFavModeActive = NO;
  if(!query.length) return;
+ self.offlinePlaybackActive = NO;
+ if(self.radioPlayer){ [self.radioPlayer pause]; [self.radioPlayer replaceCurrentItemWithPlayerItem:nil]; self.radioPlayer = nil; }
+ [self setCarDashRemoteControlEnabled:NO];
  NSString *vsPath = @"/var/mobile/codex-car/voice-search.plist";
  NSString *qCopy = [query copy];
  [@{@"query":qCopy, @"pending":@YES, @"at":[NSDate date]} writeToFile:vsPath atomically:YES];
  notify_post("com.codex.trd.music.voicesearch");
+ if(self.mediaRate <= 0.05){
+  [self launchBundleApp:@"com.legacymusic.app"];
+ }
  [self showVoiceToast:[NSString stringWithFormat:@"🎧 กำลังเปิด: %@", displayTitle.length ? displayTitle : qCopy] color:(self.musicGlowColor ?: TRDAccent()) autoHide:2.8];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:1.4];
  [self performSelector:@selector(refreshNowPlaying) withObject:nil afterDelay:3.0];
- // Wake audioNINJA silently in background if not yet running so Favorite/Recent/Mood plays 100% reliably!
+ // Wake audioNINJA if still pending after 0.45s so Recent/Mood/Search plays 100% reliably!
  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
   NSDictionary *chkBg = [NSDictionary dictionaryWithContentsOfFile:vsPath];
   if([chkBg[@"pending"] boolValue] && [chkBg[@"query"] isEqualToString:qCopy]){
-   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-    Class fbsCls = NSClassFromString(@"FBSSystemService");
-    if(!fbsCls){
-     dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_LAZY);
-     fbsCls = NSClassFromString(@"FBSSystemService");
-    }
-    id svc = (fbsCls && [fbsCls respondsToSelector:@selector(sharedService)]) ? ((id (*)(id, SEL))objc_msgSend)(fbsCls, @selector(sharedService)) : nil;
-    SEL openSel = NSSelectorFromString(@"openApplication:options:withResult:");
-    if(svc && [svc respondsToSelector:openSel]){
-     ((void (*)(id, SEL, id, id, id))objc_msgSend)(svc, openSel, @"com.legacymusic.app", @{@"__ActivateSuspended": @YES}, ^(NSError *e){});
-    }
-   });
+   [self launchBundleApp:@"com.legacymusic.app"];
   }
  });
  __weak typeof(self) weakSelf = self;

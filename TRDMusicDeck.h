@@ -866,6 +866,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         vid = q[@"currentVideoId"];
     }
     notify_post("com.codex.trd.music.pause");
+    notify_post("com.codex.trd.radio.stop");
     [self dismiss];
     if (vid.length) {
         NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"ytnine://watch?v=%@", vid]];
