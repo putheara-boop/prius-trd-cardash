@@ -244,6 +244,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, strong) UILabel *lyricNext;
 @property (nonatomic, strong) UIButton *playPauseBtn;
 @property (nonatomic, strong) UIButton *clearRecentBtn;
+@property (nonatomic, strong) UIButton *shuffleTabBtn;
 @property (nonatomic, strong) UIButton *soundStageBtn;
 @property (nonatomic, assign) NSInteger soundStageIdx;
 @property (nonatomic, assign) double lyricSyncOffset;
@@ -390,6 +391,20 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.clearRecentBtn.hidden = YES;
         [self.clearRecentBtn addTarget:self action:@selector(clearRecentTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.card addSubview:self.clearRecentBtn];
+
+        // 1-Tap Shuffle Button (visible on FAVORITES & OFFLINE tabs)
+        self.shuffleTabBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.shuffleTabBtn.frame = CGRectMake(cw - 254, 17, 60, 24);
+        self.shuffleTabBtn.layer.cornerRadius = 12.0;
+        self.shuffleTabBtn.backgroundColor = [UIColor colorWithRed:0.16 green:0.78 blue:0.52 alpha:0.20];
+        self.shuffleTabBtn.layer.borderWidth = 0.8;
+        self.shuffleTabBtn.layer.borderColor = [UIColor colorWithRed:0.25 green:0.92 blue:0.62 alpha:0.50].CGColor;
+        [self.shuffleTabBtn setTitle:@"🔀 MIX" forState:UIControlStateNormal];
+        [self.shuffleTabBtn setTitleColor:[UIColor colorWithRed:0.55 green:1.0 blue:0.78 alpha:1.0] forState:UIControlStateNormal];
+        self.shuffleTabBtn.titleLabel.font = [UIFont systemFontOfSize:10.0 weight:UIFontWeightHeavy];
+        self.shuffleTabBtn.hidden = YES;
+        [self.shuffleTabBtn addTarget:self action:@selector(shuffleActiveTabTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self.card addSubview:self.shuffleTabBtn];
 
         // Circular Minimal Close Button
         UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -782,6 +797,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     self.moodGrid.hidden = !isMood;
     self.tableView.hidden = isMood;
     self.clearRecentBtn.hidden = (self.selectedTab != 3);
+    self.shuffleTabBtn.hidden = (self.selectedTab != 1 && self.selectedTab != 2);
     if (!isMood) {
         NSArray *list = [self activeTrackList];
         self.emptyHint.hidden = (list.count > 0);
@@ -1063,6 +1079,48 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     [UIView animateWithDuration:0.22 animations:^{ ov.alpha = 1.0; }];
 }
 
+- (void)shuffleActiveTabTapped:(id)sender {
+    NSArray *list = (self.selectedTab == 1) ? self.favTracks : ((self.selectedTab == 2) ? self.offlineTracks : nil);
+    if (!list.count) return;
+    NSInteger rnd = (NSInteger)arc4random_uniform((uint32_t)list.count);
+    NSDictionary *tr = list[rnd];
+    NSString *title = [tr[@"title"] isKindOfClass:[NSString class]] ? tr[@"title"] : @"";
+    if (self.selectedTab == 1) {
+        if ([self.delegate respondsToSelector:@selector(musicDeckPlayFavoriteQueueAtIndex:items:displayTitle:)]) {
+            [self.delegate musicDeckPlayFavoriteQueueAtIndex:rnd items:@[title] displayTitle:title];
+        }
+    } else if (self.selectedTab == 2) {
+        if ([self.delegate respondsToSelector:@selector(musicDeckPlayOfflineAtIndex:title:)]) {
+            [self.delegate musicDeckPlayOfflineAtIndex:rnd title:title];
+        }
+    }
+    [self dismiss];
+}
+
+- (void)rowDownloadTapped:(UIButton *)sender {
+    NSInteger row = [sender.accessibilityValue integerValue];
+    NSArray *list = [self activeTrackList];
+    if (row < 0 || row >= (NSInteger)list.count) return;
+    NSDictionary *tr = list[row];
+    NSString *vid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
+    NSString *tt = [tr[@"title"] isKindOfClass:[NSString class]] ? tr[@"title"] : @"";
+    NSString *ar = [tr[@"artist"] isKindOfClass:[NSString class]] ? tr[@"artist"] : @"";
+    if (vid.length != 11) return;
+    [sender setTitle:@"⏳" forState:UIControlStateNormal];
+    NSCharacterSet *cs = [NSCharacterSet URLQueryAllowedCharacterSet];
+    NSString *uStr = [NSString stringWithFormat:@"http://127.0.0.1/api/offline_dl?vid=%@&title=%@&artist=%@",
+                      [vid stringByAddingPercentEncodingWithAllowedCharacters:cs] ?: @"",
+                      [tt stringByAddingPercentEncodingWithAllowedCharacters:cs] ?: @"",
+                      [ar stringByAddingPercentEncodingWithAllowedCharacters:cs] ?: @""];
+    NSURL *u = [NSURL URLWithString:uStr];
+    if (!u) return;
+    [[[NSURLSession sharedSession] dataTaskWithURL:u completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [sender setTitle:(!e ? @"✅" : @"⬇️") forState:UIControlStateNormal];
+        });
+    }] resume];
+}
+
 - (void)clearRecentTapped:(id)sender {
     self.recentTracks = @[];
     TRDSaveTrackStore(kTRDRecentTracksPath, @[]);
@@ -1156,23 +1214,33 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         iv.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
         [cell.contentView addSubview:iv];
 
-        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(76, 10, tableView.bounds.size.width - 156, 22)];
+        UILabel *tt = [[UILabel alloc] initWithFrame:CGRectMake(76, 10, tableView.bounds.size.width - 186, 22)];
         tt.tag = 99103;
         tt.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
         [cell.contentView addSubview:tt];
 
-        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(76, 34, tableView.bounds.size.width - 156, 18)];
+        UILabel *ar = [[UILabel alloc] initWithFrame:CGRectMake(76, 34, tableView.bounds.size.width - 186, 18)];
         ar.tag = 99104;
         ar.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium];
         ar.textColor = [UIColor colorWithWhite:1.0 alpha:0.56];
         [cell.contentView addSubview:ar];
 
-        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 78, 20, 38, 22)];
+        UILabel *du = [[UILabel alloc] initWithFrame:CGRectMake(tableView.bounds.size.width - 108, 20, 38, 22)];
         du.tag = 99105;
         du.font = [UIFont monospacedDigitSystemFontOfSize:11.0 weight:UIFontWeightSemibold];
         du.textColor = [UIColor colorWithWhite:1.0 alpha:0.52];
         du.textAlignment = NSTextAlignmentRight;
         [cell.contentView addSubview:du];
+
+        UIButton *rowDl = [UIButton buttonWithType:UIButtonTypeCustom];
+        rowDl.tag = 99109;
+        rowDl.frame = CGRectMake(tableView.bounds.size.width - 68, 16, 28, 28);
+        rowDl.layer.cornerRadius = 14.0;
+        rowDl.backgroundColor = [UIColor colorWithRed:0.10 green:0.68 blue:0.95 alpha:0.16];
+        rowDl.titleLabel.font = [UIFont systemFontOfSize:12.0];
+        [rowDl setTitle:@"⬇️" forState:UIControlStateNormal];
+        [rowDl addTarget:self action:@selector(rowDownloadTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [cell.contentView addSubview:rowDl];
 
         UIButton *rowFav = [UIButton buttonWithType:UIButtonTypeCustom];
         rowFav.tag = 99106;
@@ -1220,6 +1288,20 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     rowFav.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
     [rowFav setImage:TRDDeckVectorIcon(isFavRow ? 3 : 2, 16.0, isFavRow ? ruby : [UIColor colorWithWhite:1.0 alpha:0.42]) forState:UIControlStateNormal];
     rowFav.backgroundColor = isFavRow ? [ruby colorWithAlphaComponent:0.18] : [UIColor clearColor];
+
+    UIButton *rowDl = (UIButton *)[cell.contentView viewWithTag:99109];
+    if (rowDl) {
+        NSString *rVid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
+        BOOL showDl = (self.selectedTab != 2 && rVid.length == 11);
+        rowDl.hidden = !showDl;
+        rowDl.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
+        if (showDl) {
+            NSFileManager *fm = [NSFileManager defaultManager];
+            BOOL hasOff = [fm fileExistsAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.aac", rVid]] ||
+                          [fm fileExistsAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.mp4", rVid]];
+            [rowDl setTitle:(hasOff ? @"✅" : @"⬇️") forState:UIControlStateNormal];
+        }
+    }
 
     NSString *thumbURL = [tr[@"thumbnail"] isKindOfClass:[NSString class]] ? tr[@"thumbnail"] : @"";
     NSString *vid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
