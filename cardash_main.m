@@ -3834,6 +3834,9 @@ static NSString *TRDExtractYouTubeVideoID(NSString *input) {
  return nil;
 }
 
+static NSTimeInterval gTRDReverseDisengagedAt = 0;
+static NSInteger gTRDReversePendingSrc = 0;
+
 @implementation Dashboard
 
 -(void)homeTripSlotTapped:(UIButton *)btn{
@@ -5041,7 +5044,22 @@ static NSInteger gTRDLightShowStage = 0;
    NSString *tt = (idx >= 0 && idx < (NSInteger)lib.count && [lib[idx] isKindOfClass:[NSDictionary class]]) ? (lib[idx][@"title"] ?: @"Offline") : @"Offline";
    [s musicDeckPlayOfflineAtIndex:idx title:tt];
   });
-  notify_register_dispatch("com.codex.trd.radio.stop", &sRadioStopTok, dispatch_get_main_queue(), ^(int t){
+ static int sNetReadyResumeTok = 0;
+ notify_register_dispatch("com.codex.trd.network.changed", &sNetReadyResumeTok, dispatch_get_main_queue(), ^(int t){
+  Dashboard *s = wStopSelf;
+  if(!s || s.isReverseActive || gTRDReversePendingSrc <= 0) return;
+  if(([NSProcessInfo processInfo].systemUptime - gTRDReverseDisengagedAt) > 25.0){ gTRDReversePendingSrc = 0; return; }
+  NSDictionary *ns = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/network-state.plist"];
+  if([ns[@"mode"] isEqualToString:@"internet"] && [ns[@"phase"] isEqualToString:@"ready"]){
+   NSInteger srcK = gTRDReversePendingSrc;
+   gTRDReversePendingSrc = 0;
+   if(s.mediaRate <= 0.05 && !s.radioPlayer){
+    if(srcK == 3){ notify_post("com.codex.trd.youtube.play"); }
+    else { notify_post("com.codex.trd.music.play"); TRDSendMediaRemoteExternal(0, nil); }
+   }
+  }
+ });
+ notify_register_dispatch("com.codex.trd.radio.stop", &sRadioStopTok, dispatch_get_main_queue(), ^(int t){
    Dashboard *s = wStopSelf;
    if(s){
     s.offlinePlaybackActive = NO;
@@ -12906,6 +12924,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
  [self launchBundleApp:@"com.codex.cardash"];
  [[TRDFrontGestureEngine sharedEngine] startIfEnabled];
  if(shouldResume && srcKind>0){
+  gTRDReverseDisengagedAt = [NSProcessInfo processInfo].systemUptime;
+  gTRDReversePendingSrc = srcKind;
   __weak typeof(self) weakSelf=self;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.18*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
    [weakSelf resumeAudioAfterReverseWithGen:rGen srcKind:srcKind attempt:0];

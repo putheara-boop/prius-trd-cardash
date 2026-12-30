@@ -152,18 +152,22 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
  if(devices)CFRelease(devices);
  sActiveDevice=_device;
  if(_device!=NULL){
-  // Pre-warm internet network cache if already connected at boot
-  if(CopyCurrentNetwork){
-   WiFiRef cur=CopyCurrentNetwork(_device);
-   if(cur){
-    CFStringRef raw=GetSSID(cur);
-    NSString *curName=raw?[NSString stringWithString:(__bridge NSString *)raw]:@"";
-    if(curName.length && ![curName localizedCaseInsensitiveContainsString:@"H109"] && ![curName localizedCaseInsensitiveContainsString:@"H108"]){
-     _cachedInternetNetwork=CFRetain(cur);
-     self.cachedInternetSSID=curName;
+  // Pre-warm both Camera (H109) and Hotspot (PeePuT) WiFiNetworkRefs from saved system records for instant 0-scan join!
+  CFArrayRef savedNets=CopyNetworks(_manager);
+  if(savedNets){
+   CFIndex cnt=CFArrayGetCount(savedNets);
+   for(CFIndex i=0;i<cnt;i++){
+    WiFiRef n=(WiFiRef)CFArrayGetValueAtIndex(savedNets,i);
+    CFStringRef raw=n?GetSSID(n):NULL;
+    NSString *nm=raw?[NSString stringWithString:(__bridge NSString *)raw]:@"";
+    if(!_cachedCameraNetwork && ([nm localizedCaseInsensitiveContainsString:@"H109"] || [nm localizedCaseInsensitiveContainsString:@"H108"])){
+     _cachedCameraNetwork=CFRetain(n);
+    }else if(!_cachedInternetNetwork && [nm caseInsensitiveCompare:@"PeePuT"]==NSOrderedSame){
+     _cachedInternetNetwork=CFRetain(n);
+     self.cachedInternetSSID=nm;
     }
-    CFRelease(cur);
    }
+   CFRelease(savedNets);
   }
   self.watchdogTimer=[NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(watchdogTick) userInfo:nil repeats:YES];
   self.watchdogTimer.tolerance=0.15;
@@ -500,7 +504,7 @@ static void ScanReturned(WiFiRef device,CFArrayRef results,int error,const void 
   return;
  }
  
- self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?4.0:2.5];
+ self.attemptDeadline=[NSDate dateWithTimeIntervalSinceNow:[self.mode isEqual:@"camera"]?3.0:2.2];
  [self writePhase:@"joining" error:nil];
  
  int result=Associate(_device,_network,AssociationReturned,NULL);
