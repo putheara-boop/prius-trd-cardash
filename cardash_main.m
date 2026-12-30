@@ -8701,6 +8701,21 @@ static NSInteger sTRDFavModeIndex = 0;
  if(self.musicDeck){
   [self.musicDeck updateLyricsLines:self.syncedLyricsLines atTime:elapsed];
  }
+ // Repeat-1 Loop Mode: seamlessly loop current track when within 1.5s of end!
+ if([[NSUserDefaults standardUserDefaults] boolForKey:@"TRD_REPEAT_ONE"] && self.mediaRate > 0.05 && self.mediaDuration > 15.0 && elapsed >= (self.mediaDuration - 1.5)){
+  static NSTimeInterval sLastLoopSeekAt = 0;
+  NSTimeInterval nowL = [NSProcessInfo processInfo].systemUptime;
+  if((nowL - sLastLoopSeekAt) > 4.0){
+   sLastLoopSeekAt = nowL;
+   if(self.radioPlayer){
+    [self.radioPlayer seekToTime:kCMTimeZero];
+    [self.radioPlayer play];
+   } else {
+    [@{@"action":@"seek", @"time":@(0.0), @"at":[NSDate date]} writeToFile:@"/var/mobile/codex-car/ninja-cmd.plist" atomically:YES];
+    notify_post("com.codex.trd.ninja.cmd");
+   }
+  }
+ }
  if(self.audioBars){
   self.audioBars.activePlayback = (self.mediaRate > 0.05);
  }

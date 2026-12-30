@@ -249,6 +249,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
 @property (nonatomic, assign) NSInteger soundStageIdx;
 @property (nonatomic, assign) double lyricSyncOffset;
 @property (nonatomic, strong) UILabel *lyricSyncBadge;
+@property (nonatomic, strong) UIButton *repeatOneBtn;
 @property (nonatomic, strong) UIView *cinemaOverlay;
 @property (nonatomic, strong) UIImageView *cinemaBackdrop;
 @property (nonatomic, strong) UIImageView *cinemaVinyl;
@@ -504,6 +505,17 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         self.lyricNext.adjustsFontSizeToFitWidth = YES;
         self.lyricNext.minimumScaleFactor = 0.78;
         [lyBox addSubview:self.lyricNext];
+
+        // Repeat-1 Loop Toggle (top-left of Lyrics box)
+        self.repeatOneBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+        self.repeatOneBtn.frame = CGRectMake(10, 6, 52, 22);
+        self.repeatOneBtn.layer.cornerRadius = 7.0;
+        self.repeatOneBtn.layer.borderWidth = 0.8;
+        [self.repeatOneBtn setTitle:@"🔁 1" forState:UIControlStateNormal];
+        self.repeatOneBtn.titleLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightHeavy];
+        [self.repeatOneBtn addTarget:self action:@selector(toggleRepeatOneTapped) forControlEvents:UIControlEventTouchUpInside];
+        [lyBox addSubview:self.repeatOneBtn];
+        [self refreshRepeatOneButton];
 
         // Live Lyrics Timing Nudge Controls (-1s / 0.0s / +1s) for MV intros
         UIButton *syncMinus = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -958,6 +970,21 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     }
 }
 
+- (void)refreshRepeatOneButton {
+    BOOL on = [[NSUserDefaults standardUserDefaults] boolForKey:@"TRD_REPEAT_ONE"];
+    self.repeatOneBtn.backgroundColor = on ? [UIColor colorWithRed:0.12 green:0.78 blue:0.96 alpha:0.28] : [UIColor colorWithWhite:1.0 alpha:0.08];
+    self.repeatOneBtn.layer.borderColor = (on ? [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.75] : [UIColor colorWithWhite:1.0 alpha:0.14]).CGColor;
+    [self.repeatOneBtn setTitleColor:(on ? [UIColor colorWithRed:0.55 green:0.96 blue:1.0 alpha:1.0] : [UIColor colorWithWhite:0.72 alpha:1.0]) forState:UIControlStateNormal];
+}
+
+- (void)toggleRepeatOneTapped {
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    BOOL next = ![ud boolForKey:@"TRD_REPEAT_ONE"];
+    [ud setBool:next forKey:@"TRD_REPEAT_ONE"];
+    [ud synchronize];
+    [self refreshRepeatOneButton];
+}
+
 - (void)lyricSyncMinusTapped {
     self.lyricSyncOffset -= 1.0;
     self.lyricSyncBadge.text = [NSString stringWithFormat:@"%+.0fs", self.lyricSyncOffset];
@@ -1103,6 +1130,23 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     if (row < 0 || row >= (NSInteger)list.count) return;
     NSDictionary *tr = list[row];
     NSString *vid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
+    if (self.selectedTab == 2) {
+        // Delete offline track file + remove from library.plist
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (vid.length > 0) {
+            [fm removeItemAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.aac", vid] error:nil];
+            [fm removeItemAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.mp4", vid] error:nil];
+        }
+        NSString *libPath = @"/var/mobile/Documents/LegacyMusic/library.plist";
+        NSMutableArray *lib = [[NSArray arrayWithContentsOfFile:libPath] mutableCopy];
+        if (lib && row < (NSInteger)lib.count) {
+            [lib removeObjectAtIndex:row];
+            [lib writeToFile:libPath atomically:YES];
+        }
+        self.offlineTracks = TRDLoadTrackStore(libPath);
+        [self.tableView reloadData];
+        return;
+    }
     NSString *tt = [tr[@"title"] isKindOfClass:[NSString class]] ? tr[@"title"] : @"";
     NSString *ar = [tr[@"artist"] isKindOfClass:[NSString class]] ? tr[@"artist"] : @"";
     if (vid.length != 11) return;
@@ -1292,10 +1336,15 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
     UIButton *rowDl = (UIButton *)[cell.contentView viewWithTag:99109];
     if (rowDl) {
         NSString *rVid = [tr[@"videoId"] isKindOfClass:[NSString class]] ? tr[@"videoId"] : @"";
-        BOOL showDl = (self.selectedTab != 2 && rVid.length == 11);
+        BOOL isOffTab = (self.selectedTab == 2);
+        BOOL showDl = isOffTab || (rVid.length == 11);
         rowDl.hidden = !showDl;
         rowDl.accessibilityValue = [NSString stringWithFormat:@"%ld", (long)indexPath.row];
-        if (showDl) {
+        if (isOffTab) {
+            rowDl.backgroundColor = [UIColor colorWithRed:0.95 green:0.20 blue:0.28 alpha:0.20];
+            [rowDl setTitle:@"🗑️" forState:UIControlStateNormal];
+        } else if (showDl) {
+            rowDl.backgroundColor = [UIColor colorWithRed:0.10 green:0.68 blue:0.95 alpha:0.16];
             NSFileManager *fm = [NSFileManager defaultManager];
             BOOL hasOff = [fm fileExistsAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.aac", rVid]] ||
                           [fm fileExistsAtPath:[NSString stringWithFormat:@"/var/mobile/Documents/LegacyMusic/audio/%@.mp4", rVid]];
