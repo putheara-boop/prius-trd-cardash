@@ -834,7 +834,7 @@ static inline NSString *TRDDeckFormatDuration(double sec) {
         }
         return;
     }
-    double t = elapsed + 0.35;
+    double t = MAX(0.0, elapsed - 0.55);
     NSInteger activeIdx = -1;
     for (NSInteger i = 0; i < (NSInteger)lines.count; i++) {
         if ([lines[i][@"t"] doubleValue] <= t) activeIdx = i;
