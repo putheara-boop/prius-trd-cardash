@@ -6658,9 +6658,9 @@ static NSUInteger gTRDUpdateTicks=0;
     UIColor *homePillBg = [UIColor colorWithRed:0.062 green:0.078 blue:0.112 alpha:0.95];
     CGColorRef homePillBorder = [UIColor colorWithWhite:1.0 alpha:0.13].CGColor;
 
-    curRx -= 108;
+    curRx -= 98;
     self.settingsPill.hidden = NO;
-    self.settingsPill.frame = CGRectMake(curRx, barY, 108, pillH);
+    self.settingsPill.frame = CGRectMake(curRx, barY, 98, pillH);
     self.settingsPill.layer.cornerRadius = 10;
     self.settingsPill.layer.borderWidth = 0.85;
     self.settingsPill.layer.borderColor = homePillBorder;
@@ -6669,9 +6669,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.settingsPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.settingsPill setTitle:@"SETTINGS" forState:UIControlStateNormal];
 
-    curRx -= 78;
+    curRx -= 71;
     self.helpPill.hidden = NO;
-    self.helpPill.frame = CGRectMake(curRx, barY, 72, pillH);
+    self.helpPill.frame = CGRectMake(curRx, barY, 66, pillH);
     self.helpPill.layer.cornerRadius = 10;
     self.helpPill.layer.borderWidth = 0.85;
     self.helpPill.layer.borderColor = homePillBorder;
@@ -6679,7 +6679,7 @@ static NSUInteger gTRDUpdateTicks=0;
     [self.helpPill setImage:TRDGlassIcon(14, 19.0, [UIColor colorWithRed:0.32 green:0.88 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
 
     // 1-Tap Mobile Remote QR & Live IP Pill (Home Mode)
-    curRx -= 70;
+    curRx -= 63;
     UIButton *qrBtn = (UIButton *)[self.view viewWithTag:9750];
     if (!qrBtn) {
       qrBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -6693,7 +6693,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:qrBtn];
     }
     qrBtn.hidden = NO;
-    qrBtn.frame = CGRectMake(curRx, barY, 64, pillH);
+    qrBtn.frame = CGRectMake(curRx, barY, 58, pillH);
     qrBtn.layer.borderColor = [UIColor colorWithRed:0.35 green:0.92 blue:1.0 alpha:0.45].CGColor;
     qrBtn.backgroundColor = [UIColor colorWithRed:0.06 green:0.12 blue:0.18 alpha:0.92];
     [self.view bringSubviewToFront:qrBtn];
@@ -6709,7 +6709,7 @@ static NSUInteger gTRDUpdateTicks=0;
     }
 
     // 1-Tap Night Blackout / Sleep Screen Pill (Home Mode)
-    curRx -= 46;
+    curRx -= 41;
     UIButton *sleepBtn = (UIButton *)[self.view viewWithTag:9755];
     if (!sleepBtn) {
       sleepBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -6722,14 +6722,14 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:sleepBtn];
     }
     sleepBtn.hidden = NO;
-    sleepBtn.frame = CGRectMake(curRx, barY, 40, pillH);
+    sleepBtn.frame = CGRectMake(curRx, barY, 36, pillH);
     sleepBtn.layer.borderColor = homePillBorder;
     sleepBtn.backgroundColor = homePillBg;
     [self.view bringSubviewToFront:sleepBtn];
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
-    curRx -= 212;
+    curRx -= 189;
     UIButton *connPillH = (UIButton *)[self.view viewWithTag:910];
     if (!connPillH) {
       connPillH = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -6746,13 +6746,13 @@ static NSUInteger gTRDUpdateTicks=0;
     }
     connPillH.hidden = NO;
     connPillH.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
-    connPillH.frame = CGRectMake(curRx, barY, 206, pillH);
+    connPillH.frame = CGRectMake(curRx, barY, 184, pillH);
     connPillH.backgroundColor = homePillBg;
     connPillH.layer.borderColor = homePillBorder;
 
-    curRx -= 74;
+    curRx -= 69;
     self.topClockLabel.hidden = NO;
-    self.topClockLabel.frame = CGRectMake(curRx, barY, 68, pillH);
+    self.topClockLabel.frame = CGRectMake(curRx, barY, 64, pillH);
     self.topClockLabel.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightBold];
     self.topClockLabel.layer.cornerRadius = 10;
     self.topClockLabel.layer.masksToBounds = YES;
@@ -6761,9 +6761,9 @@ static NSUInteger gTRDUpdateTicks=0;
     self.topClockLabel.backgroundColor = homePillBg;
     self.topClockLabel.text = [self.clockFormat stringFromDate:[NSDate date]];
 
-    curRx -= 90;
+    curRx -= 83;
     self.dayNightPill.hidden = NO;
-    self.dayNightPill.frame = CGRectMake(curRx, barY, 84, pillH);
+    self.dayNightPill.frame = CGRectMake(curRx, barY, 78, pillH);
     self.dayNightPill.layer.cornerRadius = 10;
     self.dayNightPill.layer.borderWidth = 0.85;
     self.dayNightPill.layer.borderColor = homePillBorder;
@@ -6773,12 +6773,12 @@ static NSUInteger gTRDUpdateTicks=0;
     self.dayNightPill.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.dayNightPill setTitle:self.nightMode?@"NIGHT":@"DAY" forState:UIControlStateNormal];
 
-    curRx -= 140;
+    curRx -= 131;
     self.obdStatusPill.hidden = NO;
-    self.obdStatusPill.frame = CGRectMake(curRx, barY, 134, pillH);
+    self.obdStatusPill.frame = CGRectMake(curRx, barY, 126, pillH);
     self.obdStatusPill.layer.cornerRadius = 10;
 
-    CGFloat homeTitleW = MAX(220.0, curRx - 26.0);
+    CGFloat homeTitleW = MAX(120.0, curRx - 26.0);
     self.heading.hidden = NO;
     self.heading.frame = CGRectMake(16, barY, homeTitleW, 22);
     self.heading.font = [UIFont systemFontOfSize:18.5 weight:UIFontWeightHeavy];
