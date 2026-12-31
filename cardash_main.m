@@ -4470,6 +4470,9 @@ static NSInteger gTRDLightShowStage = 0;
   [self.dayNightPill setTitleColor:[UIColor colorWithRed:1.0 green:.82 blue:.25 alpha:1] forState:UIControlStateNormal];
   self.dayNightPill.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
   [self.dayNightPill addTarget:self action:@selector(toggleNight) forControlEvents:UIControlEventTouchUpInside];
+  UILongPressGestureRecognizer *dnHold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleDayNightLongPress:)];
+  dnHold.minimumPressDuration = 0.45;
+  [self.dayNightPill addGestureRecognizer:dnHold];
   [self.view addSubview:self.dayNightPill];
 
   self.thaiVoicePill = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -5251,6 +5254,9 @@ static NSUInteger gTRDUpdateTicks=0;
   UIView *cPod = [self.view viewWithTag:890]; if (cPod) cPod.hidden = hide;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
   UIView *qrPill = [self.view viewWithTag:9750]; if (qrPill) qrPill.hidden = hide;
+  UIView *slpPill = [self.view viewWithTag:9755]; if (slpPill) slpPill.hidden = hide;
+  UIView *navHPill = [self.view viewWithTag:9761]; if (navHPill) navHPill.hidden = hide;
+  UIView *navWPill = [self.view viewWithTag:9762]; if (navWPill) navWPill.hidden = hide;
   UIView *lModeB = [self.view viewWithTag:905]; if (lModeB) lModeB.hidden = hide;
   UIView *lMaxL = [self.view viewWithTag:906]; if (lMaxL) lMaxL.hidden = hide;
   for (NSInteger qt = 920; qt <= 922; qt++) {
@@ -6704,9 +6710,28 @@ static NSUInteger gTRDUpdateTicks=0;
       [self layoutFloatingCacheInBounds:self.view.bounds];
     }
 
+    // 1-Tap Night Blackout / Sleep Screen Pill (Home Mode)
+    curRx -= 46;
+    UIButton *sleepBtn = (UIButton *)[self.view viewWithTag:9755];
+    if (!sleepBtn) {
+      sleepBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+      sleepBtn.tag = 9755;
+      sleepBtn.layer.cornerRadius = 10;
+      sleepBtn.layer.borderWidth = 0.85;
+      sleepBtn.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightHeavy];
+      [sleepBtn setTitle:@"🌙" forState:UIControlStateNormal];
+      [sleepBtn addTarget:self action:@selector(toggleBlackoutScreen) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:sleepBtn];
+    }
+    sleepBtn.hidden = NO;
+    sleepBtn.frame = CGRectMake(curRx, barY, 40, pillH);
+    sleepBtn.layer.borderColor = homePillBorder;
+    sleepBtn.backgroundColor = homePillBg;
+    [self.view bringSubviewToFront:sleepBtn];
+
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
-    curRx -= 188;
+    curRx -= 148;
     UIButton *connPillH = (UIButton *)[self.view viewWithTag:910];
     if (!connPillH) {
       connPillH = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -6722,7 +6747,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPillH];
     }
     connPillH.hidden = NO;
-    connPillH.frame = CGRectMake(curRx, barY, 182, pillH);
+    connPillH.frame = CGRectMake(curRx, barY, 142, pillH);
     connPillH.backgroundColor = homePillBg;
     connPillH.layer.borderColor = homePillBorder;
 
@@ -6991,6 +7016,45 @@ static NSUInteger gTRDUpdateTicks=0;
       if (sv.tag == 842) sv.frame = CGRectMake(8, 20, subW - 16, 17);
       else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 2, subW - 16, 17);
     }
+
+    // 1-Tap 🏠 กลับบ้าน & 🏢 ที่ทำงาน Nav Pills (Synced with Mobile Remote saved-places.plist)
+    UIButton *navHomeBtn = (UIButton *)[self.view viewWithTag:9761];
+    if (!navHomeBtn) {
+      navHomeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+      navHomeBtn.tag = 9761;
+      navHomeBtn.layer.cornerRadius = 10;
+      navHomeBtn.layer.borderWidth = 0.9;
+      navHomeBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+      [navHomeBtn setTitle:@"🏠 กลับบ้าน" forState:UIControlStateNormal];
+      [navHomeBtn setTitleColor:[UIColor colorWithRed:0.65 green:1.0 blue:0.80 alpha:1.0] forState:UIControlStateNormal];
+      [navHomeBtn addTarget:self action:@selector(goSavedHomePlace) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:navHomeBtn];
+    }
+    navHomeBtn.hidden = NO;
+    navHomeBtn.frame = CGRectMake(centerX + 12, topY + 10, 102, 30);
+    navHomeBtn.backgroundColor = innerGlassBg;
+    navHomeBtn.layer.borderColor = [UIColor colorWithRed:0.25 green:0.95 blue:0.60 alpha:0.35].CGColor;
+    navHomeBtn.layer.zPosition = 600;
+    [self.view bringSubviewToFront:navHomeBtn];
+
+    UIButton *navWorkBtn = (UIButton *)[self.view viewWithTag:9762];
+    if (!navWorkBtn) {
+      navWorkBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+      navWorkBtn.tag = 9762;
+      navWorkBtn.layer.cornerRadius = 10;
+      navWorkBtn.layer.borderWidth = 0.9;
+      navWorkBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+      [navWorkBtn setTitle:@"🏢 ที่ทำงาน" forState:UIControlStateNormal];
+      [navWorkBtn setTitleColor:[UIColor colorWithRed:0.65 green:0.92 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
+      [navWorkBtn addTarget:self action:@selector(goSavedWorkPlace) forControlEvents:UIControlEventTouchUpInside];
+      [self.view addSubview:navWorkBtn];
+    }
+    navWorkBtn.hidden = NO;
+    navWorkBtn.frame = CGRectMake(centerX + centerW - 114, topY + 10, 102, 30);
+    navWorkBtn.backgroundColor = innerGlassBg;
+    navWorkBtn.layer.borderColor = [UIColor colorWithRed:0.25 green:0.88 blue:1.0 alpha:0.35].CGColor;
+    navWorkBtn.layer.zPosition = 600;
+    [self.view bringSubviewToFront:navWorkBtn];
 
     self.carStatus.hidden = NO;
     self.carStatus.frame = CGRectMake(centerX + 12, topY + 286, centerW - 24, 38);
@@ -7556,6 +7620,7 @@ static NSUInteger gTRDUpdateTicks=0;
     NSString *tc = [self.clockFormat stringFromDate:[NSDate date]];
     if(![self.topClockLabel.text isEqualToString:tc]) self.topClockLabel.text = tc;
   }
+  [self updateBlackoutDisplay];
   if(self.obdStatusPill && !self.obdStatusPill.hidden){
     TRDOBDClient *obd = [TRDOBDClient sharedClient];
     BOOL live = obd.isConnected;
@@ -10519,6 +10584,117 @@ static NSData *TRDBuildLoudBeepWAVData(void){
   if(self.musicDeck){ [self.musicDeck dismiss]; self.musicDeck = nil; }
   if(self.hybridHealthDeck){ [self.hybridHealthDeck dismiss]; self.hybridHealthDeck = nil; }
   [self openMapWithSearchQuery:@"คาเฟ่ จุดพักรถ"];
+}
+
+-(void)goSavedHomePlace{
+  [self navigateToSavedPlaceSlot:@"home" label:@"🏠 บ้าน"];
+}
+
+-(void)goSavedWorkPlace{
+  [self navigateToSavedPlaceSlot:@"work" label:@"🏢 ที่ทำงาน"];
+}
+
+-(void)navigateToSavedPlaceSlot:(NSString *)slot label:(NSString *)label{
+  NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:@"/var/mobile/codex-car/saved-places.plist"];
+  NSString *val = [d[slot] isKindOfClass:[NSString class]] ? [d[slot] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] : @"";
+  if(!val.length){
+    [self showVoiceToast:[NSString stringWithFormat:@"📌 ยังไม่ได้ตั้งหมุด %@ — ตั้งได้ในหน้ารีโมตมือถือครับ", label] color:[UIColor colorWithRed:1.0 green:0.78 blue:0.28 alpha:1.0] autoHide:4.0];
+    return;
+  }
+  NSDictionary *cmd = @{@"action": @"map", @"mode": @"carplay", @"val": val, @"at": @([[NSDate date] timeIntervalSince1970])};
+  [cmd writeToFile:@"/var/mobile/codex-car/mobile-cmd.plist" atomically:YES];
+  [self showVoiceToast:[NSString stringWithFormat:@"🧭 กำลังนำทางไป %@...", label] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.65 alpha:1.0] autoHide:3.0];
+  [self resolveAndNavigateMobileInput:val autoStart:YES];
+}
+
+static CGFloat sTRDPreBlackoutBrightness = -1.0;
+
+-(void)handleDayNightLongPress:(UILongPressGestureRecognizer *)gr{
+  if(gr.state == UIGestureRecognizerStateBegan){
+    [self toggleBlackoutScreen];
+  }
+}
+
+-(void)toggleBlackoutScreen{
+  UIView *ov = [self.view viewWithTag:9888];
+  if(ov){
+    [UIView animateWithDuration:0.22 animations:^{ ov.alpha = 0.0; } completion:^(BOOL f){
+      [ov removeFromSuperview];
+      if(sTRDPreBlackoutBrightness >= 0.05 && sTRDPreBlackoutBrightness <= 1.0){
+        [UIScreen mainScreen].brightness = sTRDPreBlackoutBrightness;
+      }
+      sTRDPreBlackoutBrightness = -1.0;
+    }];
+    return;
+  }
+  sTRDPreBlackoutBrightness = [UIScreen mainScreen].brightness;
+  CGRect b = self.view.bounds;
+  ov = [[UIView alloc] initWithFrame:b];
+  ov.tag = 9888;
+  ov.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  ov.backgroundColor = [UIColor blackColor];
+  ov.alpha = 0.0;
+  ov.layer.zPosition = 9900;
+  ov.userInteractionEnabled = YES;
+  UITapGestureRecognizer *wakeTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBlackoutScreen)];
+  [ov addGestureRecognizer:wakeTap];
+
+  UILabel *clk = [[UILabel alloc] initWithFrame:CGRectMake(24, b.size.height * 0.28, b.size.width - 48, 100)];
+  clk.tag = 9889;
+  clk.textAlignment = NSTextAlignmentCenter;
+  clk.font = [UIFont monospacedDigitSystemFontOfSize:86.0 weight:UIFontWeightUltraLight];
+  clk.textColor = [UIColor colorWithWhite:1.0 alpha:0.42];
+  clk.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+  [ov addSubview:clk];
+
+  UILabel *spd = [[UILabel alloc] initWithFrame:CGRectMake(24, b.size.height * 0.28 + 106, b.size.width - 48, 44)];
+  spd.tag = 9890;
+  spd.textAlignment = NSTextAlignmentCenter;
+  spd.font = [UIFont monospacedDigitSystemFontOfSize:28.0 weight:UIFontWeightBold];
+  spd.textColor = [UIColor colorWithRed:0.25 green:0.88 blue:1.0 alpha:0.48];
+  spd.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+  [ov addSubview:spd];
+
+  UILabel *sng = [[UILabel alloc] initWithFrame:CGRectMake(40, b.size.height * 0.28 + 162, b.size.width - 80, 28)];
+  sng.tag = 9891;
+  sng.textAlignment = NSTextAlignmentCenter;
+  sng.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
+  sng.textColor = [UIColor colorWithWhite:1.0 alpha:0.32];
+  sng.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+  [ov addSubview:sng];
+
+  UILabel *hint = [[UILabel alloc] initWithFrame:CGRectMake(24, b.size.height - 54, b.size.width - 48, 24)];
+  hint.textAlignment = NSTextAlignmentCenter;
+  hint.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+  hint.textColor = [UIColor colorWithWhite:1.0 alpha:0.22];
+  hint.text = @"🌙 โหมดพักหน้าจอกลางคืน  •  แตะตรงไหนก็ได้เพื่อปลุกจอ";
+  hint.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleTopMargin;
+  [ov addSubview:hint];
+
+  [self.view addSubview:ov];
+  [self.view bringSubviewToFront:ov];
+  [self updateBlackoutDisplay];
+  [UIView animateWithDuration:0.28 animations:^{ ov.alpha = 1.0; } completion:^(BOOL f){
+    [UIScreen mainScreen].brightness = 0.03;
+  }];
+}
+
+-(void)updateBlackoutDisplay{
+  UIView *ov = [self.view viewWithTag:9888];
+  if(!ov) return;
+  UILabel *clk = (UILabel *)[ov viewWithTag:9889];
+  UILabel *spd = (UILabel *)[ov viewWithTag:9890];
+  UILabel *sng = (UILabel *)[ov viewWithTag:9891];
+  if(clk && self.clockFormat) clk.text = [self.clockFormat stringFromDate:[NSDate date]];
+  TRDOBDClient *obd = [TRDOBDClient sharedClient];
+  int kmh = obd.isConnected ? (int)round(obd.currentSpeedKmh) : (self.fix && self.fix.speed >= 0 ? (int)round(self.fix.speed * 3.6) : 0);
+  NSString *gear = (obd.currentGear.length ? obd.currentGear : (kmh >= 1 ? @"D" : @"P"));
+  int soc = (int)round((obd.hybridBatterySOC > 0.5) ? obd.hybridBatterySOC : 0.0);
+  if(spd) spd.text = [NSString stringWithFormat:@"%d km/h  •  GEAR %@  •  HV %d%%", MAX(0, kmh), gear, MAX(0, soc)];
+  if(sng){
+    NSString *st = self.song.text.length ? self.song.text : @"";
+    sng.text = st.length ? [NSString stringWithFormat:@"♪  %@", st] : @"";
+  }
 }
 
 -(void)openSpeedDial{
@@ -14473,6 +14649,8 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [self showVoiceToast:ok ? @"🧹 ส่งคำสั่งลบโค้ดไฟโชว์ DTC เรียบร้อย!" : @"⚠️ กรุณาบิดสวิตช์รถเชื่อมกล่อง OBD2 ก่อนลบโค้ดครับ" color:[UIColor colorWithRed:1.0 green:0.75 blue:0.25 alpha:1.0] autoHide:3.5];
  } else if([action isEqualToString:@"night_toggle"]){
   [self toggleNight];
+ } else if([action isEqualToString:@"blackout"]){
+  [self toggleBlackoutScreen];
  } else if([action isEqualToString:@"set_fuel_price"]){
   TRDOBDClient *obd = [TRDOBDClient sharedClient];
   if([mode isEqualToString:@"G95"]) [obd selectFuelTypeIndex:0];
