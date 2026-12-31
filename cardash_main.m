@@ -14611,6 +14611,17 @@ static CGFloat gTRDCacheSavedY = -1.0;
   [self toggleNight];
  } else if([action isEqualToString:@"blackout"]){
   [self toggleBlackoutScreen];
+ } else if([action isEqualToString:@"radio"]){
+  if([val isEqualToString:@"stop"]){
+   [self playRadio:nil name:nil];
+   [self showVoiceToast:@"⏹️ หยุดวิทยุออนไลน์แล้วครับ" color:[UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0] autoHide:2.5];
+  } else if([val isEqualToString:@"menu"]){
+   [self openRadioStationsMenu];
+  } else if(val.length > 0){
+   NSString *rName = mode.length ? mode : @"Live Radio";
+   [self playRadio:val name:rName];
+   [self showVoiceToast:[NSString stringWithFormat:@"📻 กำลังเปิด %@", rName] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.65 alpha:1.0] autoHide:3.0];
+  }
  } else if([action isEqualToString:@"set_fuel_price"]){
   TRDOBDClient *obd = [TRDOBDClient sharedClient];
   if([mode isEqualToString:@"G95"]) [obd selectFuelTypeIndex:0];
