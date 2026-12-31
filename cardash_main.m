@@ -5712,7 +5712,7 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPill];
     }
     connPill.hidden = NO;
-    connPill.titleLabel.font = [UIFont boldSystemFontOfSize:12.5];
+    connPill.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
     connPill.backgroundColor = luxPillBg;
     connPill.layer.borderWidth = 0.85;
     connPill.layer.borderColor = luxPillBorder;
@@ -6729,14 +6729,14 @@ static NSUInteger gTRDUpdateTicks=0;
 
     // Remove THAI VOICE pill on Home Mode; show Live Wi-Fi/Hotspot + Bluetooth/Speaker pill instead
     self.thaiVoicePill.hidden = YES;
-    curRx -= 148;
+    curRx -= 212;
     UIButton *connPillH = (UIButton *)[self.view viewWithTag:910];
     if (!connPillH) {
       connPillH = [UIButton buttonWithType:UIButtonTypeCustom];
       connPillH.tag = 910;
-      connPillH.titleLabel.font = [UIFont boldSystemFontOfSize:11.5];
+      connPillH.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
       connPillH.titleLabel.adjustsFontSizeToFitWidth = YES;
-      connPillH.titleLabel.minimumScaleFactor = 0.78;
+      connPillH.titleLabel.minimumScaleFactor = 0.80;
       connPillH.contentEdgeInsets = UIEdgeInsetsMake(0, 8, 0, 8);
       connPillH.layer.cornerRadius = 10;
       connPillH.layer.borderWidth = 1.0;
@@ -6745,7 +6745,8 @@ static NSUInteger gTRDUpdateTicks=0;
       [self.view addSubview:connPillH];
     }
     connPillH.hidden = NO;
-    connPillH.frame = CGRectMake(curRx, barY, 142, pillH);
+    connPillH.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
+    connPillH.frame = CGRectMake(curRx, barY, 206, pillH);
     connPillH.backgroundColor = homePillBg;
     connPillH.layer.borderColor = homePillBorder;
 
