@@ -5255,8 +5255,6 @@ static NSUInteger gTRDUpdateTicks=0;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
   UIView *qrPill = [self.view viewWithTag:9750]; if (qrPill) qrPill.hidden = hide;
   UIView *slpPill = [self.view viewWithTag:9755]; if (slpPill) slpPill.hidden = hide;
-  UIView *navHPill = [self.view viewWithTag:9761]; if (navHPill) navHPill.hidden = hide;
-  UIView *navWPill = [self.view viewWithTag:9762]; if (navWPill) navWPill.hidden = hide;
   UIView *lModeB = [self.view viewWithTag:905]; if (lModeB) lModeB.hidden = hide;
   UIView *lMaxL = [self.view viewWithTag:906]; if (lMaxL) lMaxL.hidden = hide;
   for (NSInteger qt = 920; qt <= 922; qt++) {
@@ -7016,45 +7014,6 @@ static NSUInteger gTRDUpdateTicks=0;
       if (sv.tag == 842) sv.frame = CGRectMake(8, 20, subW - 16, 17);
       else if ([sv isKindOfClass:[UILabel class]]) sv.frame = CGRectMake(8, 2, subW - 16, 17);
     }
-
-    // 1-Tap 🏠 กลับบ้าน & 🏢 ที่ทำงาน Nav Pills (Synced with Mobile Remote saved-places.plist)
-    UIButton *navHomeBtn = (UIButton *)[self.view viewWithTag:9761];
-    if (!navHomeBtn) {
-      navHomeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-      navHomeBtn.tag = 9761;
-      navHomeBtn.layer.cornerRadius = 10;
-      navHomeBtn.layer.borderWidth = 0.9;
-      navHomeBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
-      [navHomeBtn setTitle:@"🏠 กลับบ้าน" forState:UIControlStateNormal];
-      [navHomeBtn setTitleColor:[UIColor colorWithRed:0.65 green:1.0 blue:0.80 alpha:1.0] forState:UIControlStateNormal];
-      [navHomeBtn addTarget:self action:@selector(goSavedHomePlace) forControlEvents:UIControlEventTouchUpInside];
-      [self.view addSubview:navHomeBtn];
-    }
-    navHomeBtn.hidden = NO;
-    navHomeBtn.frame = CGRectMake(centerX + 12, topY + 10, 102, 30);
-    navHomeBtn.backgroundColor = innerGlassBg;
-    navHomeBtn.layer.borderColor = [UIColor colorWithRed:0.25 green:0.95 blue:0.60 alpha:0.35].CGColor;
-    navHomeBtn.layer.zPosition = 600;
-    [self.view bringSubviewToFront:navHomeBtn];
-
-    UIButton *navWorkBtn = (UIButton *)[self.view viewWithTag:9762];
-    if (!navWorkBtn) {
-      navWorkBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-      navWorkBtn.tag = 9762;
-      navWorkBtn.layer.cornerRadius = 10;
-      navWorkBtn.layer.borderWidth = 0.9;
-      navWorkBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
-      [navWorkBtn setTitle:@"🏢 ที่ทำงาน" forState:UIControlStateNormal];
-      [navWorkBtn setTitleColor:[UIColor colorWithRed:0.65 green:0.92 blue:1.0 alpha:1.0] forState:UIControlStateNormal];
-      [navWorkBtn addTarget:self action:@selector(goSavedWorkPlace) forControlEvents:UIControlEventTouchUpInside];
-      [self.view addSubview:navWorkBtn];
-    }
-    navWorkBtn.hidden = NO;
-    navWorkBtn.frame = CGRectMake(centerX + centerW - 114, topY + 10, 102, 30);
-    navWorkBtn.backgroundColor = innerGlassBg;
-    navWorkBtn.layer.borderColor = [UIColor colorWithRed:0.25 green:0.88 blue:1.0 alpha:0.35].CGColor;
-    navWorkBtn.layer.zPosition = 600;
-    [self.view bringSubviewToFront:navWorkBtn];
 
     self.carStatus.hidden = NO;
     self.carStatus.frame = CGRectMake(centerX + 12, topY + 286, centerW - 24, 38);
