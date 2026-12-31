@@ -5255,6 +5255,7 @@ static NSUInteger gTRDUpdateTicks=0;
   UIView *abPod = [self.view viewWithTag:895]; if (abPod) abPod.hidden = hide;
   UIView *qrPill = [self.view viewWithTag:9750]; if (qrPill) qrPill.hidden = hide;
   UIView *slpPill = [self.view viewWithTag:9755]; if (slpPill) slpPill.hidden = hide;
+  UIView *drvNavPill = [self.view viewWithTag:9810]; if (drvNavPill && hide) drvNavPill.hidden = YES;
   UIView *lModeB = [self.view viewWithTag:905]; if (lModeB) lModeB.hidden = hide;
   UIView *lMaxL = [self.view viewWithTag:906]; if (lMaxL) lMaxL.hidden = hide;
   for (NSInteger qt = 920; qt <= 922; qt++) {
@@ -6238,8 +6239,13 @@ static NSUInteger gTRDUpdateTicks=0;
       cSub.textAlignment = NSTextAlignmentCenter;
     }
 
-    // Right Card 2: Hybrid Traction Battery
+    // Right Card 2: Hybrid Traction Battery (1-Tap HV Fan Boost: AUTO → L4 → L6)
     self.driveBatteryCard.hidden = NO;
+    self.driveBatteryCard.userInteractionEnabled = YES;
+    if (self.driveBatteryCard.gestureRecognizers.count == 0) {
+      UITapGestureRecognizer *hvFanTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cycleDriveHVFanBoost)];
+      [self.driveBatteryCard addGestureRecognizer:hvFanTap];
+    }
     self.driveBatteryCard.frame = CGRectMake(rightX + 10, topY + 114, rightW - 20, 108);
     self.driveBatteryCard.backgroundColor = drvInnerBg;
     self.driveBatteryCard.layer.cornerRadius = 13;
@@ -6277,7 +6283,8 @@ static NSUInteger gTRDUpdateTicks=0;
       bS.text = @"--% (WAITING ECU)\nแรงดัน: -- V  •  -- A";
       [self.driveBatteryCard addSubview:bS];
     }
-    bH.text = @"⚡ HV BATTERY • SOC";
+    NSInteger drvFanLv = [TRDOBDClient sharedClient].activeHVFanCommanded;
+    bH.text = (drvFanLv > 0) ? [NSString stringWithFormat:@"⚡ HV BATTERY • 🌀 L%ld", (long)drvFanLv] : @"⚡ HV BATTERY • 🌀 AUTO";
     bH.font = [UIFont boldSystemFontOfSize:13.5];
     bH.textColor = [UIColor colorWithRed:0 green:.90 blue:1 alpha:1];
     UIView *barBgRef = [self.driveBatteryCard viewWithTag:813];
@@ -7764,7 +7771,7 @@ static NSUInteger gTRDUpdateTicks=0;
   NSString *hNavSub=@"AUTO SYNC • PRIUS TRD";
   NSString *hNavStreet=@"พร้อมขับขี่ • ซิงก์พิกัดสดจาก iPad";
   BOOL mapNavLive=NO;
-  if((self.mapMode || self.carplayMode) && self.mapWebView && self.mapWebView.request && !self.mapWebView.loading && (self.ticks%2==0)){
+  if((self.mapMode || self.carplayMode || self.driveMode) && self.mapWebView && self.mapWebView.request && !self.mapWebView.loading && (self.ticks%2==0)){
    NSString *navJS=@"(function(){if(window.navActive){var st=(window.navSteps&&window.navSteps[window.currentStepIdx])||{};var m=st.maneuver||{};var mod=(m.modifier||m.type||'straight').toLowerCase();var d=(document.getElementById('nav-dist-next')||{}).innerText||'';var s=(document.getElementById('nav-street')||{}).innerText||'';var dt=(document.getElementById('dest-title')||{}).innerText||'';var sm=(document.getElementById('nav-summary')||{}).innerText||'';return '1|'+mod+'|'+d+'|'+s+'|'+dt+'|'+sm;}return '0|||||';})()";
    NSString *res=[self.mapWebView stringByEvaluatingJavaScriptFromString:navJS];
    NSArray *parts=[res componentsSeparatedByString:@"|"];
@@ -7806,6 +7813,38 @@ static NSUInteger gTRDUpdateTicks=0;
   UIDeviceBatteryState ipadBst=[UIDevice currentDevice].batteryState;
   NSString *ipadBatState=(ipadBst==UIDeviceBatteryStateCharging)?@"ชาร์จไฟ ⚡":((ipadBst==UIDeviceBatteryStateFull)?@"เต็ม 100% ⚡":@"แบตในตัว");
   double ipadTempC = TRDCurrentIPadBatteryTempC();
+
+  // Mini Turn-by-Turn Navigation Pill in Drive Mode (only visible when actively navigating!)
+  UIButton *drvNavPill = (UIButton *)[self.view viewWithTag:9810];
+  if (self.driveMode && mapNavLive) {
+   if (!drvNavPill) {
+    drvNavPill = [UIButton buttonWithType:UIButtonTypeCustom];
+    drvNavPill.tag = 9810;
+    drvNavPill.layer.cornerRadius = 12.0;
+    drvNavPill.layer.borderWidth = 1.1;
+    drvNavPill.layer.zPosition = 9400;
+    drvNavPill.backgroundColor = [UIColor colorWithRed:0.05 green:0.09 blue:0.15 alpha:0.94];
+    drvNavPill.layer.borderColor = [UIColor colorWithRed:0.25 green:0.90 blue:1.0 alpha:0.65].CGColor;
+    drvNavPill.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
+    drvNavPill.titleLabel.adjustsFontSizeToFitWidth = YES;
+    drvNavPill.titleLabel.minimumScaleFactor = 0.78;
+    drvNavPill.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+    [drvNavPill setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [drvNavPill addTarget:self action:@selector(openCarPlay) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:drvNavPill];
+   }
+   CGFloat npW = MIN(410.0, self.view.bounds.size.width - 560.0);
+   if (npW < 280.0) npW = 340.0;
+   drvNavPill.frame = CGRectMake((self.view.bounds.size.width - npW) * 0.5, 50.0, npW, 34.0);
+   NSString *miniNavTxt = [NSString stringWithFormat:@"%@ %@  •  %@", hNavArrow, hNavDist, hNavStreet];
+   if (![drvNavPill.currentTitle isEqualToString:miniNavTxt]) {
+    [drvNavPill setTitle:miniNavTxt forState:UIControlStateNormal];
+   }
+   drvNavPill.hidden = NO;
+   [self.view bringSubviewToFront:drvNavPill];
+  } else if (drvNavPill && !drvNavPill.hidden) {
+   drvNavPill.hidden = YES;
+  }
 
   // Smart Auto-Warning Pill (Hidden during normal conditions; 1-Tap Action on warning)
   UIButton *smartWarn = (UIButton *)[self.view viewWithTag:9701];
@@ -7849,6 +7888,14 @@ static NSUInteger gTRDUpdateTicks=0;
     [UIScreen mainScreen].brightness = 0.65f;
    }
    warnTxt = [NSString stringWithFormat:@"☀️ จอ iPad ร้อน %.1f°C • ลดแสงจอถนอมแบตอัตโนมัติ (แตะสลับโหมดมืด)", ipadTempC];
+  } else if (self.driveMode && MAX(hSpd, gpsKmh) >= 120.0) {
+   warnKind = 5;
+   isRedWarn = (MAX(hSpd, gpsKmh) >= 130.0);
+   warnTxt = [NSString stringWithFormat:@"⚡ ความเร็ว %.0f km/h (เกิน 120 km/h) • โปรดขับขี่ด้วยความระมัดระวัง", MAX(hSpd, gpsKmh)];
+  } else if (self.driveMode && self.trip && self.trip.seconds >= 7200 && ![[NSUserDefaults standardUserDefaults] boolForKey:@"TRDRestAlertAcked"]) {
+   warnKind = 6;
+   isRedWarn = NO;
+   warnTxt = [NSString stringWithFormat:@"☕ ขับต่อเนื่อง %.1f ชม. แล้ว • แตะนำทางไปคาเฟ่/จุดพักรถใกล้สุด", self.trip.seconds / 3600.0];
   }
   if (warnTxt.length > 0) {
    smartWarn.accessibilityHint = [NSString stringWithFormat:@"%ld", (long)warnKind];
@@ -11153,7 +11200,7 @@ static CGFloat sTRDPreBlackoutBrightness = -1.0;
 -(void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error{if(webView==self.mapWebView){[[TRDOBDClient sharedClient] obdLog:@"map webView didFailLoadWithError: %@",error.localizedDescription?:error.description];}}
 -(void)loadMapHTML{[self ensureMapWebView];NSString *path=@"/Applications/CarDash.app/map.html";if([[NSFileManager defaultManager]fileExistsAtPath:path])[self.mapWebView loadRequest:[NSURLRequest requestWithURL:[NSURL fileURLWithPath:path]]];}
 -(void)updateMapCar{[self updateMapCarForce:NO];}
--(void)updateMapCarForce:(BOOL)force{if((!self.mapMode&&!self.carplayMode)||!self.mapWebView||!self.mapWebView.request||self.mapWebView.loading)return;if(!self.fix)return;static CLLocationDegrees lastLat=0,lastLng=0;static double lastKmh=-999;static UIWebView *lastWebView=nil;CLLocationDegrees lat=self.fix.coordinate.latitude;CLLocationDegrees lng=self.fix.coordinate.longitude;double kmh=(self.fix.speed>=0)?(self.fix.speed*3.6):-1;if(!force&&lastWebView==self.mapWebView&&fabs(lat-lastLat)<0.000015&&fabs(lng-lastLng)<0.000015&&fabs(kmh-lastKmh)<2.0)return;lastWebView=self.mapWebView;lastLat=lat;lastLng=lng;lastKmh=kmh;BOOL courseValid=self.fix.course>=0&&self.fix.course<360&&kmh>=5&&self.fix.horizontalAccuracy>=0&&self.fix.horizontalAccuracy<=25&&fabs([self.fix.timestamp timeIntervalSinceNow])<5;double course=courseValid?self.fix.course:-1;NSString *js=[NSString stringWithFormat:@"if(window.updateCar){window.updateCar(%f,%f,%f,%f);}",lat,lng,course,kmh];[self.mapWebView stringByEvaluatingJavaScriptFromString:js];}
+-(void)updateMapCarForce:(BOOL)force{if((!self.mapMode&&!self.carplayMode&&!self.driveMode)||!self.mapWebView||!self.mapWebView.request||self.mapWebView.loading)return;if(!self.fix)return;static CLLocationDegrees lastLat=0,lastLng=0;static double lastKmh=-999;static UIWebView *lastWebView=nil;CLLocationDegrees lat=self.fix.coordinate.latitude;CLLocationDegrees lng=self.fix.coordinate.longitude;double kmh=(self.fix.speed>=0)?(self.fix.speed*3.6):-1;if(!force&&lastWebView==self.mapWebView&&fabs(lat-lastLat)<0.000015&&fabs(lng-lastLng)<0.000015&&fabs(kmh-lastKmh)<2.0)return;lastWebView=self.mapWebView;lastLat=lat;lastLng=lng;lastKmh=kmh;BOOL courseValid=self.fix.course>=0&&self.fix.course<360&&kmh>=5&&self.fix.horizontalAccuracy>=0&&self.fix.horizontalAccuracy<=25&&fabs([self.fix.timestamp timeIntervalSinceNow])<5;double course=courseValid?self.fix.course:-1;NSString *js=[NSString stringWithFormat:@"if(window.updateCar){window.updateCar(%f,%f,%f,%f);}",lat,lng,course,kmh];[self.mapWebView stringByEvaluatingJavaScriptFromString:js];}
 -(BOOL)webView:(UIWebView *)webView shouldStartLoadWithRequest:(NSURLRequest *)request navigationType:(UIWebViewNavigationType)type{NSString *scheme=request.URL.scheme;if([scheme isEqualToString:@"cardash-route"]){NSString *coords=[[request.URL.resourceSpecifier stringByReplacingOccurrencesOfString:@"//" withString:@""]stringByRemovingPercentEncoding];[self fetchRouteWithCoords:coords];return NO;}if([scheme isEqualToString:@"cardash-search"]){NSString *query=[[request.URL.resourceSpecifier stringByReplacingOccurrencesOfString:@"//" withString:@""]stringByRemovingPercentEncoding];[self fetchSearchWithQuery:query];return NO;}if([scheme isEqualToString:@"cardash-navspeak"]){NSString *phrase=[[request.URL.resourceSpecifier stringByReplacingOccurrencesOfString:@"//" withString:@""]stringByRemovingPercentEncoding];if(phrase.length)[self speakQuickAlert:phrase];return NO;}return YES;}
 static void TRDClassifyTurnInstruction(NSString *inst, NSString **outType, NSString **outMod) {
   NSString *s = (inst ?: @"").lowercaseString;
@@ -14535,7 +14582,23 @@ static CGFloat gTRDCacheSavedY = -1.0;
  } else if(kind == 4){
   if(!self.nightMode) [self toggleNight];
   [self showVoiceToast:@"🌙 ลดภาระความร้อนจอ iPad และเปิดโหมดถนอมหน้าจอเรียบร้อยครับ" color:[UIColor colorWithRed:0.25 green:0.95 blue:1.0 alpha:1.0] autoHide:3.5];
+ } else if(kind == 5){
+  [self showVoiceToast:@"⚡ โปรดลดความเร็วให้อยู่ในระดับปลอดภัยครับ" color:[UIColor colorWithRed:1.0 green:0.62 blue:0.25 alpha:1.0] autoHide:3.0];
+ } else if(kind == 6){
+  [[NSUserDefaults standardUserDefaults] setBool:YES forKey:@"TRDRestAlertAcked"];
+  [self navigateToNearestRestArea];
  }
+}
+
+-(void)cycleDriveHVFanBoost{
+ TRDOBDClient *obd = [TRDOBDClient sharedClient];
+ NSInteger cur = obd.activeHVFanCommanded;
+ NSInteger next = (cur == 0) ? 4 : ((cur < 6) ? 6 : 0);
+ [obd setManualHVFanSpeed:next];
+ NSString *lbl = (next == 0) ? @"AUTO (อัตโนมัติ)" : ((next == 6) ? @"ระดับ 6 (แรงสุด)" : [NSString stringWithFormat:@"ระดับ %ld", (long)next]);
+ UILabel *bH = (UILabel *)[self.driveBatteryCard viewWithTag:811];
+ if (bH) bH.text = (next > 0) ? [NSString stringWithFormat:@"⚡ HV BATTERY • 🌀 L%ld", (long)next] : @"⚡ HV BATTERY • 🌀 AUTO";
+ [self showVoiceToast:[NSString stringWithFormat:@"🌀 พัดลมแบต HV: %@ (แตะการ์ดอีกครั้งเพื่อสลับ)", lbl] color:[UIColor colorWithRed:0.25 green:0.98 blue:0.65 alpha:1.0] autoHide:3.0];
 }
 
 -(void)handleMobileCommandPlist{
