@@ -6465,19 +6465,19 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackTime.textColor = [UIColor colorWithRed:0.15 green:0.95 blue:1.0 alpha:1];
     self.trackTime.textAlignment = NSTextAlignmentLeft;
 
-    UIColor *drvMusicAcc = (self.musicGlowColor ?: TRDAccent());
+    UIColor *drvIconCyan = [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0];
     self.queueBtn.hidden = NO;
     self.queueBtn.frame = CGRectMake(artRight + 114, consoleY + 55, 120, 38);
-    self.queueBtn.backgroundColor = [drvMusicAcc colorWithAlphaComponent:0.28];
+    self.queueBtn.backgroundColor = [UIColor colorWithRed:0.075 green:0.095 blue:0.135 alpha:0.96];
     self.queueBtn.layer.cornerRadius = 11;
-    self.queueBtn.layer.borderWidth = 1.4;
-    self.queueBtn.layer.borderColor = [drvMusicAcc colorWithAlphaComponent:0.90].CGColor;
+    self.queueBtn.layer.borderWidth = 0.95;
+    self.queueBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.20].CGColor;
     self.queueBtn.layer.zPosition = 600;
-    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, drvIconCyan) forState:UIControlStateNormal];
     self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
-    [self.queueBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.favHeartBtn.hidden = NO;
@@ -7069,26 +7069,26 @@ static NSUInteger gTRDUpdateTicks=0;
      self.artwork.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.75].CGColor;
     }
 
-    // Prominent hero MUSIC pill + matching RADIO & SEARCH Luxury Glass pills
+    // Unified OEM Luxury Glass pills: MUSIC (wider hero) · RADIO · SEARCH
     CGFloat pillAvailW = centerW - 196 - 12;
-    CGFloat musicPillW = floor(pillAvailW * 0.42);
+    CGFloat musicPillW = floor(pillAvailW * 0.40);
     CGFloat sidePillW = floor((pillAvailW - musicPillW) / 2.0);
     CGFloat topPillH = 38.0;
     CGFloat topPillY = mTop + 6.0;
-    UIColor *homeMusicAcc = (self.musicGlowColor ?: accent);
+    UIColor *homeIconCyan = [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0];
 
     self.queueBtn.hidden = NO;
     self.queueBtn.frame = CGRectMake(centerX + 178, topPillY, musicPillW, topPillH);
-    self.queueBtn.backgroundColor = [homeMusicAcc colorWithAlphaComponent:0.26];
+    self.queueBtn.backgroundColor = innerGlassBg;
     self.queueBtn.layer.cornerRadius = 12;
-    self.queueBtn.layer.borderWidth = 1.4;
-    self.queueBtn.layer.borderColor = [homeMusicAcc colorWithAlphaComponent:0.88].CGColor;
+    self.queueBtn.layer.borderWidth = 0.95;
+    self.queueBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     self.queueBtn.layer.zPosition = 600;
-    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, homeIconCyan) forState:UIControlStateNormal];
     self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
-    [self.queueBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.radioButton.hidden = NO;
@@ -7096,13 +7096,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.radioButton.backgroundColor = innerGlassBg;
     self.radioButton.layer.cornerRadius = 12;
     self.radioButton.layer.borderWidth = 0.95;
-    self.radioButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    self.radioButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.20].CGColor;
     self.radioButton.layer.zPosition = 600;
-    [self.radioButton setImage:TRDGlassIcon(16, 17.0, [UIColor colorWithRed:0.35 green:0.90 blue:1.0 alpha:1.0]) forState:UIControlStateNormal];
+    [self.radioButton setImage:TRDGlassIcon(16, 18.0, homeIconCyan) forState:UIControlStateNormal];
     self.radioButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.radioButton setTitle:@"RADIO" forState:UIControlStateNormal];
-    [self.radioButton setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.radioButton.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightHeavy];
+    [self.radioButton setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
+    self.radioButton.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.radioButton];
 
     self.searchMusicBtn.hidden = NO;
@@ -7110,13 +7110,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.backgroundColor = innerGlassBg;
     self.searchMusicBtn.layer.cornerRadius = 12;
     self.searchMusicBtn.layer.borderWidth = 0.95;
-    self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.20].CGColor;
     self.searchMusicBtn.layer.zPosition = 600;
-    [self.searchMusicBtn setImage:TRDGlassIcon(17, 17.0, [UIColor colorWithWhite:0.95 alpha:1.0]) forState:UIControlStateNormal];
+    [self.searchMusicBtn setImage:TRDGlassIcon(17, 18.0, [UIColor colorWithWhite:0.96 alpha:1.0]) forState:UIControlStateNormal];
     self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
-    [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightHeavy];
+    [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.96 alpha:1.0] forState:UIControlStateNormal];
+    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
     self.song.hidden = NO;
