@@ -6456,31 +6456,33 @@ static NSUInteger gTRDUpdateTicks=0;
     self.trackScrubOverlay.frame = CGRectMake(artRight, consoleY + 39, textW, 20);
     [self.view bringSubviewToFront:self.trackScrubOverlay];
 
-    // Large, easy-to-tap QUEUE & ❤️ FAV buttons right next to transport controls in Drive Mode!
+    // Large, easy-to-tap MUSIC & ❤️ FAV buttons right next to transport controls in Drive Mode!
     self.trackTime.hidden = NO;
-    self.trackTime.frame = CGRectMake(artRight, consoleY + 58, 126, 32);
-    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:15.0 weight:UIFontWeightHeavy];
+    self.trackTime.frame = CGRectMake(artRight, consoleY + 56, 108, 36);
+    self.trackTime.font = [UIFont monospacedDigitSystemFontOfSize:14.5 weight:UIFontWeightHeavy];
     self.trackTime.adjustsFontSizeToFitWidth = YES;
-    self.trackTime.minimumScaleFactor = 0.78;
+    self.trackTime.minimumScaleFactor = 0.72;
     self.trackTime.textColor = [UIColor colorWithRed:0.15 green:0.95 blue:1.0 alpha:1];
     self.trackTime.textAlignment = NSTextAlignmentLeft;
 
+    UIColor *drvMusicAcc = (self.musicGlowColor ?: TRDAccent());
     self.queueBtn.hidden = NO;
-    self.queueBtn.frame = CGRectMake(artRight + 132, consoleY + 58, 92, 32);
-    self.queueBtn.backgroundColor = [UIColor colorWithRed:0.08 green:0.12 blue:0.18 alpha:0.96];
-    self.queueBtn.layer.cornerRadius = 9;
-    self.queueBtn.layer.borderWidth = 1.0;
-    self.queueBtn.layer.borderColor = [(self.musicGlowColor ?: TRDAccent()) colorWithAlphaComponent:0.75].CGColor;
+    self.queueBtn.frame = CGRectMake(artRight + 114, consoleY + 55, 120, 38);
+    self.queueBtn.backgroundColor = [drvMusicAcc colorWithAlphaComponent:0.28];
+    self.queueBtn.layer.cornerRadius = 11;
+    self.queueBtn.layer.borderWidth = 1.4;
+    self.queueBtn.layer.borderColor = [drvMusicAcc colorWithAlphaComponent:0.90].CGColor;
     self.queueBtn.layer.zPosition = 600;
-    [self.queueBtn setImage:TRDQueueVectorIcon(16.0, (self.musicGlowColor ?: TRDAccent())) forState:UIControlStateNormal];
-    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.favHeartBtn.hidden = NO;
-    self.favHeartBtn.frame = CGRectMake(artRight + 230, consoleY + 58, 86, 32);
-    self.favHeartBtn.layer.cornerRadius = 9;
+    self.favHeartBtn.frame = CGRectMake(artRight + 240, consoleY + 56, 76, 36);
+    self.favHeartBtn.layer.cornerRadius = 11;
     self.favHeartBtn.layer.borderWidth = 1.0;
     self.favHeartBtn.layer.zPosition = 600;
     self.favHeartBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
@@ -7067,28 +7069,32 @@ static NSUInteger gTRDUpdateTicks=0;
      self.artwork.layer.borderColor = [self.musicGlowColor colorWithAlphaComponent:0.75].CGColor;
     }
 
-    // Equal-size matching Luxury Glass pills: QUEUE · RADIO · SEARCH
-    CGFloat topPillW = floor((centerW - 196 - 12) / 3.0);
-    CGFloat topPillH = 32.0;
-    CGFloat topPillY = mTop + 8.0;
+    // Prominent hero MUSIC pill + matching RADIO & SEARCH Luxury Glass pills
+    CGFloat pillAvailW = centerW - 196 - 12;
+    CGFloat musicPillW = floor(pillAvailW * 0.42);
+    CGFloat sidePillW = floor((pillAvailW - musicPillW) / 2.0);
+    CGFloat topPillH = 38.0;
+    CGFloat topPillY = mTop + 6.0;
+    UIColor *homeMusicAcc = (self.musicGlowColor ?: accent);
 
     self.queueBtn.hidden = NO;
-    self.queueBtn.frame = CGRectMake(centerX + 178, topPillY, topPillW, topPillH);
-    self.queueBtn.backgroundColor = innerGlassBg;
-    self.queueBtn.layer.cornerRadius = 10;
-    self.queueBtn.layer.borderWidth = 0.95;
-    self.queueBtn.layer.borderColor = (self.musicGlowColor ? [self.musicGlowColor colorWithAlphaComponent:0.65] : [UIColor colorWithWhite:1.0 alpha:0.22]).CGColor;
+    self.queueBtn.frame = CGRectMake(centerX + 178, topPillY, musicPillW, topPillH);
+    self.queueBtn.backgroundColor = [homeMusicAcc colorWithAlphaComponent:0.26];
+    self.queueBtn.layer.cornerRadius = 12;
+    self.queueBtn.layer.borderWidth = 1.4;
+    self.queueBtn.layer.borderColor = [homeMusicAcc colorWithAlphaComponent:0.88].CGColor;
     self.queueBtn.layer.zPosition = 600;
-    [self.queueBtn setImage:TRDQueueVectorIcon(16.0, (self.musicGlowColor ?: accent)) forState:UIControlStateNormal];
-    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
+    [self.queueBtn setImage:TRDQueueVectorIcon(18.0, [UIColor whiteColor]) forState:UIControlStateNormal];
+    self.queueBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
     [self.queueBtn setTitle:@"MUSIC" forState:UIControlStateNormal];
-    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightHeavy];
+    [self.queueBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.queueBtn.titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.queueBtn];
 
     self.radioButton.hidden = NO;
-    self.radioButton.frame = CGRectMake(centerX + 178 + topPillW + 6, topPillY, topPillW, topPillH);
+    self.radioButton.frame = CGRectMake(centerX + 178 + musicPillW + 6, topPillY, sidePillW, topPillH);
     self.radioButton.backgroundColor = innerGlassBg;
-    self.radioButton.layer.cornerRadius = 10;
+    self.radioButton.layer.cornerRadius = 12;
     self.radioButton.layer.borderWidth = 0.95;
     self.radioButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.radioButton.layer.zPosition = 600;
@@ -7096,13 +7102,13 @@ static NSUInteger gTRDUpdateTicks=0;
     self.radioButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.radioButton setTitle:@"RADIO" forState:UIControlStateNormal];
     [self.radioButton setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.radioButton.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+    self.radioButton.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.radioButton];
 
     self.searchMusicBtn.hidden = NO;
-    self.searchMusicBtn.frame = CGRectMake(centerX + 178 + (topPillW + 6) * 2, topPillY, topPillW, topPillH);
+    self.searchMusicBtn.frame = CGRectMake(centerX + 178 + musicPillW + 6 + sidePillW + 6, topPillY, sidePillW, topPillH);
     self.searchMusicBtn.backgroundColor = innerGlassBg;
-    self.searchMusicBtn.layer.cornerRadius = 10;
+    self.searchMusicBtn.layer.cornerRadius = 12;
     self.searchMusicBtn.layer.borderWidth = 0.95;
     self.searchMusicBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     self.searchMusicBtn.layer.zPosition = 600;
@@ -7110,16 +7116,16 @@ static NSUInteger gTRDUpdateTicks=0;
     self.searchMusicBtn.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 5);
     [self.searchMusicBtn setTitle:@"SEARCH" forState:UIControlStateNormal];
     [self.searchMusicBtn setTitleColor:[UIColor colorWithWhite:0.95 alpha:1.0] forState:UIControlStateNormal];
-    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightHeavy];
+    self.searchMusicBtn.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightHeavy];
     [self.view bringSubviewToFront:self.searchMusicBtn];
 
     self.song.hidden = NO;
-    self.song.frame = CGRectMake(centerX + 178, mTop + 44, centerW - 196, 38);
+    self.song.frame = CGRectMake(centerX + 178, mTop + 48, centerW - 196, 36);
     self.song.font = [UIFont systemFontOfSize:24.0 weight:UIFontWeightHeavy];
     self.song.textColor = [UIColor whiteColor];
 
     self.artist.hidden = NO;
-    self.artist.frame = CGRectMake(centerX + 178, mTop + 86, centerW - 196, 26);
+    self.artist.frame = CGRectMake(centerX + 178, mTop + 88, centerW - 196, 26);
     self.artist.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     self.artist.textColor = [UIColor colorWithRed:0.75 green:0.90 blue:1.0 alpha:0.92];
 
